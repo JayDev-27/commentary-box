@@ -1,10 +1,16 @@
-# Timedivers
+# Commentary Box
 
-Our entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), Dec 25 to 30, 2026.
+A workout app where a cricket-style commentator calls your reps live, in your language.
 
-**Status, day 1:** the voice loop below is written and has unit tests. The final idea is being decided.
+Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), Dec 25 to 30, 2026.
 
-Speak in an Indian language and hear an answer in the same language.
+Track: Hit the Gym.
+
+**Status:** the voice loop below is written and has unit tests. Rep counting from the webcam and live commentary are planned next and are not built yet.
+
+## What works in the code today
+
+Speak in an Indian language and get a spoken answer in the same language.
 
 | Step | Sarvam product | Model |
 | -- | -- | -- |
@@ -20,8 +26,8 @@ It replies in 11 languages: Hindi, Bengali, Gujarati, Kannada, Malayalam, Marath
 You need Python 3.9 or later and a [Sarvam API key](https://indus.sarvam.ai/key-management).
 
 ```bash
-git clone https://github.com/JayDev-27/timedivers.git
-cd timedivers
+git clone https://github.com/JayDev-27/commentary-box.git
+cd commentary-box
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env
@@ -39,6 +45,6 @@ Run the tests, which need no key:
 .venv/bin/python -m pytest
 ```
 
-## Team
+## Team Timedivers
 
 [JayDev-27](https://github.com/JayDev-27) and [Arxana04](https://github.com/Arxana04)

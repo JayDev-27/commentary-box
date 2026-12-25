@@ -12,8 +12,8 @@ from sarvamai.core.api_error import ApiError
 from app.sarvam import NothingHeard, run_turn
 
 load_dotenv()
-log = logging.getLogger("timedivers")
-app = FastAPI(title="Timedivers")
+log = logging.getLogger("commentary_box")
+app = FastAPI(title="Commentary Box")
 
 PAGE = Path(__file__).parent / "static" / "index.html"
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
