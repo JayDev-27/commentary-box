@@ -4,7 +4,7 @@ Each file has one owner. Need a change in the other person's file? Message them.
 
 | Owner | Area | Files |
 | -- | -- | -- |
-| JayDev-27 | Counting, commentary, server, going live | `app/*.py`, `app/static/app.js`, `pose.js`, `reps.js`, `tests/`, `README.md` |
+| JayDev-27 | Counting, commentary, server, going live | `app/*.py`, `app/static/app.js`, `pose.js`, `reps.js`, `tests/`, `render.yaml`, `README.md` |
 | Arxana04 | Everything the player sees, and the demo video | `app/static/index.html`, `style.css`, `ui.js`, `demo.js`, any images |
 
 **Where the two halves meet:** `app.js` decides what happens and calls the functions in `ui.js`. Arxana04 can change anything inside those functions but keeps their names, and keeps the `id`s that `ui.js` uses. `showLine(text, id)` says which moment it is (`start`, `rep_5`, `shallow`, `idle`), so the commentator can react to it. The page can be designed without a key or camera at `/?demo=1`.

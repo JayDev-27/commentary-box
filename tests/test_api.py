@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sarvamai.core.api_error import ApiError
 
-from app import main
+from app import limits, main
 from app.sarvam import TARGETS, plan_cues
 
 
@@ -40,6 +40,13 @@ class FakeSarvam:
     def _tts(self, **kw):
         self.spoken.append(kw)
         return NS(audios=["audio:" + kw["text"]])
+
+
+@pytest.fixture(autouse=True)
+def fresh_day(monkeypatch):
+    limits.local.clear()
+    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS"):
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture
@@ -113,6 +120,35 @@ def test_command_without_number_in_a_language_we_cannot_voice(api):
 )
 def test_command_errors(api, fake, audio, status):
     assert say(api(fake), audio).status_code == status
+
+
+def test_daily_limit_stops_calls_to_sarvam(api, monkeypatch):
+    monkeypatch.setenv("DAILY_SETS", "2")
+    fake = FakeSarvam()
+    client = api(fake)
+    assert [ask(client).status_code for _ in range(4)] == [200, 200, 429, 429]
+    assert len(fake.spoken) == 2 * 8
+    assert say(client).status_code == 200  # commands are counted separately
+
+
+def test_limit_resets_the_next_day(monkeypatch):
+    monkeypatch.setenv("DAILY_SETS", "1")
+    assert [limits.take("sets"), limits.take("sets")] == [True, False]
+    yesterday = {key: 1 for key in limits.local}
+    limits.local.clear()
+    limits.local.update({key.replace("20", "19", 1): n for key, n in yesterday.items()})
+    assert limits.take("sets")
+
+
+def test_refuses_when_the_count_cannot_be_checked(api, monkeypatch):
+    monkeypatch.setenv("REDIS_URL", "redis://127.0.0.1:1")
+    fake = FakeSarvam()
+    assert ask(api(fake)).status_code == 503
+    assert not fake.spoken
+
+
+def test_out_of_credits(api):
+    assert ask(api(FakeSarvam(error=ApiError(status_code=402)))).status_code == 503
 
 
 def test_missing_key(monkeypatch):

@@ -43,6 +43,12 @@ Paste your key into `.env`, never into `.env.example`, which is public. Then sta
 
 No key or camera? Open http://localhost:8000/?demo=1 for a pretend set with sample lines and no sound.
 
+## Put it online
+
+[render.yaml](render.yaml) sets up a free [Render](https://render.com) web service and a small store for the daily count. In Render, choose New, then Blueprint, pick this repository and paste a Sarvam key when asked.
+
+Every visitor shares one daily limit, which resets at midnight IST: 50 sets and 100 spoken commands. Change it with `DAILY_SETS` and `DAILY_COMMANDS`. A free server sleeps after 15 idle minutes, so the first visit after that takes about a minute.
+
 ## Tests
 
 Neither needs a key.

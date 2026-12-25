@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 from typing import Literal
 
+import redis
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -11,6 +12,7 @@ from pydantic import BaseModel, Field
 from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
+from app.limits import take
 from app.sarvam import (
     LANGUAGES,
     TARGETS,
@@ -41,9 +43,16 @@ def get_client():
     return SarvamAI(api_subscription_key=key, timeout=40)
 
 
-def call(work, *args):
-    """Run a Sarvam task and turn its failures into messages for the page."""
+def call(kind, work, *args):
+    """Run a Sarvam task within the daily limit, with messages for the page."""
     client = get_client()
+    try:
+        allowed = take(kind)
+    except redis.RedisError as error:
+        log.error("Cannot check the daily limit: %s", error)
+        raise HTTPException(503, "The commentator is unavailable. Try again soon.")
+    if not allowed:
+        raise HTTPException(429, "The commentator is done for today. Come back tomorrow!")
     try:
         return work(client, *args)
     except NothingHeard:
@@ -54,6 +63,8 @@ def call(work, *args):
         log.warning("Sarvam API error %s: %s", error.status_code, error.body)
         if error.status_code == 429:
             raise HTTPException(429, "Too many requests. Wait a moment.")
+        if error.status_code == 402:
+            raise HTTPException(503, "The commentator is out of credits.")
         raise HTTPException(502, f"Sarvam API error ({error.status_code}).")
 
 
@@ -73,7 +84,7 @@ def config():
 
 @app.post("/api/set")
 def new_set(request: SetRequest):
-    return {"cues": call(build_set, request.language, request.target, request.best)}
+    return {"cues": call("sets", build_set, request.language, request.target, request.best)}
 
 
 @app.post("/api/command")
@@ -85,7 +96,7 @@ def command(audio: UploadFile = File(...)):
         raise HTTPException(413, "The recording is too long.")
     # Browsers send "audio/webm;codecs=opus"; the API wants the bare type.
     kind = (audio.content_type or "audio/webm").split(";")[0]
-    return call(read_command, data, audio.filename or "command.webm", kind)
+    return call("commands", read_command, data, audio.filename or "command.webm", kind)
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
