@@ -1,25 +1,27 @@
 # Commentary Box
 
-A workout app where a cricket-style commentator calls your reps live, in your language.
+Do squats in front of your webcam and a cricket-style commentator calls them live, in your language.
 
-Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), Dec 25 to 30, 2026.
+Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), Dec 25 to 30, 2026. Track: Hit the Gym.
 
-Track: Hit the Gym.
+## How it works
 
-**Status:** the voice loop below is written and has unit tests. Rep counting from the webcam and live commentary are planned next and are not built yet.
+1. Pick a language and a target of 10, 15 or 20 squats, or say it: "fifteen squats, let's go".
+2. Sarvam writes and voices the whole set's commentary before you start, so no line arrives late.
+3. Your browser tracks your knees and counts each full squat. The commentator calls the first one, halfway, the pressure moments, the last one and the finish, teases shallow squats and coaxes you back if you stop.
 
-## What works in the code today
-
-Speak in an Indian language and get a spoken answer in the same language.
+Your video stays on your device. Only a spoken command, if you use one, is sent to Sarvam.
 
 | Step | Sarvam product | Model |
 | -- | -- | -- |
-| Hear the speaker and detect the language | Saaras | `saaras:v4` |
-| Decide what the speaker wants | Sarvam Prism | `sarvam-prism` |
-| Write the reply | Sarvam 105B | `sarvam-105b-conversations` |
-| Say it out loud | Bulbul | `bulbul:v4-flash` |
+| Hear a spoken command and its language | Saaras | `saaras:v4` |
+| Decide the target and whether to start | Sarvam Prism | `sarvam-prism` |
+| Write the commentary | Sarvam 105B | `sarvam-105b-conversations` |
+| Voice it | Bulbul | `bulbul:v4-flash` |
 
-It replies in 11 languages: Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu and Indian English.
+Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Marathi, Punjabi, Tamil and Telugu.
+
+Squats are counted with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser.
 
 ## Setup
 
@@ -33,18 +35,32 @@ python3 -m venv .venv
 cp .env.example .env
 ```
 
-Paste your key into `.env`, then start the app and open http://localhost:8000:
+Paste your key into `.env`, never into `.env.example`, which is public. Then start the app and open http://localhost:8000:
 
 ```bash
 .venv/bin/uvicorn app.main:app --reload
 ```
 
-Run the tests, which need no key:
+No key or camera? Open http://localhost:8000/?demo=1 for a pretend set with sample lines and no sound.
+
+## Tests
+
+Neither needs a key.
 
 ```bash
 .venv/bin/python -m pytest
 ```
 
+```bash
+node tests/reps.test.mjs
+```
+
+On a Mac without Node:
+
+```bash
+/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc -m tests/reps.test.mjs
+```
+
 ## Team Timedivers
 
-[JayDev-27](https://github.com/JayDev-27) and [Arxana04](https://github.com/Arxana04)
+[JayDev-27](https://github.com/JayDev-27) and [Arxana04](https://github.com/Arxana04). Who does what: [TEAM.md](TEAM.md).

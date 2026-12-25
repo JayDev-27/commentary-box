@@ -4,94 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Commentary Box</title>
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#15131f);--ink:light-dark(#1b1830,#f3f1fa);--soft:light-dark(#efedf8,#262237);--hot:#d9480f}
-*{box-sizing:border-box}
-body{margin:0 auto;max-width:640px;padding:32px 20px;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
-h1{font-size:32px;line-height:1.1;margin:0 0 8px}
-button{font:inherit;font-weight:600;min-height:52px;padding:0 28px;border:0;border-radius:26px;background:var(--hot);color:#fff;cursor:pointer}
-button:disabled{opacity:.55;cursor:wait}
-button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-#log{list-style:none;padding:0;display:grid;gap:10px}
-#log li{background:var(--soft);border-radius:14px;padding:12px 16px}
-#log .me{justify-self:end}
-small{display:block;opacity:.75}
-</style>
+<link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<h1>Speak in any Indian language</h1>
-<p>Tap, talk, tap again. You get an answer back in your own language.</p>
-<button id="talk">Start talking</button>
-<p id="status" role="status"></p>
-<ul id="log"></ul>
-<script type="module">
-const talk = document.getElementById('talk');
-const status = document.getElementById('status');
-const log = document.getElementById('log');
-const history = [];
-const player = new Audio();
-let recorder, stopTimer;
-
-function add(who, text, note) {
-  const li = document.createElement('li');
-  li.className = who;
-  li.textContent = text;
-  if (note) {
-    const small = document.createElement('small');
-    small.textContent = note;
-    li.append(small);
-  }
-  log.append(li);
-}
-
-async function start() {
-  player.pause();
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const chunks = [];
-  recorder = new MediaRecorder(stream);
-  recorder.ondataavailable = e => chunks.push(e.data);
-  recorder.onstop = () => {
-    clearTimeout(stopTimer);
-    stream.getTracks().forEach(t => t.stop());
-    send(new Blob(chunks, { type: recorder.mimeType }));
-  };
-  recorder.start();
-  stopTimer = setTimeout(() => recorder.stop(), 25000);
-  talk.textContent = 'Stop and send';
-  status.textContent = 'Listening…';
-}
-
-async function send(blob) {
-  talk.disabled = true;
-  talk.textContent = 'Thinking…';
-  status.textContent = '';
-  const form = new FormData();
-  form.append('audio', blob, blob.type.includes('mp4') ? 'turn.mp4' : 'turn.webm');
-  form.append('history', JSON.stringify(history));
-  try {
-    const res = await fetch('/api/turn', { method: 'POST', body: form });
-    const data = await res.json();
-    if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Something went wrong.');
-    history.push({ role: 'user', content: data.heard }, { role: 'assistant', content: data.reply });
-    add('me', data.heard, `${data.detected_language || 'unknown'} · ${data.intent}`);
-    add('them', data.reply);
-    player.src = 'data:audio/wav;base64,' + data.audio;
-    player.play().catch(() => { status.textContent = 'Your browser blocked the audio.'; });
-  } catch (e) {
-    status.textContent = e.message;
-  } finally {
-    talk.disabled = false;
-    talk.textContent = 'Start talking';
-  }
-}
-
-talk.onclick = () => {
-  if (recorder?.state === 'recording') return recorder.stop();
-  start().catch(() => { status.textContent = 'Allow microphone access to talk.'; });
-};
-
-const health = await (await fetch('/api/health')).json();
-if (!health.key_set) status.textContent = 'No API key yet. Add SARVAM_API_KEY to .env and restart.';
-</script>
+<header>
+  <h1>Commentary Box</h1>
+  <p>Do your squats. Hear them called like a last-over chase.</p>
+</header>
+<main>
+  <section id="stage" data-state="idle">
+    <video id="camera" playsinline muted></video>
+    <canvas id="pose"></canvas>
+    <div id="score"><b id="reps">0</b><span id="target">of 10</span></div>
+    <p id="line" aria-live="polite"></p>
+    <p id="hint" role="status"></p>
+  </section>
+  <form id="controls">
+    <label>Language <select id="language"></select></label>
+    <label>Squats <select id="count"></select></label>
+    <button id="go" type="submit">Start set</button>
+    <button id="talk" type="button">Say it instead</button>
+  </form>
+  <p id="best"></p>
+  <p id="note">Your video stays on this device. Stand side-on, with your whole body in view.</p>
+</main>
+<script type="module" src="/static/app.js"></script>
 </body>
 </html>
