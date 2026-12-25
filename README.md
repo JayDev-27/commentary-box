@@ -2,6 +2,8 @@
 
 Do squats in front of your webcam and a cricket-style commentator calls them live, in your language.
 
+**Try it:** https://commentary-box-uvpy.onrender.com (the first visit can take a minute while the server wakes)
+
 Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), Dec 25 to 30, 2026. Track: Hit the Gym.
 
 ## How it works
