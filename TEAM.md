@@ -38,21 +38,48 @@ How to build it:
 - Keep counting from the original camera video, never from the edited picture.
 - Mirror the person as the camera is now, but not the background, or its text reads backwards.
 - Custom pictures stay on the device and are never uploaded.
+- Show a preview in the panel before a set starts.
+- Use only pictures we are allowed to use, and note where each came from.
 - Remember the choice. If it fails or runs slowly, go back to the plain camera.
 
 Done when 10 real squats still count as 10 with each choice, the whole body stays visible at the bottom of a squat, and it runs smoothly on a phone at 375 pixels wide.
 
 ### 2. More exercises (Mon 28)
 
-Push-ups first, then jumping jacks, then lunges if there is time. Two that work well beat six that don't. Add a test for each in `tests/reps.test.mjs`. The Movements page already shows them in 3D, and JayDev-27 has draft counting code.
+Push-ups first, then jumping jacks, then lunges if there is time. Two that work well beat six that don't. Add a test for each in `tests/reps.test.mjs`. The Movements page already shows push-ups, pull-ups, lunges, jumping jacks, skipping and running, but only as 3D animations: squats are the only exercise really counted. JayDev-27 has draft counting code.
 
-### 3. Testers (Mon 28)
+Each exercise needs its own rep counting, a form check, commentary that names it, and a choice in the arena. Squats must still count correctly. Pull-ups, skipping and running come last, and only if the first three work well.
 
-Five people try it. Write down what confused them and send it to JayDev-27.
+### 3. Improve the site (any day)
 
-### 4. Demo video (Tue 29, by 5 PM)
+Nothing about our own look is final: logo, colours, layout and wording can all change. JayDev-27 owns most of these files, so say which one you are taking first.
+
+- Our logo is `app/static/mark.svg`, with a copy in `site.js`. Change both.
+- Never edit the Sarvam wordmark in `app/static/sarvam/`. Their rules forbid it.
+- Keep the `id`s in `index.html` and the function names in `ui.js`.
+
+### 4. Testing (Mon 28)
+
+- Do real sets on camera and write down the true count beside the app's count.
+- Try good light, bad light, a messy room and someone walking behind you.
+- Use every background option during a real set.
+- Try a laptop, an Android phone and an iPhone, in Chrome and Safari.
+- Listen to all nine languages. Punjabi sometimes comes out as nonsense.
+- Make a live call with headphones and record a diary note.
+- Report each bug as an issue: screenshot, device, and what you did.
+
+Then five people try it. Write down what confused them and send it to JayDev-27.
+
+### 5. Demo video (Tue 29, by 5 PM)
 
 A real set, the commentary, a background change and the interview.
+
+### After each finished feature
+
+1. Run the tests, commit under your own name and push to `main`. Never force push.
+2. Check it on the live site.
+3. Post it on X with a picture, the live link and `@SarvamAI @SarvamForDevs #SarvamYearEndHackathon`. Do not post the same thing as each other.
+4. Add the post's link on the hackathon site.
 
 ## Working without collisions
 

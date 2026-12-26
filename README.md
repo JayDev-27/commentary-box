@@ -1,12 +1,26 @@
+<div align="center">
+
+<img src="app/static/mark.svg" width="54" alt="">
+
 # Commentary Box
 
-Do squats in front of your webcam and a cricket-style commentator calls them live, in your language.
+**Do squats in front of your webcam and a cricket-style commentator calls them live, in your language.**
 
-**Try it:** https://commentary-box-uvpy.onrender.com (the first visit can take a minute while the server wakes)
+[Try it](https://commentary-box-uvpy.onrender.com) · [Arena](https://commentary-box-uvpy.onrender.com/arena) · [Movements](https://commentary-box-uvpy.onrender.com/movements) · [Report a bug](https://github.com/JayDev-27/commentary-box/issues/new/choose)
 
-Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), Dec 25 to 30, 2026. Track: Hit the Gym.
+[![Tests](https://github.com/JayDev-27/commentary-box/actions/workflows/tests.yml/badge.svg)](https://github.com/JayDev-27/commentary-box/actions/workflows/tests.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-3b35b8)](LICENSE)
+![Python 3.9 or later](https://img.shields.io/badge/python-3.9%2B-3b35b8)
 
-## How it works
+<img src="docs/home.jpg" width="840" alt="The home page: two commentators at a desk, looking out over a full cricket ground at sunrise">
+
+</div>
+
+Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), 25 to 30 December 2026. Track: Hit the Gym. The first visit can take a minute while the server wakes.
+
+**Contents:** [What it does](#what-it-does) · [Built with Sarvam AI](#built-with-sarvam-ai) · [Privacy](#privacy) · [Setup](#setup) · [Put it online](#put-it-online) · [Tests](#tests) · [Project layout](#project-layout) · [Contributors](#contributors) · [Licence](#licence)
+
+## What it does
 
 1. Pick a language and a target of 10, 15 or 20 squats, say it ("fifteen squats, let's go"), or show a photo of your workout plan.
 2. Sarvam writes and voices the whole set's commentary before you start, so no line arrives late.
@@ -19,9 +33,11 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 
 **No camera?** In the [Arena](https://commentary-box-uvpy.onrender.com/arena), choose the 3D man or the 3D woman. They squat on our ground and the same AI watches the picture and counts. You can change the speed and depth, walk around the athlete, and compare the knee angle the AI sees with the real one.
 
-**The site has three pages.** Home is a 3D film you scroll through, from the commentary box down to the pitch. [Movements](https://commentary-box-uvpy.onrender.com/movements) lets you walk round a man and a woman doing seven exercises. Arena is where you do a set; it counts squats.
+<img src="docs/knee.jpg" width="840" alt="A 3D athlete standing side-on while the site measures the angle of the knee">
 
-Your video stays on your device. These are sent to Sarvam: what you say after tapping a talk button or during a call, how many squats you did when you call, a workout plan you choose to upload, and the depth and time of each squat when you ask the third umpire.
+The site has three pages. **Home** is a 3D film you scroll through, from the commentary box down to the pitch. **Movements** lets you walk round a man and a woman doing seven exercises. **Arena** is where you do a set. Only squats are counted today.
+
+## Built with Sarvam AI
 
 | Step | Sarvam product | Model |
 | -- | -- | -- |
@@ -38,7 +54,9 @@ Your video stays on your device. These are sent to Sarvam: what you say after ta
 
 Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Marathi, Punjabi, Tamil and Telugu. A friend can also read the match report in Malayalam or Odia.
 
-Squats are counted with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser. The pages are set in [Tiro](https://github.com/TiroTypeworks/Indigo) and [Anek](https://github.com/EkType/Anek), two type families drawn for Indian scripts, loaded from Google Fonts. The 3D uses [three.js](https://threejs.org); its two people are invented, and [people/README.md](app/static/people/README.md) says how they were made.
+## Privacy
+
+Your video stays on your device. These are sent to Sarvam: what you say after tapping a talk button or during a call, how many squats you did when you call, a workout plan you choose to upload, and the depth and time of each squat when you ask the third umpire.
 
 ## Setup
 
@@ -54,15 +72,13 @@ cp .env.example .env
 
 Paste your key into `.env`, never into `.env.example`, which is public. The live call is optional and needs [its own key](https://indus.sarvam.ai/samvaad/settings/api-key) in `SARVAM_VOICE_AGENTS_KEY`, plus your own agent in place of `VOICE_AGENT` in [app/sarvam.py](app/sarvam.py). Without the key, the button is hidden.
 
-The look of the site is written down in [DESIGN.md](DESIGN.md). To add an exercise to the 3D athletes, add an entry to `MOVES` in [moves.js](app/static/moves.js).
-
 Then start the app and open http://localhost:8000:
 
 ```bash
 .venv/bin/uvicorn app.main:app --reload
 ```
 
-No key or camera? Open http://localhost:8000/?demo=1 for a pretend set with sample lines and only the countdown beeps.
+No key or camera? Open http://localhost:8000/arena?demo=1 for a pretend set with sample lines and only the countdown beeps.
 
 ## Put it online
 
@@ -88,6 +104,50 @@ On a Mac without Node:
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc -m tests/reps.test.mjs
 ```
 
-## Team Timedivers
+GitHub runs both on every push to `main`.
 
-[JayDev-27](https://github.com/JayDev-27) and [Arxana04](https://github.com/Arxana04). Who does what: [TEAM.md](TEAM.md).
+## Project layout
+
+| Where | What |
+| -- | -- |
+| [app/main.py](app/main.py) | The server and its routes |
+| [app/sarvam.py](app/sarvam.py) | Every call to Sarvam |
+| [app/limits.py](app/limits.py) | The daily limits |
+| [app/static/](app/static) | The pages, the 3D and the counting, in plain JavaScript with no build step |
+| [tests/](tests) | Tests for the server and the squat counter |
+| [DESIGN.md](DESIGN.md) | The look of the site |
+| [TEAM.md](TEAM.md) | Who does what, and the plan |
+
+To add an exercise to the 3D athletes, add an entry to `MOVES` in [moves.js](app/static/moves.js).
+
+Squats are counted with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser. The pages are set in [Tiro](https://github.com/TiroTypeworks/Indigo) and [Anek](https://github.com/EkType/Anek), two type families drawn for Indian scripts, loaded from Google Fonts. The 3D uses [three.js](https://threejs.org); its two people are invented, and [people/README.md](app/static/people/README.md) says how they were made.
+
+## Contributors
+
+Team Timedivers:
+
+| | GitHub | Works on |
+| -- | -- | -- |
+| <img src="https://github.com/JayDev-27.png?size=80" width="40" alt=""> | [JayDev-27](https://github.com/JayDev-27) | Counting, commentary, server and the 3D site |
+| <img src="https://github.com/Arxana04.png?size=80" width="40" alt=""> | [Arxana04](https://github.com/Arxana04) | The arena, camera backgrounds, more exercises and the demo video |
+
+Found a bug or have an idea? Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). For a security problem, read [SECURITY.md](SECURITY.md).
+
+## Licence
+
+Our code is released under the [MIT licence](LICENSE). It does not cover the Sarvam AI name and wordmark, which belong to Sarvam AI, or the libraries and fonts above, which have their own licences. This is a hackathon entry, not a Sarvam AI product.
+
+<br>
+
+<div align="center">
+
+Powered by
+
+<a href="https://www.sarvam.ai">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="app/static/sarvam/wordmark-light.svg">
+    <img src="app/static/sarvam/wordmark-dark.svg" width="150" alt="Sarvam AI">
+  </picture>
+</a>
+
+</div>
