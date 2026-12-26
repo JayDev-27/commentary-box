@@ -1,7 +1,7 @@
 import logging
 import os
 from pathlib import Path
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 import httpx
 import redis
@@ -123,7 +123,7 @@ async def check_for_updates(request, call_next):
 
 
 @app.get("/")
-def page(demo: str | None = None):
+def page(demo: Optional[str] = None):
     if demo is not None:
         return arena()
     return FileResponse(STATIC / "landing.html")
