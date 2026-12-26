@@ -8,7 +8,7 @@ Only the latest `main`, which is what runs on the [live site](https://commentary
 
 Please do not put the details of a security problem in a public issue.
 
-Open an [issue](https://github.com/JayDev-27/commentary-box/issues/new) titled "Security: private contact, please" with no details in it. A maintainer will reply with a private way to send them. Include what you found, how to repeat it and what someone could do with it.
+[Report it privately](https://github.com/JayDev-27/commentary-box/security/advisories/new) on GitHub; only the maintainers can see it. Include what you found, how to repeat it and what someone could do with it.
 
 We are a team of two, so we cannot promise a response time. Please give us a chance to fix the problem before you write about it.
 
