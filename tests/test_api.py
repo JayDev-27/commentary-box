@@ -70,7 +70,7 @@ class FakeSarvam:
 @pytest.fixture(autouse=True)
 def fresh_day(monkeypatch):
     limits.local.clear()
-    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS", "DAILY_INTERVIEWS", "DAILY_REPORTS", "DAILY_PLANS", "DAILY_NOTES", "DAILY_REVIEWS"):
+    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS", "DAILY_INTERVIEWS", "DAILY_REPORTS", "DAILY_PLANS", "DAILY_NOTES", "DAILY_REVIEWS", "DAILY_CALLS", "SARVAM_VOICE_AGENTS_KEY"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -353,6 +353,51 @@ def test_umpire_has_its_own_daily_limit(api, monkeypatch):
     assert [ask_umpire(client, "en-IN").status_code for _ in range(2)] == [200, 429]
 
 
+LINK = "/api/call/orgs/-/workspaces/-/apps/-/url?interaction_type=call"
+
+
+def voice_agent(monkeypatch, status=200, body=None):
+    asked = []
+
+    def get(url, **kw):
+        asked.append((url, kw))
+        body_ = {"url": "wss://once", "reference_id": "r", "secret": "no"} if body is None else body
+        return httpx.Response(status, json=body_, request=httpx.Request("GET", url))
+
+    monkeypatch.setenv("SARVAM_VOICE_AGENTS_KEY", "voice-key")
+    monkeypatch.setattr("app.sarvam.httpx.get", get)
+    return asked
+
+
+def test_live_call_gives_the_browser_a_link_and_not_the_key(monkeypatch):
+    asked = voice_agent(monkeypatch)
+    answer = TestClient(main.app).get(LINK)
+    assert answer.json() == {"url": "wss://once", "reference_id": "r"}
+    assert answer.headers["cache-control"] == "no-store"
+    assert asked[0][1]["headers"] == {"X-API-Key": "voice-key"} and asked[0][0].startswith("https://apps.sarvam.ai/")
+
+
+@pytest.mark.parametrize("status,body", [(401, {}), (500, {}), (200, {"url": "x"}), (200, [])])
+def test_live_call_that_does_not_connect(monkeypatch, status, body):
+    voice_agent(monkeypatch, status, body)
+    assert TestClient(main.app).get(LINK).status_code == 502
+
+
+def test_live_calls_have_their_own_daily_limit(monkeypatch):
+    asked = voice_agent(monkeypatch)
+    monkeypatch.setenv("DAILY_CALLS", "1")
+    client = TestClient(main.app)
+    assert [client.get(LINK).status_code for _ in range(2)] == [200, 429] and len(asked) == 1
+
+
+def test_live_calls_are_off_without_their_key(monkeypatch):
+    client = TestClient(main.app)
+    assert client.get("/api/config").json()["calls"] is False
+    assert client.get(LINK).status_code == 503
+    voice_agent(monkeypatch)
+    assert client.get("/api/config").json()["calls"] is True
+
+
 def test_daily_limit_stops_calls_to_sarvam(api, monkeypatch):
     monkeypatch.setenv("DAILY_SETS", "2")
     fake = FakeSarvam()
@@ -397,5 +442,5 @@ def test_page_and_scripts_are_served():
     client = TestClient(main.app)
     assert client.get("/").status_code == 200
     assert client.get("/static/app.js").headers["cache-control"] == "no-cache"
-    for name in ("app.js", "ui.js", "reps.js", "report.js", "diary.js", "umpire.js", "simulator.js", "body.js", "head.js", "people/man.jpg", "people/woman.json", "style.css"):
+    for name in ("app.js", "ui.js", "reps.js", "report.js", "diary.js", "umpire.js", "call.js", "simulator.js", "body.js", "head.js", "people/man.jpg", "people/woman.json", "style.css"):
         assert client.get(f"/static/{name}").status_code == 200

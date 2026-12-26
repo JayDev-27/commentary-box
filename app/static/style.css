@@ -49,3 +49,7 @@ button:disabled,select:disabled{opacity:.5;cursor:default}
 #deep-enough{position:absolute;inset:auto 0 auto 0;border-top:1px dashed var(--ink);pointer-events:none}
 #deep-enough span{position:absolute;right:8px;bottom:4px;width:52px;font-size:14px;line-height:1.2}
 #umpire #verdict{font-size:22px;font-weight:700}
+#call-box{margin:24px 0}
+#call-box p{margin:8px 0}
+#call-lines{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+#call-lines li{background:var(--panel);border-radius:12px;padding:10px 16px;overflow-wrap:anywhere}

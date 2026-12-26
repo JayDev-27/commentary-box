@@ -65,6 +65,7 @@ export function add(squats, language) {
   save();
 }
 
+export const lastSquats = () => entries[0]?.squats;
 export const languageOfNote = () => waiting?.language;
 
 // A new set is starting, so the last one can no longer get a note.

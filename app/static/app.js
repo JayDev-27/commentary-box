@@ -4,6 +4,7 @@ import * as ui from './ui.js';
 import * as report from './report.js';
 import * as diary from './diary.js';
 import * as umpire from './umpire.js';
+import * as callIn from './call.js';
 
 const IDLE_MS = 7000;
 const NUDGE_GAP_MS = 10000; // never nag more often than this
@@ -153,6 +154,7 @@ function setSimulation() {
 }
 
 async function start() {
+  callIn.hangUp();
   const target = Number(count.value);
   const session = game = { target, cues: new Map(), counter: new SquatCounter(), reps: 0, lastNudge: 0, simulated: simulated() };
   interview = null;
@@ -278,6 +280,7 @@ function stop(state, quiet = true) {
 }
 
 async function record(hint) {
+  callIn.hangUp();
   silence(); // so the microphone doesn't hear the commentator
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     .catch(() => { throw new Error('Allow the microphone to say it out loud.'); });
@@ -337,8 +340,23 @@ async function speakReview({ verdict, tip, audio }, current) {
     await playing.finished;
     await new Promise(done => setTimeout(done, 100)); // the interview question may follow at once
   }
-  if (!current() || game || recorder?.state === 'recording') return;
+  if (!current() || game || callIn.active() || recorder?.state === 'recording') return;
   say('umpire', `${verdict} ${tip}`, clip);
+}
+
+// What a live call starts with: the language, and how the last set went.
+function aboutPlayer() {
+  const just = umpire.lastSet(), before = diary.lastSquats();
+  let last_set = 'The player has not done a set yet.';
+  if (just) last_set = simulated() ? `The 3D player in the simulator just did ${just} The caller only watched.` : `The player just did ${just}`;
+  else if (before) last_set = `The player's last set was ${before} squats.`;
+  return { language: language.selectedOptions[0].text.replace('Indian ', ''), last_set };
+}
+
+function clearTheLine() {
+  if (game) stop('idle');
+  if (recorder?.state === 'recording') recorder.stop();
+  silence();
 }
 
 async function command() {
@@ -439,6 +457,7 @@ talk.addEventListener('click', () => {
 const config = await api('/api/config');
 ui.setup(config);
 umpire.setup(fetchReview, speakReview);
+if (config.calls) callIn.setup(aboutPlayer, clearTheLine);
 diary.setup(takeNote);
 report.setup(config.friend_languages);
 ui.setReps(0, count.value);

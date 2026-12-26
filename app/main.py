@@ -6,7 +6,7 @@ from typing import List, Literal
 import httpx
 import redis
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -24,6 +24,7 @@ from app.sarvam import (
     NoSquats,
     NothingHeard,
     build_set,
+    call_link,
     diary_note,
     interview,
     match_report,
@@ -71,9 +72,13 @@ def get_client():
     return SarvamAI(api_subscription_key=key, timeout=15)  # most replies take 2 to 5 seconds
 
 
-def call(kind, work, *args):
-    """Run a Sarvam task within the daily limit, with messages for the page."""
-    client = get_client()
+def voice_key():
+    """Voice Agents has its own key, made at indus.sarvam.ai/samvaad/settings/api-key."""
+    return os.environ.get("SARVAM_VOICE_AGENTS_KEY", "").strip()
+
+
+def count(kind):
+    """Use one of today's turns, or say why there is none."""
     try:
         allowed = take(kind)
     except redis.RedisError as error:
@@ -81,6 +86,12 @@ def call(kind, work, *args):
         raise HTTPException(503, "The commentator is unavailable. Try again soon.")
     if not allowed:
         raise HTTPException(429, "The commentator is done for today. Come back tomorrow!")
+
+
+def call(kind, work, *args):
+    """Run a Sarvam task within the daily limit, with messages for the page."""
+    client = get_client()
+    count(kind)
     try:
         return work(client, *args)
     except NothingHeard:
@@ -122,6 +133,7 @@ def config():
         "languages": {code: name for code, (name, _) in LANGUAGES.items()},
         "friend_languages": FRIEND_LANGUAGES,
         "targets": TARGETS,
+        "calls": bool(voice_key()),
         "key_set": bool(os.environ.get("SARVAM_API_KEY", "").strip()),
     }
 
@@ -142,6 +154,21 @@ def report(request: ReportRequest):
 def third_umpire(request: ReviewRequest):
     squats = [squat.model_dump() for squat in request.squats]
     return call("reviews", review, request.language, squats)
+
+
+# The browser SDK adds the rest of this path itself. We ignore it: there is one agent to call.
+@app.get("/api/call/{path:path}")
+def live_call(path: str, response: Response):
+    key = voice_key()
+    if not key:
+        raise HTTPException(503, "Live calls are not set up yet.")
+    count("calls")
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return call_link(key)
+    except (httpx.HTTPError, ValueError, KeyError) as error:
+        log.warning("No link for a live call: %s", type(error).__name__)
+        raise HTTPException(502, "The commentator didn't pick up. Try again.")
 
 
 def recording(audio):

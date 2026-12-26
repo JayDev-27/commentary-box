@@ -54,6 +54,15 @@ export function setup(fetchReview, speak) {
   });
 }
 
+// What the commentator should know when the player calls.
+export function lastSet() {
+  if (!set) return '';
+  const full = set.squats.filter(squat => squat.counted).length;
+  const shallow = set.squats.length - full;
+  return `${full} full squats`
+    + (shallow ? `, plus ${shallow} that were too shallow to count.` : ', none too shallow.');
+}
+
 export function hide() {
   set = null;
   section.hidden = true;

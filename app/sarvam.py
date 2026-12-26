@@ -7,6 +7,7 @@ interview:    all four. Saaras hears the athlete's answer after the set, Prism
 match_report: 105B writes up the set, Sarvam Translate puts it in a friend's language.
 read_plan:    Document AI finds the squats in a photo of a workout plan.
 diary_note:   Dictate turns a spoken note after the set into a tidy diary entry.
+call_link:    a Voice Agent takes a live call; this gets the link for one.
 review:       a Token Factory model rules on the set from its measurements.
 """
 
@@ -14,6 +15,8 @@ import json
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
+
+import httpx
 
 # Language code: (name for the writer, Bulbul v4 Flash voice).
 # Hindi and English have real sports voices. Listen before changing the others.
@@ -50,6 +53,11 @@ UMPIRE = {
     "model": "deepseekv4.1-flash-1214",  # got the facts right most often, in about a second
     "reasoning_effort": "none",  # thinking would use up the token limit
 }
+# The live call: https://indus.sarvam.ai/samvaad, agent "Commentary Box". Names, not secrets.
+VOICE_AGENT = (
+    "https://apps.sarvam.ai/api/app-runtime/orgs/019e90ca-5318-71dc-b3d1-d783d3be94d4"
+    "/workspaces/019e90ca-5351-7380-97fe-3701df62c212/apps/Commentary--8e9c9fb6-c95c/url"
+)
 RULES = (
     "Never name real people. Never comment on the athlete's body or looks. "
     "No jokes about betting or match-fixing. No emoji."
@@ -398,3 +406,15 @@ def review(client, language, squats):
     else:
         raise BadScript()
     return {**lines, "audio": speak(client, f"{lines['verdict']} {lines['tip']}", language)}
+
+
+def call_link(key):
+    """A link that starts one live call. It works once, so the browser may have it."""
+    answer = httpx.get(
+        VOICE_AGENT, params={"interaction_type": "call"}, headers={"X-API-Key": key}, timeout=15
+    )
+    answer.raise_for_status()
+    link = answer.json()
+    if not isinstance(link, dict):
+        raise ValueError("unexpected answer")
+    return {"url": link["url"], "reference_id": link["reference_id"]}
