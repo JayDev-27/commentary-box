@@ -25,7 +25,7 @@ export const active = () => Boolean(current);
 
 function add(who, text) {
   if (!text?.trim()) return;
-  talk.append(el('li', {}, el('b', { textContent: `${who}: ` }), text));
+  talk.append(el('li', { className: who === 'You' ? 'me' : '' }, el('b', { textContent: who }), text));
   while (talk.children.length > LINES) talk.firstChild.remove();
 }
 

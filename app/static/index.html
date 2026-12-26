@@ -3,50 +3,75 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#0b1626">
 <title>Commentary Box</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23d3203a'/%3E%3Cpath transform='rotate(28 16 16)' d='M12.5 1.5v29M19.5 1.5v29' fill='none' stroke='%23fff' stroke-width='2' stroke-dasharray='2.5 2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- One family for every language we speak. A script's letters download only when they are used. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&family=Anek+Devanagari:wght@400..800&family=Anek+Bangla:wght@400..800&family=Anek+Gujarati:wght@400..800&family=Anek+Kannada:wght@400..800&family=Anek+Gurmukhi:wght@400..800&family=Anek+Tamil:wght@400..800&family=Anek+Telugu:wght@400..800&family=Anek+Malayalam:wght@400..800&family=Anek+Odia:wght@400..800&display=swap">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header>
+  <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15"/><path transform="rotate(28 16 16)" d="M16 1v30"/><path transform="rotate(28 16 16)" d="M12.5 1.5v29M19.5 1.5v29" stroke-dasharray="1.6 2"/></svg>
   <h1>Commentary Box</h1>
-  <p>Do your squats. Hear them called like a last-over chase.</p>
+  <p id="best"></p>
 </header>
 <main>
-  <section id="stage" data-state="idle">
-    <video id="camera" playsinline muted></video>
-    <canvas id="simulator" hidden></canvas>
-    <canvas id="pose"></canvas>
-    <p id="countdown" aria-live="assertive"></p>
-    <div id="score"><b id="reps">0</b><span id="target">of 10</span></div>
-    <p id="line" aria-live="polite"></p>
-    <p id="hint" role="status"></p>
-  </section>
-  <form id="controls">
-    <label>Player <select id="player">
-      <option value="me">Me, on camera</option>
-      <option value="man">Simulator: man</option>
-      <option value="woman">Simulator: woman</option>
-    </select></label>
-    <label>Language <select id="language"></select></label>
-    <label>Squats <select id="count"></select></label>
-    <button id="go" type="submit">Start set</button>
-    <button id="talk" type="button">Say it instead</button>
-    <button id="plan" type="button">Read my workout plan</button>
-    <input id="plan-file" type="file" accept="image/jpeg,image/png,application/pdf" hidden>
-  </form>
-  <fieldset id="simulation" hidden>
-    <legend>Simulator</legend>
-    <label>Speed <input id="sim-speed" type="range" min="1.4" max="4" step="0.1" value="3.2" aria-describedby="sim-help"></label>
-    <label>Depth <select id="sim-depth">
-      <option value="1">Full squats</option>
-      <option value="0.52">Too shallow</option>
-      <option value="mixed">A mix of both</option>
-    </select></label>
-    <p id="sim-reading"></p>
-    <p id="sim-help">Drag the picture to walk around the player. The AI only sees the picture, just as it would see you.</p>
-  </fieldset>
-  <p id="best"></p>
-  <p id="note">Your video stays on this device. Stand side-on, with your whole body in view.</p>
+  <div id="ground">
+    <section id="stage" data-state="idle" aria-label="The match">
+      <div id="picture">
+        <img id="poster" src="/static/people/poster.jpg" width="1120" height="840" alt="">
+        <p id="headline">Do your squats. Hear them called like a last-over chase.</p>
+        <video id="camera" playsinline muted></video>
+        <canvas id="simulator" hidden></canvas>
+        <canvas id="pose"></canvas>
+        <p id="countdown" aria-live="assertive"></p>
+      </div>
+      <div id="board">
+        <div id="score"><b id="reps">0</b><span id="target">of 10</span></div>
+        <div id="words">
+          <p id="line" aria-live="polite"></p>
+          <p id="hint" role="status"></p>
+          <ol id="balls" aria-hidden="true"></ol>
+        </div>
+      </div>
+    </section>
+    <div id="rail">
+      <form id="controls">
+        <fieldset id="players">
+          <legend>Who is squatting?</legend>
+          <label><input type="radio" name="who" value="me" checked><span class="face"></span>Me</label>
+          <label><input type="radio" name="who" value="man"><img class="face" src="/static/people/man-face.jpg" width="200" height="200" alt="">3D man</label>
+          <label><input type="radio" name="who" value="woman"><img class="face" src="/static/people/woman-face.jpg" width="200" height="200" alt="">3D woman</label>
+        </fieldset>
+        <select id="player" hidden aria-label="Player">
+          <option value="me">Me, on camera</option>
+          <option value="man">Simulator: man</option>
+          <option value="woman">Simulator: woman</option>
+        </select>
+        <label>Commentary in <select id="language"></select></label>
+        <label>Squats <select id="count"></select></label>
+        <button id="go" type="submit">Start set</button>
+        <button id="talk" type="button">Say it instead</button>
+        <button id="plan" type="button">Read my workout plan</button>
+        <input id="plan-file" type="file" accept="image/jpeg,image/png,application/pdf" hidden>
+      </form>
+      <fieldset id="simulation" hidden>
+        <legend>Simulator</legend>
+        <label>Speed <input id="sim-speed" type="range" min="1.4" max="4" step="0.1" value="3.2" aria-describedby="sim-help"></label>
+        <label>Depth <select id="sim-depth">
+          <option value="1">Full squats</option>
+          <option value="0.52">Too shallow</option>
+          <option value="mixed">A mix of both</option>
+        </select></label>
+        <p id="sim-reading"></p>
+        <p id="sim-help">Drag the picture to walk around the player. The AI only sees the picture, just as it would see you.</p>
+      </fieldset>
+      <p id="note">Stand side-on, with your whole body in view. Your video stays on this device.</p>
+    </div>
+  </div>
 </main>
 <script type="module" src="/static/app.js"></script>
 </body>

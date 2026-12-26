@@ -36,7 +36,7 @@ Your video stays on your device. These are sent to Sarvam: what you say after ta
 
 Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Marathi, Punjabi, Tamil and Telugu. A friend can also read the match report in Malayalam or Odia.
 
-Squats are counted with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser. The simulator uses [three.js](https://threejs.org); its two people are invented, and [people/README.md](app/static/people/README.md) says how they were made.
+Squats are counted with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser. The page is set in [Anek](https://github.com/EkType/Anek), an Indian type family that covers every language here, loaded from Google Fonts. The simulator uses [three.js](https://threejs.org); its two people are invented, and [people/README.md](app/static/people/README.md) says how they were made.
 
 ## Setup
 

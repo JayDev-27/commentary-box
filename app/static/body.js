@@ -110,7 +110,7 @@ export const JOINTS = {
     pelvis: [0, 0.96, -0.005], spine: [0, 1.1, -0.01], chest: [0, 1.25, -0.015],
     neck: [0, 1.49, -0.025], head: [0, 1.585, -0.008],
     hip: [0.092, 0.925, 0], knee: [0.106, 0.5, 0.008], ankle: [0.114, 0.09, -0.018],
-    shoulder: [0.182, 1.432, -0.018], elbow: [0.268, 1.158, -0.022], wrist: [0.315, 0.915, 0.022],
+    shoulder: [0.194, 1.434, -0.02], elbow: [0.272, 1.158, -0.024], wrist: [0.312, 0.915, 0.02],
   },
   woman: {
     pelvis: [0, 0.905, -0.005], spine: [0, 1.035, -0.01], chest: [0, 1.165, -0.015],
@@ -119,6 +119,15 @@ export const JOINTS = {
     shoulder: [0.152, 1.335, -0.018], elbow: [0.23, 1.082, -0.022], wrist: [0.274, 0.86, 0.02],
   },
 };
+// Sculpt them with the arms held out: against the ribs, arm and body would fuse and tear when the arm lifts.
+const OUT = 0.32; // radians
+for (const J of Object.values(JOINTS)) {
+  const [sx, sy] = J.shoulder;
+  for (const name of ['elbow', 'wrist']) {
+    const [x, y, z] = J[name];
+    J[name] = [sx + (x - sx) * Math.cos(OUT) - (y - sy) * Math.sin(OUT), sy + (x - sx) * Math.sin(OUT) + (y - sy) * Math.cos(OUT), z];
+  }
+}
 export const SPLAY = 0.21; // toes turned out, radians
 
 function anatomy(who) {
@@ -134,16 +143,16 @@ function anatomy(who) {
     const shin = (t, off) => f(along(knee, ankle, t, off));
     return [
       cone(thigh(-0.02), thigh(0.94), (man ? 0.081 : 0.083) * g, 0.05 * g, 0.03),
-      ball(thigh(0.42, [0.004, 0, 0.032]), [0.05 * g, 0.16, 0.043 * m], 0.03, 0.05),
-      ball(thigh(0.5, [0.036, 0, 0.012]), [0.032 * m, 0.15, 0.046 * g], 0.03),
-      ball(thigh(0.83, [-0.026, 0, 0.026]), [0.024 * m, 0.048, 0.026 * m], 0.025, 0, 0.25 * s),
+      ball(thigh(0.42, [0.004, 0, 0.036]), [0.052 * g, 0.165, 0.046 * m], 0.028, 0.05),
+      ball(thigh(0.5, [0.038, 0, 0.014]), [0.035 * m, 0.15, 0.048 * g], 0.026),
+      ball(thigh(0.82, [-0.028, 0, 0.026]), [0.027 * m, 0.052, 0.029 * m], 0.022, 0, 0.25 * s),
       ball(thigh(0.48, [0, 0, -0.034]), [0.052 * g, 0.16, 0.042 * m], 0.03),
       ball(thigh(0.22, [-0.03, 0, 0]), [0.045, 0.1, 0.055], 0.03),
       ball(f([knee[0], knee[1] + 0.006, knee[2] + 0.034]), [0.025 * g, 0.032, 0.018], 0.018),
       cone(f([knee[0], knee[1] - 0.045, knee[2] + 0.026]), f([knee[0] + 0.002, knee[1] - 0.2, knee[2] + 0.012]), 0.016, 0.014, 0.03),
       cone(shin(-0.02), shin(1), 0.046 * g, 0.031 * g, 0.03),
-      ball(shin(0.3, [-0.013, 0, -0.026]), [0.033 * g, 0.095, 0.038 * m], 0.025, -0.05),
-      ball(shin(0.27, [0.018, 0, -0.022]), [0.028 * g, 0.085, 0.034 * m], 0.025, -0.05),
+      ball(shin(0.29, [-0.017, 0, -0.028]), [0.037 * g, 0.1, 0.045 * m], 0.02, -0.05),
+      ball(shin(0.26, [0.022, 0, -0.024]), [0.032 * g, 0.09, 0.04 * m], 0.02, -0.05),
       cone(shin(0.62, [0, 0, -0.022]), shin(1, [0, -0.01, -0.02]), 0.014, 0.011, 0.02),
       ball(f([ankle[0] + 0.03, ankle[1] + 0.004, ankle[2]]), [0.01, 0.014, 0.013], 0.015),
       ball(f([ankle[0] - 0.03, ankle[1] + 0.012, ankle[2]]), [0.01, 0.014, 0.013], 0.015),
@@ -151,24 +160,24 @@ function anatomy(who) {
   });
 
   const hips = man ? [
-    ball([0, 0.985, -0.004], [0.152, 0.1, 0.1], 0.04),
+    ball([0, 0.985, -0.004], [0.144, 0.1, 0.096], 0.04),
     ...both((s, f) => [ball(f([0.074, 0.925, -0.062]), [0.082, 0.088, 0.07], 0.035)]),
     ball([0, 0.885, 0.045], [0.045, 0.045, 0.045], 0.05),
   ] : [
-    ball([0, 0.925, -0.004], [0.157, 0.1, 0.1], 0.045),
+    ball([0, 0.92, -0.004], [0.15, 0.1, 0.096], 0.05),
     ...both((s, f) => [
-      ball(f([0.073, 0.862, -0.064]), [0.084, 0.09, 0.074], 0.035),
-      ball(f([0.115, 0.85, 0]), [0.055, 0.09, 0.07], 0.045),
+      ball(f([0.073, 0.862, -0.064]), [0.079, 0.088, 0.069], 0.04),
+      ball(f([0.112, 0.85, 0]), [0.052, 0.09, 0.07], 0.05),
     ]),
   ];
 
   const trunk = man ? [
-    ball([0, 1.1, 0], [0.133, 0.15, 0.092], 0.05),
-    ball([0, 1.28, -0.012], [0.15, 0.185, 0.106], 0.05),
+    ball([0, 1.09, 0], [0.126, 0.15, 0.086], 0.055),
+    ball([0, 1.29, -0.012], [0.156, 0.18, 0.106], 0.05),
     ...both((s, f) => [
-      cone(f([0, 1.425, -0.02]), f([0.14, 1.432, -0.022]), 0.066, 0.052, 0.04),
+      cone(f([0, 1.425, -0.02]), f([0.152, 1.434, -0.022]), 0.066, 0.054, 0.04),
       ball(f([0.07, 1.345, 0.052]), [0.082, 0.062, 0.036], 0.05, -0.12, 0.18 * s),
-      ball(f([0.118, 1.24, -0.05]), [0.046, 0.14, 0.05], 0.04, 0, -0.12 * s),
+      ball(f([0.128, 1.265, -0.045]), [0.046, 0.14, 0.052], 0.045, 0, -0.2 * s),
       cone(f([0.03, 1.51, -0.045]), f([0.155, 1.462, -0.03]), 0.038, 0.034, 0.05),
       ball(f([0.036, 1.1, 0.082]), [0.026, 0.1, 0.014], 0.02),
       cone(f([0.022, 1.458, 0.05]), f([0.15, 1.484, 0.01]), 0.0085, 0.0085, 0.014),
@@ -176,32 +185,32 @@ function anatomy(who) {
     carve(cone([0, 1.36, 0.124], [0, 1.02, 0.112], 0.012, 0.012, 0.04)),
     carve(cone([0, 1.42, -0.142], [0, 1.02, -0.128], 0.018, 0.018, 0.04)),
   ] : [
-    ball([0, 1.035, 0], [0.108, 0.14, 0.082], 0.06),
+    ball([0, 1.04, 0], [0.101, 0.14, 0.077], 0.06),
     ball([0, 1.19, -0.012], [0.124, 0.165, 0.09], 0.05),
     ...both((s, f) => [
       cone(f([0, 1.328, -0.02]), f([0.115, 1.336, -0.02]), 0.054, 0.042, 0.04),
       ball(f([0.056, 1.224, 0.044]), [0.062, 0.064, 0.044], 0.06),
-      ball(f([0.092, 1.16, -0.04]), [0.036, 0.12, 0.042], 0.04, 0, -0.12 * s),
+      ball(f([0.096, 1.18, -0.038]), [0.036, 0.12, 0.042], 0.045, 0, -0.18 * s),
       cone(f([0.024, 1.405, -0.036]), f([0.125, 1.362, -0.026]), 0.029, 0.026, 0.045),
       cone(f([0.02, 1.362, 0.036]), f([0.125, 1.383, 0.008]), 0.007, 0.007, 0.013),
     ]),
     carve(cone([0, 1.33, -0.12], [0, 0.98, -0.11], 0.016, 0.016, 0.04)),
   ];
 
-  const w = man ? 1 : 0.69;
+  const w = man ? 1.06 : 0.71;
   const arms = both((s, f) => {
     const { shoulder, elbow, wrist } = J;
     const upper = (t, off) => f(along(shoulder, elbow, t, off));
     const lower = (t, off) => f(along(elbow, wrist, t, off));
     const hand = palm(J, f, w);
     return [
-      ball(upper(0.12, [0.012, 0, 0.002]), [0.057 * w, 0.082 * w, 0.06 * w], 0.022, 0, 0.3 * s),
-      cone(upper(0), upper(1), 0.045 * w, 0.036 * w, 0.03),
-      ball(upper(0.56, [0, 0, 0.018 * w]), [0.035 * w, 0.08, 0.036 * w], 0.014, 0, 0.3 * s),
-      ball(upper(0.48, [0.004, 0, -0.02 * w]), [0.04 * w, 0.095, 0.036 * w], 0.014, 0, 0.3 * s),
+      ball(upper(0.13, [0.013, 0, 0.002]), [0.058 * w, 0.086 * w, 0.062 * w], 0.016, 0, (0.3 + OUT) * s),
+      cone(upper(0), upper(1), 0.043 * w, 0.035 * w, 0.03),
+      ball(upper(0.57, [0, 0, 0.02 * w]), [0.036 * w, 0.078, 0.037 * w], 0.012, 0, (0.3 + OUT) * s),
+      ball(upper(0.46, [0.005, 0, -0.022 * w]), [0.041 * w, 0.095, 0.037 * w], 0.012, 0, (0.3 + OUT) * s),
       ball(upper(1, [0.004, 0.004, -0.02 * w]), [0.018 * w, 0.022 * w, 0.02 * w], 0.02),
       cone(lower(0), lower(1), 0.038 * w, 0.0235 * w, 0.02),
-      ball(lower(0.24, [0.012 * w, 0, 0.008]), [0.037 * w, 0.085, 0.04 * w], 0.018, -0.15, 0.2 * s),
+      ball(lower(0.24, [0.012 * w, 0, 0.008]), [0.037 * w, 0.085, 0.04 * w], 0.018, -0.15, (0.2 + OUT) * s),
       ...hand,
     ];
   });
@@ -275,44 +284,44 @@ function clothes({ J, man, legs, hips, trunk }) {
   const S = J.shoulder;
   if (man) {
     const cuts = field([
-      ...[1, -1].map(e => ball([e * (S[0] + 0.026), S[1] - 0.024, 0], [0.078, 0.112, 0.16], 0.01)),
+      ...[1, -1].map(e => ball([e * (S[0] + 0.02), S[1] - 0.022, 0], [0.08, 0.108, 0.16], 0.01)),
       ball([0, 1.545, 0.05], [0.082, 0.105, 0.11], 0.01),
       ball([0, 1.565, -0.06], [0.088, 0.082, 0.1], 0.02),
     ]);
     pieces.push({
-      name: 'vest', box: [[-0.24, 0.84, -0.22], [0.24, 1.57, 0.2]], cell: 0.0062,
+      name: 'vest', cuts, box: [[-0.24, 0.84, -0.22], [0.24, 1.57, 0.2]], cell: 0.0062,
       d(x, y, z) {
-        const loose = 0.013 + 0.024 * smooth(1.3, 0.98, y);
-        const fold = 0.0042 * Math.sin(Math.atan2(x, z) * 9 + 5 * noise(x * 5, y * 4, z * 5)) * smooth(1.3, 0.95, y)
+        const loose = 0.007 + 0.014 * smooth(1.32, 1.08, y) - 0.006 * smooth(1.0, 0.9, y);
+        const fold = 0.0022 * Math.sin(Math.atan2(x, z) * 9 + 5 * noise(x * 5, y * 4, z * 5)) * smooth(1.25, 0.95, y)
           + 0.0035 * noise(x * 16, y * 9, z * 16) + crease(x, y, z, 1) * 0.0075 * smooth(1.36, 1.1, y);
-        const cut = cuts(x, y, z), hem = 0.12 + 0.88 * smooth(0, 0.03, cut); // thin at the edges
-        return Math.max(torso(x, y, z) - (loose + fold) * hem, 0.868 + 0.005 * noise(x * 9, 0, z * 9) - y, y - 1.56, -cut);
+        const cut = cuts(x, y, z), hem = 0.7 + 0.3 * smooth(0, 0.03, cut); // thinner at the edges
+        return Math.max(torso(x, y, z) - (loose + fold) * hem, 0.892 + 0.003 * noise(x * 9, 0, z * 9) - y, y - 1.56, -cut);
       },
     }, {
       name: 'shorts', box: [[-0.28, 0.53, -0.22], [0.28, 1.04, 0.22]], cell: 0.0062,
       d(x, y, z) {
-        const loose = 0.008 + 0.032 * smooth(0.88, 0.62, y);
+        const loose = 0.008 + 0.02 * smooth(0.88, 0.62, y);
         const a = Math.atan2(Math.abs(x) - 0.1, z);
-        const fold = 0.0065 * Math.sin(a * 5 + 4 * noise(x * 6, y * 3, z * 6)) * smooth(0.95, 0.62, y)
+        const fold = 0.0045 * Math.sin(a * 5 + 4 * noise(x * 6, y * 3, z * 6)) * smooth(0.95, 0.62, y)
           + crease(x, y, z, 2) * 0.008 * smooth(0.95, 0.75, y);
         // Keep daylight between the two legs of the shorts.
-        const gap = 0.005 - Math.abs(x) - smooth(0.8, 0.86, y);
+        const gap = 0.003 - Math.abs(x) - smooth(0.74, 0.8, y);
         return Math.max(lower(x, y, z) - loose - fold, 0.565 - y, y - 1.02, gap);
       },
     });
   } else {
     const cuts = field([
-      ...[1, -1].map(e => ball([e * (S[0] + 0.03), S[1] - 0.02, 0], [0.066, 0.1, 0.15], 0.01)),
-      ball([0, 1.42, 0.05], [0.074, 0.118, 0.12], 0.01),
-      ball([0, 1.43, -0.09], [0.07, 0.1, 0.08], 0.01),
+      ...[1, -1].map(e => ball([e * (S[0] + 0.014), S[1] - 0.012, 0], [0.07, 0.104, 0.15], 0.01)),
+      ball([0, 1.42, 0.05], [0.066, 0.112, 0.12], 0.01),
+      ball([0, 1.43, -0.09], [0.066, 0.1, 0.08], 0.01),
     ]);
     pieces.push({
-      name: 'top', box: [[-0.23, 0.86, -0.22], [0.22, 1.45, 0.2]], cell: 0.0058,
+      name: 'top', cuts, box: [[-0.23, 0.86, -0.22], [0.22, 1.45, 0.2]], cell: 0.0058,
       d(x, y, z) {
-        const fold = 0.002 * Math.sin(y * 95 + 4 * noise(x * 8, y * 8, z * 8)) * smooth(1.12, 1.0, y) * smooth(0.95, 0.99, y)
+        const fold = 0.0012 * Math.sin(y * 95 + 4 * noise(x * 8, y * 8, z * 8)) * smooth(1.12, 1.0, y) * smooth(0.95, 0.99, y)
           + crease(x, y, z, 3) * 0.0035 * smooth(1.16, 1.02, y);
-        const cut = cuts(x, y, z), hem = 0.3 + 0.7 * smooth(0, 0.02, cut);
-        return Math.max(torso(x, y, z) - mix(0.017, 0.0065, smooth(0.9, 1.04, y)) * hem - fold, 0.885 - y, y - 1.44, -cut);
+        const cut = cuts(x, y, z), hem = 0.85 + 0.15 * smooth(0, 0.016, cut);
+        return Math.max(torso(x, y, z) - mix(0.0075, 0.0055, smooth(0.9, 1.04, y)) * hem - fold, 0.9 - y, y - 1.44, -cut);
       },
     }, {
       name: 'leggings', box: [[-0.24, 0.1, -0.2], [0.24, 0.99, 0.2]], cell: 0.0062,
@@ -442,9 +451,10 @@ function weigh(J, x, y, z, region) {
 
   const torso = share => {
     const t1 = smooth(J.pelvis[1] + 0.03, J.spine[1] + 0.05, y), t2 = smooth(J.spine[1] + 0.05, J.chest[1] + 0.06, y);
-    const t3 = smooth(J.neck[1] - 0.03, J.neck[1] + 0.045, y), t4 = smooth(J.head[1] - 0.045, J.head[1] + 0.02, y - z * 0.35);
+    const t3 = smooth(J.neck[1] - 0.03, J.neck[1] + 0.045, y), t4 = smooth(J.head[1] - 0.045, J.head[1] + 0.02,
+      y + (z > 0 ? 0.9 : -0.35) * z); // slopes under the jaw, so the chin turns with the head and not the neck
     add('pelvis', share * (1 - t1)); add('spine', share * t1 * (1 - t2));
-    add('chest', share * t2 * (1 - t3)); add('neck', share * t3 * (1 - t4)); add('head', share * t4);
+    add('chest', share * t2 * (1 - t3)); add('neck', share * t3 * (1 - t4)); add('head', share * t3 * t4);
   };
 
   if (region === 'head') { torso(1); return w; }
@@ -455,9 +465,10 @@ function weigh(J, x, y, z, region) {
   const tu = p.reduce((s, c, i) => s + (c - J.shoulder[i]) * u[i], 0);
   const tf = p.reduce((s, c, i) => s + (c - J.elbow[i]) * f[i], 0);
   const lineX = y > J.elbow[1] ? mix(J.shoulder[0], J.elbow[0], (J.shoulder[1] - y) / (J.shoulder[1] - J.elbow[1])) : mix(J.elbow[0], J.wrist[0], (J.elbow[1] - y) / (J.elbow[1] - J.wrist[1]));
-  const isArm = region === 'arm' || (y > J.wrist[1] - 0.22 && ax > lineX - 0.058 && ax > J.shoulder[0] - 0.045 && region !== 'cloth');
+  const inner = lineX - J.shoulder[0] * 0.31; // the inside of the arm
+  const isArm = region === 'arm' || (y > J.wrist[1] - 0.22 && ax > inner - 0.03 && ax > J.shoulder[0] - 0.09 && region !== 'cloth');
   if (isArm) {
-    const s1 = region === 'arm' ? 1 : smooth(-0.045, 0.06, tu + (ax - J.shoulder[0]) * 0.75);
+    const s1 = region === 'arm' ? 1 : smooth(-0.045, 0.06, tu + (ax - J.shoulder[0]) * 0.75) * smooth(inner - 0.03, inner - 0.004, ax);
     joint(s1, 1, torso, 'shoulderBend' + S, share => {
       joint(smooth(ul - 0.05, ul + 0.05, tu), share, v => add('upperArm' + S, v), 'elbowBend' + S, v => {
         const s3 = smooth(fl - 0.03, fl + 0.02, tf);
@@ -519,6 +530,19 @@ function paint(pos, tone) {
 
 // ---------- Put it together ----------
 
+// How far inside the trim a point of cloth is, in metres; negative outside it. The shader
+// (simulator.js) draws the edge, which is far cleaner than colouring whole vertices.
+function trimmed(w) {
+  const line = (x, z, half, y, low, high) => Math.min(half - Math.abs(z + 0.006), y - low, high - y, Math.abs(x) - 0.07);
+  return (x, y, z) => {
+    const edge = w.cuts ? 0.008 - w.cuts(x, y, z) : -1;
+    if (w.name === 'vest') return Math.max(edge, line(x, z, 0.008, y, 0, 1.34));
+    if (w.name === 'shorts') return line(x, z, 0.007, y, 0, 2);
+    if (w.name === 'leggings') return line(x, z, 0.004, y, 0.16, 0.86);
+    return edge;
+  };
+}
+
 const LOOK = {
   vest: 0x17479e, shorts: 0x1c1f26, top: 0xd6407e, leggings: 0x20242e,
 };
@@ -536,7 +560,7 @@ export function sculpt(who) {
   const skin = field(all);
   const wear = clothes(body);
   const parts = [];
-  const add = (name, d, box, cell, region, tone, hide) => {
+  const add = (name, d, box, cell, region, tone, hide, trim) => {
     const { pos, index } = mesh(d, box, cell);
     let keep = index;
     if (hide) { // drop skin that clothes cover, so it cannot poke through
@@ -549,6 +573,7 @@ export function sculpt(who) {
     }
     parts.push({
       name, position: new Float32Array(pos), normal: normals(d, pos, cell * 0.45),
+      trim: Float32Array.from({ length: pos.length / 3 }, (_, i) => (trim ? trim(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]) : -1)),
       color: paint(pos, tone), index: new Uint32Array(keep), ...rig(J, pos, region),
     });
   };
@@ -556,20 +581,17 @@ export function sculpt(who) {
   const tone = skinTone(J, man);
   const covered = (x, y, z) => y < J.ankle[1] - 0.02 || wear.some(w => w.d(x, y, z) < -0.0035);
   const { height, P } = headShape(who), cutY = height(P.seam), handY = J.wrist[1] + 0.02;
-  const reach = J.shoulder[0] + 0.24;
+  const reach = J.wrist[0] + 0.07;
   add('skin', skin, [[-reach, 0.05, -0.2], [reach, cutY + 0.004, 0.2]], 0.0062, 'body', tone, (x, y, z) =>
-    covered(x, y, z) || (Math.abs(x) > J.hip[0] + 0.14 && y < handY));
+    covered(x, y, z) || (Math.abs(x) > J.hip[0] + 0.2 && y < handY));
   for (const e of [1, -1]) {
     const c = e * J.wrist[0];
-    add('skin', skin, [[c - 0.09, J.wrist[1] - 0.235, -0.09], [c + 0.09, handY + 0.004, 0.13]], 0.0029, 'arm', tone,
+    add('skin', skin, [[c - (e > 0 ? 0.09 : 0.2), J.wrist[1] - 0.235, -0.09], [c + (e > 0 ? 0.2 : 0.09), handY + 0.004, 0.13]], 0.0029, 'arm', tone,
       (x) => Math.abs(x) < J.wrist[0] - 0.085);
   }
   for (const w of wear) {
-    const c = hex(LOOK[w.name]), trim = hex(0xf2f2f2);
-    add(w.name, w.d, w.box, w.cell, 'cloth', (x, y, z) => {
-      if (w.name === 'shorts' && Math.abs(x) > 0.1 && Math.abs(z + 0.005) < 0.006) return blend(c, trim, 0.35);
-      return blend(c, [0, 0, 0], 0.1 + 0.1 * noise(x * 30, y * 30, z * 30));
-    });
+    const c = hex(LOOK[w.name]);
+    add(w.name, w.d, w.box, w.cell, 'cloth', (x, y, z) => blend(c, [0, 0, 0], 0.1 + 0.1 * noise(x * 30, y * 30, z * 30)), null, trimmed(w));
   }
   const { d: shoeField, local } = shoe(J, man);
   const upper = hex(0xeceef0), accent = hex(0xc3c8cf), sole = hex(0xfafafa);

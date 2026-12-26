@@ -12,6 +12,16 @@ export const controls = {
 export const camera = $('camera');
 export const simulator = $('simulator');
 
+// The three player cards stand in for the player menu, which app.js reads.
+const cards = [...document.querySelectorAll('#players input')];
+const showPlayer = () => cards.forEach(card => { card.checked = card.value === controls.player.value; });
+for (const card of cards) {
+  card.addEventListener('change', () => {
+    controls.player.value = card.value;
+    controls.player.dispatchEvent(new Event('change'));
+  });
+}
+
 export function setup({ languages, targets }) {
   controls.language.replaceChildren(
     ...Object.entries(languages).map(([code, name]) => new Option(name, code)));
@@ -22,7 +32,8 @@ export function setup({ languages, targets }) {
 export function setState(state) {
   $('stage').dataset.state = state;
   const busy = state === 'loading' || state === 'playing';
-  for (const el of [controls.player, controls.plan, controls.language, controls.count, controls.talk]) el.disabled = busy;
+  showPlayer();
+  for (const el of [...cards, controls.player, controls.plan, controls.language, controls.count, controls.talk]) el.disabled = busy;
   controls.go.disabled = state === 'loading';
   controls.go.textContent = { idle: 'Start set', loading: 'Getting ready…', playing: 'Stop', done: 'Go again' }[state];
 }
@@ -32,7 +43,19 @@ export function setTalking(on) {
 }
 
 export function setReps(count, target) {
-  $('reps').textContent = count;
+  const reps = $('reps'), balls = $('balls');
+  const more = count > Number(reps.textContent);
+  reps.textContent = count;
+  reps.classList.remove('up');
+  void reps.offsetWidth; // restart the animation
+  reps.classList.toggle('up', more);
+  if (balls.children.length !== Number(target)) {
+    balls.replaceChildren(...Array.from({ length: target }, () => document.createElement('li')));
+  }
+  [...balls.children].forEach((ball, n) => {
+    ball.className = n < count ? 'in' : '';
+    if (more && n === count - 1) ball.classList.add('new');
+  });
   $('target').textContent = `of ${target}`;
 }
 
@@ -40,6 +63,11 @@ export function setReps(count, target) {
 export function showLine(text, id) {
   $('line').textContent = text;
   $('line').dataset.cue = id ?? '';
+  // A shallow squat shakes the ball that is still waiting.
+  const waiting = document.querySelector('#balls li:not(.in)');
+  waiting?.classList.remove('short');
+  void waiting?.offsetWidth;
+  waiting?.classList.toggle('short', id === 'shallow');
 }
 
 export function showHint(text) {
@@ -64,6 +92,7 @@ export function showSimulator(on) {
   simulator.hidden = $('simulation').hidden = !on;
   camera.hidden = on;
   $('note').hidden = on;
+  showPlayer();
 }
 
 // What the AI measures next to the simulated player's true knee angle.
@@ -120,7 +149,7 @@ export function drawPose(points, angles = [null, null], picture = camera) {
     if (trail.length > TRAIL) trail.shift();
     trail.forEach((p, n) => { g.globalAlpha = 0.5 * n / TRAIL; dot(p, 2 + 5 * n / TRAIL, color); });
     g.globalAlpha = 1;
-    line([hip, knee, ankle], '#0a2818', 9);
+    line([hip, knee, ankle], '#0b1626', 9);
     line([hip, knee, ankle], color, 5);
     line([ankle, heel, toe, ankle], color, 3);
     // The bend itself: a wedge between thigh and shin.
@@ -132,18 +161,18 @@ export function drawPose(points, angles = [null, null], picture = camera) {
     g.arc(...knee, 30 * u, a, b, anticlockwise);
     g.closePath();
     g.globalAlpha = 0.45; g.fillStyle = color; g.fill(); g.globalAlpha = 1;
-    for (const p of [hip, ankle]) { dot(p, 6, '#0a2818'); dot(p, 4, '#fff'); }
-    dot(knee, 10, '#0a2818'); dot(knee, 7.5, color); dot(knee, 3, '#fff');
+    for (const p of [hip, ankle]) { dot(p, 6, '#0b1626'); dot(p, 4, '#fff'); }
+    dot(knee, 10, '#0b1626'); dot(knee, 7.5, color); dot(knee, 3, '#fff');
     if (side !== order[1] && !apart) continue;
     // The label sits on the open side of the knee, away from the leg.
     const middle = Math.atan2(Math.sin(a) + Math.sin(b), Math.cos(a) + Math.cos(b));
     const flat = Math.abs(Math.sin(b - a)) < 0.12;
     const x = knee[0] + (flat ? 58 : -58 * Math.cos(middle)) * u, y = knee[1] - (flat ? 0 : 58 * Math.sin(middle)) * u;
-    g.font = `800 ${20 * u}px system-ui, sans-serif`;
+    g.font = `800 ${20 * u}px "Anek Latin", system-ui, sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineWidth = 5 * u;
-    g.strokeStyle = '#0a2818';
+    g.strokeStyle = '#0b1626';
     g.strokeText(`${Math.round(angle)}°`, x, y);
     g.fillStyle = color;
     g.fillText(`${Math.round(angle)}°`, x, y);

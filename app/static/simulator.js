@@ -229,10 +229,10 @@ function growHair(who) {
 const LOOKS = {
   skin: { roughness: 0.6, specularIntensity: 0.8, sheen: 0.15, sheenRoughness: 0.5, sheenColor: 0xa05a40 },
   shoe: { roughness: 0.6 },
-  vest: { roughness: 0.82, sheen: 0.5, sheenRoughness: 0.6, sheenColor: 0x5577cc },
-  shorts: { roughness: 0.88, sheen: 0.4, sheenRoughness: 0.6, sheenColor: 0x666c7a },
-  top: { roughness: 0.74, sheen: 0.5, sheenRoughness: 0.5, sheenColor: 0xff8aa5 },
-  leggings: { roughness: 0.66, sheen: 0.4, sheenRoughness: 0.5, sheenColor: 0x707890 },
+  vest: { roughness: 0.82, sheen: 0.5, sheenRoughness: 0.6, sheenColor: 0x5577cc, trim: 0xffa52e },
+  shorts: { roughness: 0.88, sheen: 0.4, sheenRoughness: 0.6, sheenColor: 0x666c7a, trim: 0x8b93a3 },
+  top: { roughness: 0.74, sheen: 0.5, sheenRoughness: 0.5, sheenColor: 0xff8aa5, trim: 0x7c1746 },
+  leggings: { roughness: 0.66, sheen: 0.4, sheenRoughness: 0.5, sheenColor: 0x707890, trim: 0xd6407e },
 };
 
 const sculpted = {};
@@ -257,14 +257,27 @@ async function makePerson(who) {
   const group = new T.Group();
   for (const part of parts) {
     const g = new T.BufferGeometry();
-    for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['skinIndex', 4], ['skinWeight', 4]]) {
+    for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['trim', 1], ['skinIndex', 4], ['skinWeight', 4]]) {
       g.setAttribute(name, new T.BufferAttribute(part[name], size));
     }
     g.setIndex(new T.BufferAttribute(part.index, 1));
     const look = LOOKS[part.name];
-    const mesh = new T.SkinnedMesh(g, new T.MeshPhysicalMaterial({
-      ...look, sheenColor: new T.Color(look.sheenColor ?? 0), vertexColors: true, side: part.name === 'skin' ? T.FrontSide : T.DoubleSide,
-    }));
+    const { trim, ...finish } = look;
+    const material = new T.MeshPhysicalMaterial({
+      ...finish, sheenColor: new T.Color(look.sheenColor ?? 0), vertexColors: true, side: part.name === 'skin' ? T.FrontSide : T.DoubleSide,
+    });
+    if (trim) { // piping and edging, drawn per pixel so the edge stays clean
+      material.onBeforeCompile = shader => {
+        shader.uniforms.piping = { value: new T.Color(trim) };
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float trim; varying float vTrim;')
+          .replace('#include <uv_vertex>', '#include <uv_vertex>\nvTrim = trim;');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 piping; varying float vTrim;')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            float soft = max(fwidth(vTrim), 0.0004);
+            diffuseColor.rgb = mix(diffuseColor.rgb, piping, smoothstep(-soft, soft, vTrim));`);
+      };
+    }
+    const mesh = new T.SkinnedMesh(g, material);
     mesh.bind(skeleton, new T.Matrix4());
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;
@@ -304,6 +317,8 @@ const clampTo = (x, limit) => Math.max(-limit, Math.min(limit, x));
 
 // ---------- Stadium ----------
 
+const TYPE = '"Anek Latin", system-ui, sans-serif'; // the page's own lettering
+
 function painted(w, h, draw) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -317,52 +332,133 @@ function painted(w, h, draw) {
 
 function stadium(scene, renderer) {
   const rnd = random(3);
-  // The far stand, a little out of focus as a camera would see it.
-  const W = 4096, H = 512, metre = H / 13;
-  const crowd = painted(W, H, (g, w, h) => {
-    g.fillStyle = '#10172a'; g.fillRect(0, 0, w, h);
-    const shirts = ['#2456b8', '#2456b8', '#1d4794', '#e07a28', '#d9d9d2', '#b03030', '#e3c23c', '#3b7d4a', '#444b5c', '#7b4a86'];
-    const skins = ['#8d5a3b', '#a56d48', '#6f4429', '#b98058'];
-    const back = 11;
-    for (let row = back; row >= 0; row--) { // back rows first
-      const y = h - (1.9 + row * 0.95) * metre, light = 0.62 + 0.3 * (1 - row / back);
-      g.fillStyle = '#1b2439'; g.fillRect(0, y, w, metre);
-      for (let x = rnd() * 10; x < w; x += metre * (0.55 + rnd() * 0.12)) {
-        if (rnd() < 0.06) continue;
-        const up = rnd() * 0.16 * metre, u = metre * 0.2;
-        g.globalAlpha = light;
-        g.fillStyle = shirts[Math.floor(rnd() * shirts.length)];
-        g.beginPath(); g.ellipse(x, y + u * 1.9 - up, u * 1.15, u * 2, 0, 0, 7); g.fill();
-        if (rnd() < 0.16) { // arms in the air
-          g.fillRect(x - u * 1.2, y - u * 2.2 - up, u * 0.4, u * 3.4); g.fillRect(x + u * 0.8, y - u * 2.2 - up, u * 0.4, u * 3.4);
-        }
-        g.fillStyle = skins[Math.floor(rnd() * skins.length)];
-        g.beginPath(); g.ellipse(x, y - u * 0.75 - up, u * 0.6, u * 0.78, 0, 0, 7); g.fill();
-        g.fillStyle = '#17100c';
-        g.beginPath(); g.ellipse(x, y - u * 1.1 - up, u * 0.64, u * 0.55, 0, 3.1, 6.3); g.fill();
-        g.globalAlpha = 1;
+  // Everything past the boundary is painted, then blurred a little, as a camera focused on the player would see it.
+  const most = Math.min(8192, renderer.capabilities.maxTextureSize);
+  const FAR = 70, TALL = 14, LAPS = 2; // the painting goes round twice
+  const m = most / (2 * Math.PI * FAR / LAPS); // pixels in a metre
+  const ground = painted(most, Math.round(TALL * m), (g, w, h) => {
+    const up = y => h - y * m;
+    const band = (from, to, ...colours) => {
+      const fill = g.createLinearGradient(0, up(to), 0, up(from));
+      colours.forEach((c, i) => fill.addColorStop(i / (colours.length - 1), c));
+      g.fillStyle = fill; g.fillRect(0, up(to), w, (to - from) * m);
+    };
+    band(0, TALL, '#060b1a', '#14264a', '#0b1428');
+    const shirts = ['#1f56c4', '#1f56c4', '#1f56c4', '#2a6ad8', '#173f8f', '#e8792b', '#e9e7df', '#c9ccd4', '#a52a33', '#d9b23a', '#2f7a4c', '#30384d', '#5a3f74', '#20263a'];
+    const skins = ['#8d5a3b', '#a56d48', '#6f4429', '#b98058', '#7d4d31'];
+    const pick = list => list[Math.floor(rnd() * list.length)];
+    const fan = (x, y, light) => {
+      const u = 0.115 * m * (0.92 + rnd() * 0.16), lean = (rnd() - 0.5) * u;
+      g.globalAlpha = light;
+      g.fillStyle = pick(shirts);
+      g.beginPath(); // shoulders and chest
+      g.moveTo(x - u * 1.75, y + u * 5); g.quadraticCurveTo(x - u * 2.1, y + u * 1.5, x - u * 0.6 + lean * 0.4, y + u * 1.05);
+      g.lineTo(x + u * 0.6 + lean * 0.4, y + u * 1.05); g.quadraticCurveTo(x + u * 2.1, y + u * 1.5, x + u * 1.75, y + u * 5); g.fill();
+      const skin = pick(skins);
+      const mood = rnd();
+      if (mood < 0.2) { // cheering, or clapping overhead
+        g.strokeStyle = skin; g.lineWidth = u * 0.62; g.lineCap = 'round';
+        const wide = 1.2 + rnd() * 1.5;
+        g.beginPath(); g.moveTo(x - u * 1.6, y + u * 1.9); g.lineTo(x - u * wide, y - u * 2.4); g.moveTo(x + u * 1.6, y + u * 1.9); g.lineTo(x + u * wide, y - u * 2.4); g.stroke();
       }
+      g.fillStyle = skin;
+      g.beginPath(); g.ellipse(x + lean, y, u * 0.82, u * 1.05, 0, 0, 7); g.fill();
+      g.fillStyle = rnd() < 0.14 ? '#1f56c4' : '#120d0b'; // a cap, or hair
+      g.beginPath(); g.ellipse(x + lean, y - u * 0.36, u * 0.9, u * 0.82, 0, Math.PI, 2 * Math.PI); g.fill();
+      if (mood > 0.985) { g.globalAlpha = 1; g.fillStyle = '#eaf2ff'; g.fillRect(x + u, y + u, u * 0.7, u * 0.7); } // a phone light
+    };
+    const tier = (from, to, rows, bright) => {
+      band(from, to, '#0d1529', '#18233f');
+      for (let row = rows - 1; row >= 0; row--) { // back rows first
+        const y = from + 0.42 + row * (to - from - 0.75) / (rows - 1), light = bright * (1 - 0.42 * (row / rows) ** 1.5);
+        g.fillStyle = '#0c1326'; g.globalAlpha = 0.5; g.fillRect(0, up(y - 0.3), w, 0.32 * m); g.globalAlpha = 1;
+        for (let x = 0.3 * m; x < w - 0.3 * m; x += m * (0.47 + rnd() * 0.12)) {
+          const seat = x / m % 15.7;
+          if (seat < 0.95 || rnd() < 0.05) continue; // the stairs, and empty seats
+          fan(x, up(y + rnd() * 0.09), light);
+        }
+      }
+      g.globalAlpha = 1;
+      for (let x = 0; x < w; x += 15.7 * m) { // stairs
+        g.fillStyle = '#26314c'; g.fillRect(x, up(to), 0.95 * m, (to - from) * m);
+        g.fillStyle = 'rgba(200,215,245,.16)';
+        for (let y = from; y < to; y += 0.26) g.fillRect(x, up(y), 0.95 * m, 0.06 * m);
+      }
+    };
+    tier(6.3, 9.7, 7, 0.7);
+    band(9.5, 10.5, '#2a3856', '#0c1324'); // the roof and its lamps
+    tier(1.4, 5.3, 8, 0.95);
+    for (let i = 0; i < 9; i++) { // flags
+      const x = (i + 0.2 + rnd() * 0.6) * w / 9, y = up(2.6 + rnd() * 1.8), a = 1.5 * m, b = m;
+      ['#ff8f2e', '#f6f4ec', '#1b8a3f'].forEach((c, k) => {
+        g.fillStyle = c; g.beginPath(); g.moveTo(x, y + k * b / 3);
+        g.bezierCurveTo(x + a / 3, y + k * b / 3 - 5, x + a * 0.66, y + k * b / 3 + 6, x + a, y + k * b / 3);
+        g.lineTo(x + a, y + (k + 1) * b / 3); g.bezierCurveTo(x + a * 0.66, y + (k + 1) * b / 3 + 6, x + a / 3, y + (k + 1) * b / 3 - 5, x, y + (k + 1) * b / 3); g.fill();
+      });
+      g.strokeStyle = '#13316e'; g.lineWidth = 1.5; g.beginPath(); g.arc(x + a / 2, y + b / 2, b * 0.13, 0, 7); g.stroke();
     }
-    const boards = ['#17479e', '#f4f2ea', '#c8102e', '#f4f2ea', '#0f7a4a', '#ffd23f'];
-    const wide = w / 24;
-    for (let i = 0; i < 24; i++) {
-      g.fillStyle = boards[i % 6]; g.fillRect(i * wide, h - metre * 1.05, wide - 4, metre * 1.05);
-      g.fillStyle = i % 6 === 1 || i % 6 === 3 || i % 6 === 5 ? '#17479e' : '#ffffff';
-      g.font = `800 ${metre * 0.62}px system-ui`; g.textAlign = 'center';
-      g.fillText('COMMENTARY BOX', (i + 0.5) * wide, h - metre * 0.32, wide * 0.86);
+    // The ribbon screen between the tiers
+    band(5.2, 6.35, '#1b2745', '#060a16');
+    g.font = `700 ${0.72 * m}px ${TYPE}`; g.textBaseline = 'middle'; g.textAlign = 'center';
+    const ribbon = ['Sarvam AI', 'Saaras hears you', 'Bulbul calls it', 'Sarvam 105B writes it', 'Prism plans it', 'Voice Agents pick up'];
+    const step = w / 12;
+    for (let i = 0; i < 12; i++) {
+      g.fillStyle = i % 2 ? '#ffb457' : '#f2f5ff'; g.fillText(ribbon[i % 6], (i + 0.5) * step, up(5.76), step * 0.86);
+      g.fillStyle = '#ff7a2f'; g.beginPath(); g.arc(i * step, up(5.78), 0.12 * m, 0, 7); g.fill();
     }
+    // Soften it, carrying the ends round so they meet
     const sharp = document.createElement('canvas');
     sharp.width = w; sharp.height = h;
     sharp.getContext('2d').drawImage(g.canvas, 0, 0);
-    g.filter = 'blur(3.2px)';
-    for (const x of [-w, w, 0]) g.drawImage(sharp, x, 0); // so the ends meet
+    g.filter = `blur(${0.045 * m}px)`;
+    for (const x of [-w, w, 0]) g.drawImage(sharp, x, 0);
     g.filter = 'none';
+    // Lamps along the roof, with their glow
+    g.globalCompositeOperation = 'lighter';
+    for (let x = 1.6 * m; x < w; x += (w / Math.round(w / (3.3 * m)))) {
+      const glow = g.createRadialGradient(x, up(10.1), 0, x, up(10.1), 2.3 * m);
+      glow.addColorStop(0, 'rgba(255,250,236,.85)'); glow.addColorStop(0.12, 'rgba(214,228,255,.3)'); glow.addColorStop(1, 'rgba(120,160,255,0)');
+      g.fillStyle = glow; g.fillRect(x - 2.3 * m, up(12.4), 4.6 * m, 4.6 * m);
+      g.fillStyle = '#fff'; g.fillRect(x - 0.75 * m, up(10.24), 1.5 * m, 0.26 * m);
+    }
+    g.globalCompositeOperation = 'source-over';
   });
-  crowd.wrapS = T.RepeatWrapping;
-  crowd.repeat.x = -2; // seen from inside
-  const stand = new T.Mesh(new T.CylinderGeometry(39, 39, 13, 96, 1, true), new T.MeshBasicMaterial({ map: crowd, side: T.BackSide, color: 0x9aa3b4 }));
-  stand.position.y = 6.5;
-  scene.add(stand);
+  const wrap = (map, radius, height, laps, glow) => {
+    map.wrapS = T.RepeatWrapping;
+    map.repeat.x = -laps; // seen from inside
+    const ring = new T.Mesh(new T.CylinderGeometry(radius, radius, height, 128, 1, true), new T.MeshBasicMaterial({ map, side: T.BackSide, color: new T.Color().setScalar(glow), fog: false }));
+    ring.position.y = height / 2;
+    scene.add(ring);
+  };
+  wrap(ground, FAR, TALL, LAPS, 0.95);
+
+  // Screens round the boundary, naming the Sarvam models the app runs on.
+  const boards = [
+    ['Sarvam AI', '', '#ff6a1f', '#ffa52e', '#1a0f08'],
+    ['Saaras', 'hears every word', '#0a1c4d', '#1d47b8', '#ffffff'],
+    ['Bulbul', 'the voice of the match', '#f6efe0', '#ffffff', '#c2410c'],
+    ['Sarvam 105B', 'writes the commentary', '#43105e', '#a22a72', '#ffffff'],
+    ['Sarvam AI', '', '#f6efe0', '#ffffff', '#12286b'],
+    ['Voice Agents', 'call the commentator', '#04403a', '#0e8066', '#ffffff'],
+  ];
+  const NEAR = 45, HIGH = 1.75, lap = 2 * Math.PI * NEAR / 4;
+  const screens = painted(4096, Math.round(4096 * HIGH / lap), (g, w, h) => {
+    const wide = w / boards.length;
+    g.textBaseline = 'middle'; g.textAlign = 'center';
+    boards.forEach(([name, line, a, b, ink], i) => {
+      const x = i * wide, fill = g.createLinearGradient(x, 0, x + wide, h);
+      fill.addColorStop(0, a); fill.addColorStop(1, b);
+      g.fillStyle = fill; g.fillRect(x, 0, wide, h);
+      g.fillStyle = ink;
+      g.font = `800 ${h * (line ? 0.52 : 0.72)}px ${TYPE}`;
+      g.fillText(name, x + wide / 2, h * (line ? 0.39 : 0.54));
+      if (line) { g.font = `600 ${h * 0.25}px ${TYPE}`; g.fillText(line, x + wide / 2, h * 0.8); }
+      g.fillStyle = '#05080f'; g.fillRect(x - 2, 0, 4, h);
+    });
+    g.fillStyle = '#05080f'; g.fillRect(0, h - 5, w, 5); g.fillRect(0, 0, w, 3);
+  });
+  wrap(screens, NEAR, HIGH, 4, 1.15);
+  scene.fog = new T.Fog(0x1a3050, 22, 120);
   scene.background = new T.Color(0x0a1122);
 
   // Light for reflections: soft boxes around a dim room.
@@ -391,26 +487,37 @@ function stadium(scene, renderer) {
   const speckle = (g, w, h, n, tints, size) => {
     for (let i = 0; i < n; i++) { g.fillStyle = tints[Math.floor(rnd() * tints.length)]; g.fillRect(rnd() * w, rnd() * h, size * (0.4 + rnd()), size * (0.6 + rnd() * 2)); }
   };
-  const turf = painted(1024, 1024, (g, w, h) => {
-    g.fillStyle = '#3d7a35'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#35702f'; g.fillRect(0, 0, w / 2, h);
-    speckle(g, w, h, 70000, ['#2c5f27', '#4d8d3f', '#5b9a49', '#356f2f', '#27531f'], 3);
+  const turf = painted(1024, 1024, (g, w, h) => { // one light and one dark strip of mowing
+    g.fillStyle = '#437f38'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#336b2d'; g.fillRect(0, 0, w / 2, h);
+    speckle(g, w, h, 90000, ['rgba(38,84,33,.5)', 'rgba(96,152,74,.42)', 'rgba(120,168,84,.3)', 'rgba(30,70,28,.5)'], 2.4);
   });
   turf.wrapS = turf.wrapT = T.RepeatWrapping;
-  turf.repeat.set(14, 14);
-  const grass = new T.Mesh(new T.CircleGeometry(40, 64), new T.MeshStandardMaterial({ map: turf, roughness: 1 }));
+  turf.repeat.set(16, 16);
+  turf.anisotropy = 16;
+  const grass = new T.Mesh(new T.CircleGeometry(FAR, 96), new T.MeshStandardMaterial({ map: turf, roughness: 1 }));
   grass.rotation.x = -Math.PI / 2;
+  grass.rotation.z = 0.5; // so the mowing runs away from the usual camera
   grass.position.y = -0.004;
+  const rope = new T.Mesh(new T.TorusGeometry(NEAR - 3, 0.09, 8, 160), new T.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.8 }));
+  rope.rotation.x = Math.PI / 2;
+  rope.position.y = 0.07;
+  scene.add(rope);
   const clay = painted(1024, 2048, (g, w, h) => {
-    g.fillStyle = '#b79a6c'; g.fillRect(0, 0, w, h);
-    speckle(g, w, h, 60000, ['#a98b5e', '#c4a97c', '#9c8055', '#cdb489', '#8f9a5a'], 3);
-    g.strokeStyle = 'rgba(90,68,40,.35)';
+    g.fillStyle = '#b49a6e'; g.fillRect(0, 0, w, h);
+    speckle(g, w, h, 60000, ['rgba(160,130,88,.4)', 'rgba(205,180,137,.4)', 'rgba(140,114,76,.3)', 'rgba(128,140,84,.32)'], 2.2);
+    for (let i = 0; i < 90; i++) { // scuffs and drier patches
+      const x = rnd() * w, y = rnd() * h, a = 40 + rnd() * 130, patch = g.createRadialGradient(x, y, 0, x, y, a);
+      patch.addColorStop(0, rnd() < 0.5 ? 'rgba(120,96,60,.16)' : 'rgba(222,203,164,.2)'); patch.addColorStop(1, 'rgba(180,150,105,0)');
+      g.fillStyle = patch; g.fillRect(x - a, y - a, a * 2, a * 2);
+    }
+    g.strokeStyle = 'rgba(90,68,40,.13)';
     for (let i = 0; i < 60; i++) { g.lineWidth = 1 + rnd(); g.beginPath(); let x = rnd() * w, y = rnd() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) g.lineTo(x += (rnd() - 0.5) * 50, y += (rnd() - 0.5) * 50); g.stroke(); }
     g.fillStyle = '#f4f1e8'; g.fillRect(0, h * 0.62, w, 26);
   });
   const pitch = new T.Mesh(new T.PlaneGeometry(3.05, 12), new T.MeshStandardMaterial({ map: clay, roughness: 0.96 }));
   pitch.rotation.x = -Math.PI / 2;
-  for (const m of [grass, pitch]) { m.receiveShadow = true; scene.add(m); }
+  for (const flat of [grass, pitch]) { flat.receiveShadow = true; scene.add(flat); }
 }
 
 // ---------- The simulator ----------
@@ -425,6 +532,7 @@ export async function createSimulator(canvas) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.98;
   const scene = new T.Scene();
+  await document.fonts?.load(`800 40px ${TYPE}`).catch(() => {});
   stadium(scene, renderer);
   const camera = new T.PerspectiveCamera(27, 4 / 3, 0.1, 100);
 

@@ -23,6 +23,7 @@ const SHAPES = {
     front: [[187, 1300], [200, 1228], [220, 1163], [240, 1124], [260, 1106], [280, 1095], [300, 1090], [320, 1084], [340, 1076], [400, 1072], [440, 1085], [560, 1085], [590, 1092], [620, 1132], [660, 1176], [690, 1193], [720, 1202], [760, 1214], [810, 1228]],
     back: [[187, 1330], [200, 1385], [220, 1402], [250, 1420], [300, 1441], [350, 1451], [400, 1454], [450, 1450], [500, 1440], [550, 1428], [600, 1415], [640, 1408], [680, 1410], [720, 1422], [760, 1440], [810, 1448]],
     earAt: [1307, 489, 38, 67, 0.12],
+    nose: [528, 8], // row of the tip, and how many pixels to draw it in: the depth map rounds it off too full
   },
 };
 
@@ -106,8 +107,10 @@ export function buildHead(who, face, T) {
       const px = P.middle - p[0] / s; // the picture's left is the person's right
       if (Math.cos(angle) > 0) {
         const inside = sample(face.edge, px, py) / 3; // pixels from the edge of the face
+        const [tip, less] = P.nose ?? [0, 0];
+        const ahead = sample(face.depth, px, py) - less * Math.exp(-(((px - P.middle) / 34) ** 2) - ((py - tip) / 26) ** 2);
         const hairline = who === 'man' ? smooth(316, 338, py) : 1;
-        p[2] = mix(p[2], shape.depth(P.ear - sample(face.depth, px, py)), smooth(0, mix(40, 12, smooth(470, 600, py)), inside) * hairline);
+        p[2] = mix(p[2], shape.depth(P.ear - ahead), smooth(0, mix(40, 12, smooth(470, 600, py)), inside) * hairline);
       }
       const join = smooth(P.seam - 38, P.seam - 14, py);
       if (join > 0) { // settle onto the shoulders and chest
