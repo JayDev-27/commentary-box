@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Commentary Box · Hit the Gym</title>
+<script>
+  let theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  try { theme = localStorage.getItem('cb-theme') || theme; } catch {}
+  document.documentElement.dataset.theme = theme;
+</script>
+<link rel="stylesheet" href="/static/landing.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3M8 22h8"/></g></symbol>
+</svg>
+<section id="hero" aria-labelledby="headline">
+<div id="equipment" aria-hidden="true"></div>
+<nav>
+<div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><path stroke="currentColor" stroke-width="6" stroke-linecap="round" d="M4 19v10M14 10v28M24 4v40M34 11v26M44 18v12"/></svg>Commentary <em>Box</em></div>
+<div class="links"><a href="/">Home</a><a href="/?page=features">Features</a><a href="/?page=guide">How It Works</a><a href="/?page=about">About</a></div>
+<a class="topCta" href="/arena">Enter the Arena　→</a>
+<button id="mode" type="button" aria-label="Switch theme">
+<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round">
+<g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+<path class="moon" d="M20.7 14A9 9 0 0110 3.3 9 9 0 1020.7 14Z"/></svg>
+</button></nav>
+<div class="pitch">
+<div class="eyebrow">Fitness meets every sport</div>
+<h1 id="headline"><span>Train like</span><span>a player.</span><span>Hear the match.</span></h1>
+<p>Turn your squats into a match with live<br> AI commentary in your language.</p>
+<div class="choices"><a id="enter" href="/arena">Enter the Arena <b>→</b></a>
+<button id="watch"><b>▶</b> Watch Demo</button></div>
+</div>
+<div class="benefits">
+<div><svg viewBox="0 0 24 24"><path d="M2 21v-6h4v6zm8 0V9h4v12zm8 0V3h4v18z"/></svg>Track<br>Every Rep</div>
+<div><svg viewBox="0 0 24 24"><path d="M2 10v4m5-9v14m5-18v22m5-17v12m5-8v4"/></svg>Live<br>Commentary</div>
+<div><svg viewBox="0 0 24 24"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>9 Indian<br>Languages</div>
+</div>
+<dialog id="details" aria-labelledby="detailTitle"><form method="dialog"><button aria-label="Close">×</button></form><h2 id="detailTitle"></h2><p></p><video controls playsinline hidden preload="none" src="/static/squat-briefing.mp4"></video></dialog>
+<article id="inside" hidden>
+<div class="spread">
+<div class="story">
+<div class="eyebrow" id="sectionLabel"></div>
+<h1 id="pageTitle"></h1>
+<p id="intro"></p>
+<div id="actions"></div>
+</div>
+<div id="visual"></div>
+</div>
+<div id="more"></div>
+<div class="endLinks"><a href="/">← Home</a><a id="nextPage"></a></div>
+</article>
+<template id="features">
+<form id="builder" action="/arena">
+<div class="eyebrow">Build your set</div>
+<label>Player<select name="player"><option value="me">Me, on camera</option><option value="man">Simulator · Man</option><option value="woman">Simulator · Woman</option></select></label>
+<label>Squats<select name="reps"></select></label>
+<label>Commentary language<select name="lang"></select></label>
+<button class="primary" disabled>Continue to setup →</button>
+</form>
+<div>
+<details open><summary>01　Rep tracking</summary>Watch your knee angles as you move. The counter follows each squat down and back up. In the simulator, change the speed and depth to see what counts.</details>
+<details><summary>02　Commentary in your language</summary>Sarvam prepares the lines before you start. Your first rep, halfway point and final push each get a call. Pause too long or cut a squat short and the commentator responds.</details>
+<details><summary>03　Voice and workout plans</summary>In setup, choose Say it instead to give a target out loud. You can also select Read my workout plan to find squats in a photo or PDF.</details>
+<details><summary>04　Interview, report and diary</summary>After your set, tell the commentator how it went. Save the match report as an image, translate it for a friend or record a note for your diary.</details>
+</div>
+</template>
+<template id="guideContent">
+<video controls playsinline muted loop preload="metadata" aria-label="Squat demonstration" src="/static/squat-briefing.mp4"></video>
+<div>
+<details open><summary>01　Choose your challenge</summary>Pick a player, a target of 10, 15 or 20 squats, and a commentary language. For camera-free practice, choose either simulator in the Player menu.</details>
+<details><summary>02　Get in frame</summary>For camera mode, allow camera access and turn sideways. Step back until your hips, knees and ankles are visible. Wait for the countdown.</details>
+<details><summary>03　Follow the score</summary>Complete a squat and stand back up. Watch the rep count and the number left. If a rep is missed, check that your legs are visible throughout the movement.</details>
+<details><summary>04　Review your set</summary>At the finish, check your match report and add a diary note. Come back to setup to choose a new target. The practice demo uses sample lines and simulated reps.</details>
+</div>
+</template>
+<template id="about">
+<figure><img src="/static/hero.webp" alt="Athlete training in a gym"><figcaption>Team Timedivers　 /　 Hit the Gym</figcaption></figure>
+<div>
+<details open><summary>Why cricket commentary?</summary>Think of the final over. You know exactly how many runs are left, and every ball matters. We wanted the last three squats in your living room to feel like that.</details>
+<details><summary>Who are you competing with?</summary>Your last set. Complete a camera workout to set a personal best on this device. Simulator and demo sessions let you explore the arena without changing that score.</details>
+<details><summary>What stays on my device?</summary>Your camera video is processed in the browser. Your best and diary stay on this device. Voice recordings you choose to make and plans you upload go to Sarvam for processing.</details>
+<details><summary>Who built Commentary Box?</summary>JayDev-27 and Arxana04 built Commentary Box as Team Timedivers for the Sarvam Year-End Hackathon. MediaPipe tracks movement, Three.js powers the simulator and Sarvam powers the commentary. <a href="https://github.com/JayDev-27/commentary-box" target="_blank" rel="noopener">Explore the repository ↗</a></details>
+</div>
+</template>
+<script type="module">
+const $=id=>document.getElementById(id);
+const toggle=$('mode'), root=document.documentElement;
+function themeLabel() {
+  toggle.setAttribute('aria-label', 'Switch to ' + (root.dataset.theme === 'dark' ? 'light' : 'dark') + ' mode');
+}
+themeLabel();
+toggle.onclick=()=>{
+  root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';
+  try { localStorage.setItem('cb-theme',root.dataset.theme); } catch {}
+  themeLabel();
+};
+const panel=$('details'), video=panel.querySelector('video');
+$('watch').onclick=()=>{
+ $('detailTitle').textContent='Squat demonstration';
+ video.hidden=false;
+ panel.showModal();
+ video.play().catch(()=>{});
+};
+const pages={
+ features:['Features','Every rep','gets a call.','Choose your player, target and commentary language. Review your choices in the arena before you start.','guide'],
+ guide:['How It Works','Your first','match.','Watch the squat demo, then try a practice set with simulated reps. No camera or microphone needed.','about'],
+ about:['About','India, meet','your arena.','We’re Timedivers. We built Commentary Box to bring the excitement of a close cricket match to a solo workout, in nine languages spoken across India.','features']
+};
+const page=new URLSearchParams(location.search).get('page');
+const inner=Object.hasOwn(pages,page);
+for(const link of document.querySelectorAll('.links a')){
+ if(link.search===(inner?location.search:'')) link.setAttribute('aria-current','page');
+}
+if(inner){
+ const [label,title,accent,copy,next]=pages[page];
+ document.title=label+' · Commentary Box';
+ $('hero').classList.add('inner');
+ $('hero').setAttribute('aria-labelledby','pageTitle');
+ $('inside').hidden=false;
+ $('sectionLabel').textContent=label;
+ const highlight=document.createElement('span');
+ highlight.textContent=accent;
+ $('pageTitle').append(title,highlight);
+ $('intro').textContent=copy;
+ const content=$(page==="guide"?"guideContent":page).content.cloneNode(true);
+ $('visual').append(content.firstElementChild);
+ $('more').append(content.firstElementChild);
+ $('nextPage').href='/?page='+next;
+ $('nextPage').textContent=pages[next][0]+' →';
+ const action=document.createElement('a');
+ action.href=page==='about'?'/arena':'/?demo=1';
+ action.textContent=page==='about'?'Enter the Arena →':'Try a practice set →';
+ action.className='primary';
+ $('actions').append(action);
+ if(page==='features'){
+   const form=$('builder');
+   fetch('/api/config').then(response=>response.json()).then(config=>{
+     for(const n of config.targets)form.elements.reps.add(new Option(n+' reps',n));
+     for(const [code,name] of Object.entries(config.languages))form.elements.lang.add(new Option(name,code));
+     form.querySelector('button').disabled=false;
+   }).catch(()=>{form.textContent='Setup options could not load. Refresh to retry or enter the arena from the navigation.'});
+ }
+}
+panel.onclose=()=>video.pause();
+// Keep the workout and information pages free of the large hero image.
+const box=$('equipment');
+const loadGym=new IntersectionObserver(([entry])=>{
+ if(!entry.isIntersecting)return;
+ loadGym.disconnect();
+ const gym=new Image();
+ gym.alt='';
+ gym.fetchPriority='high';
+ gym.onload=()=>box.classList.add('lit');
+ gym.src='/static/arena-gym.jpg';
+ box.append(gym);
+});
+if(!inner)loadGym.observe(box);
+</script>
+</section>
+<article id="journey" aria-label="About Commentary Box">
+<div class="collection">
+<div class="backdrop" aria-hidden="true"></div>
+<section>
+<div><small>About Commentary Box</small>
+<h2>India cheers<br>for <em>every win.</em></h2>
+<p>One ball left. Six runs to win. Even the neighbours know when it clears the rope.</p>
+<p>We built Commentary Box to bring a little of that noise to the last squat you do alone.</p></div>
+<div class="print"><img src="/static/hero.webp" alt="" loading="lazy"></div>
+</section>
+<section>
+<div><small>Inside the box</small>
+<h2>Ten down.<br><em>Five to go.</em></h2>
+<p>Pick a target and turn sideways to your camera. Each time you finish a squat, the score moves. The commentator picks up on milestones, pauses and short reps.</p>
+<a href="/?page=guide">How it works ↗</a></div>
+<div class="print"><img src="/static/athletes.jpg" alt="" loading="lazy"></div>
+</section>
+<section>
+<div><small>Voices by Sarvam AI</small>
+<h2>Nine ways<br>to <em>cheer.</em></h2>
+<p>Which language do you switch to when the match gets close? Pick it for your set.</p>
+<ul><li lang="hi">हिन्दी</li><li lang="en">English</li><li lang="bn">বাংলা</li><li lang="gu">ગુજરાતી</li><li lang="mr">मराठी</li><li lang="ta">தமிழ்</li><li lang="te">తెలుగు</li><li lang="kn">ಕನ್ನಡ</li><li lang="pa">ਪੰਜਾਬੀ</li></ul></div>
+<div class="print"><img src="/static/arena-gym.jpg" alt="" loading="lazy"></div>
+</section>
+<section>
+<div><small>After the whistle</small>
+<h2>Keep the<br><em>scorecard.</em></h2>
+<p>Save your match report as an image or share a translation with a friend. Leave a note in your diary about how that last rep felt.</p>
+<a href="/?page=features">Explore features ↗</a></div>
+<div class="print"><img src="/static/gym.webp" alt="" loading="lazy"></div>
+</section>
+</div>
+<section id="questions"><div><small>FAQs</small><h2>Quick<br><em>answers.</em></h2></div>
+<div><details><summary>What is Commentary Box?</summary>It counts your squats on camera and calls the action with AI sports commentary.</details>
+<details><summary>Do I need special equipment?</summary>For a live set, use a compatible camera-equipped device and give yourself room to move. No weights are required.</details>
+<details><summary>Which exercises are currently supported?</summary>Single sets of bodyweight squats.</details>
+<details><summary>Can I choose my commentary language?</summary>Yes. Choose Hindi, Indian English, Bengali, Gujarati, Marathi, Tamil, Telugu, Kannada or Punjabi in setup.</details>
+<details><summary>Is my camera footage recorded?</summary>MediaPipe processes camera frames in your browser. The app doesn’t record or upload your workout video. Commentary requests, voice recordings you initiate and workout plans you upload go to Sarvam.</details>
+<details><summary>Is Commentary Box suitable for beginners?</summary>You can choose your target and move at your own pace. Try the camera-free demo to see what a set looks like.</details>
+<details><summary>What powers the AI commentary?</summary>Sarvam AI writes and voices the calls before your set. Your rep count and pauses determine when you hear them.</details></div></section>
+<section class="finish"><small>Commentary Box　 /　 Team Timedivers</small>
+<h2>You're <em>on.</em></h2>
+<a href="/arena">Enter the Arena　→</a>
+<p>Just looking around? <a href="/?demo=1">Try the camera-free demo</a></p></section>
+</article>
+<script type="module">
+const story=document.getElementById('journey');
+const hero=document.getElementById('hero');
+if(!hero.classList.contains('inner')){
+ const near=new IntersectionObserver(([entry])=>{
+   if(!entry.isIntersecting)return;
+   near.disconnect();
+   import('/static/collection.js?v=2').then(m=>m.storyScene(story,hero)).catch(console.warn);
+ },{rootMargin:'250px'});
+ near.observe(story);
+}
+</script>
+</body>
+</html>

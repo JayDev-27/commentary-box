@@ -26,6 +26,12 @@ export function setup({ languages, targets }) {
   controls.language.replaceChildren(
     ...Object.entries(languages).map(([code, name]) => new Option(name, code)));
   controls.count.replaceChildren(...targets.map(n => new Option(n, n)));
+  // Only accept presets available in this build of the arena.
+  const preset = new URLSearchParams(location.search);
+  for (const [key, select] of [['player', controls.player], ['reps', controls.count], ['lang', controls.language]]) {
+    const value = preset.get(key);
+    if ([...select.options].some(option => option.value === value)) select.value = value;
+  }
 }
 
 // state: 'idle' | 'loading' | 'playing' | 'done'
