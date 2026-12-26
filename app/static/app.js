@@ -4,7 +4,7 @@ import * as ui from './ui.js';
 
 const IDLE_MS = 7000;
 const NUDGE_GAP_MS = 10000; // never nag more often than this
-const COMMAND_MS = 8000;
+const SPEECH_MS = 8000; // longest recording
 const BEST_KEY = 'commentary-box-best';
 // ?demo=1 plays a pretend set: no camera, no API key, no sound.
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -13,6 +13,7 @@ const speaker = new AudioContext();
 let playing; // the clip being heard now
 let game; // the set in progress, or null
 let recorder;
+let interview; // the question waiting for an answer, or null
 
 const { form, language, count, talk } = ui.controls;
 
@@ -35,14 +36,21 @@ function silence() {
   playing = undefined;
 }
 
+function decode(audio) {
+  return speaker.decodeAudioData(Uint8Array.from(atob(audio), c => c.charCodeAt(0)).buffer);
+}
+
 function call(id) {
   const cue = game.cues.get(id);
-  if (!cue) return;
-  ui.showLine(cue.text, id);
+  if (cue) say(id, cue.text, cue.clip);
+}
+
+function say(id, text, clip) {
+  ui.showLine(text, id);
   silence();
-  if (!cue.clip) return;
+  if (!clip) return;
   playing = speaker.createBufferSource();
-  playing.buffer = cue.clip;
+  playing.buffer = clip;
   playing.connect(speaker.destination);
   playing.start();
 }
@@ -54,10 +62,7 @@ async function loadCues(target) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ language: language.value, target, best: getBest() }),
   });
-  return Promise.all(cues.map(async cue => {
-    const bytes = Uint8Array.from(atob(cue.audio), c => c.charCodeAt(0));
-    return { ...cue, clip: await speaker.decodeAudioData(bytes.buffer) };
-  }));
+  return Promise.all(cues.map(async cue => ({ ...cue, clip: await decode(cue.audio) })));
 }
 
 async function openCamera(session) {
@@ -72,6 +77,9 @@ async function openCamera(session) {
 async function start() {
   const target = Number(count.value);
   const session = game = { target, cues: new Map(), counter: new SquatCounter(), reps: 0, lastNudge: 0 };
+  interview = null;
+  if (recorder?.state === 'recording') recorder.stop();
+  ui.setTalking(false);
   ui.setState('loading');
   ui.setReps(0, target);
   ui.showLine('');
@@ -135,7 +143,24 @@ function onRep(now) {
   if (game.reps < game.target) return;
   if (!DEMO && game.target > getBest()) saveBest(game.target);
   ui.showBest(getBest());
+  const { cues, target } = game;
+  const spoken = language.value;
   stop('done', false);
+  const question = cues.get('interview');
+  const lastLine = playing;
+  if (!question || !lastLine) return;
+  lastLine.onended = () => {
+    // Skip it if they have already moved on to a new set or a voice command.
+    if (playing !== lastLine || game || recorder?.state === 'recording') return;
+    say('interview', question.text, question.clip);
+    interview = { question: question.text, reps: target, language: spoken };
+    inviteAnswer();
+  };
+}
+
+function inviteAnswer(problem = '') {
+  talk.textContent = 'Answer the commentator';
+  ui.showHint(problem || 'Post-match interview! Tap "Answer the commentator" and talk.');
 }
 
 function stop(state, quiet = true) {
@@ -148,8 +173,8 @@ function stop(state, quiet = true) {
   ui.setState(state);
 }
 
-async function listen() {
-  if (recorder?.state === 'recording') return recorder.stop();
+async function record(hint) {
+  silence(); // so the microphone doesn't hear the commentator
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     .catch(() => { throw new Error('Allow the microphone to say it out loud.'); });
   const chunks = [];
@@ -157,9 +182,9 @@ async function listen() {
   recorder.ondataavailable = e => chunks.push(e.data);
   const stopped = new Promise(done => { recorder.onstop = done; });
   recorder.start();
-  const timer = setTimeout(() => recorder.stop(), COMMAND_MS);
+  const timer = setTimeout(() => recorder.stop(), SPEECH_MS);
   ui.setTalking(true);
-  ui.showHint('Say something like "fifteen squats", in your language.');
+  ui.showHint(hint);
   await stopped;
   clearTimeout(timer);
   stream.getTracks().forEach(t => t.stop());
@@ -167,7 +192,35 @@ async function listen() {
   ui.showHint('Listening back…');
   const blob = new Blob(chunks, { type: recorder.mimeType });
   const body = new FormData();
-  body.append('audio', blob, blob.type.includes('mp4') ? 'command.mp4' : 'command.webm');
+  body.append('audio', blob, blob.type.includes('mp4') ? 'speech.mp4' : 'speech.webm');
+  return body;
+}
+
+async function answer() {
+  const mine = interview;
+  try {
+    const body = await record('Go on, the microphone is yours.');
+    if (interview !== mine) return; // they started a new set
+    talk.disabled = true;
+    for (const key of ['question', 'reps', 'language']) body.append(key, mine[key]);
+    const reply = await api('/api/interview', { method: 'POST', body });
+    const clip = await decode(reply.audio);
+    if (interview !== mine) return;
+    interview = null;
+    ui.showHint(`You said: ${reply.heard}`);
+    say('reply', reply.text, clip);
+  } catch (error) {
+    if (interview !== mine) return;
+    ui.setTalking(false);
+    inviteAnswer(error.message);
+  } finally {
+    if (!game) talk.disabled = false;
+  }
+}
+
+async function command() {
+  const body = await record('Say something like "fifteen squats", in your language.');
+  if (game) return;
   const said = await api('/api/command', { method: 'POST', body });
   if (game) return; // they pressed Start while we were listening
   if (said.language) language.value = said.language;
@@ -182,7 +235,9 @@ form.addEventListener('submit', event => {
 });
 talk.addEventListener('click', () => {
   speaker.resume();
-  listen().catch(error => { ui.setTalking(false); ui.showHint(error.message); });
+  if (recorder?.state === 'recording') return recorder.stop();
+  if (interview) return answer();
+  command().catch(error => { ui.setTalking(false); ui.showHint(error.message); });
 });
 
 const config = await api('/api/config');

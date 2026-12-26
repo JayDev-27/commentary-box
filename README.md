@@ -11,8 +11,9 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 1. Pick a language and a target of 10, 15 or 20 squats, or say it: "fifteen squats, let's go".
 2. Sarvam writes and voices the whole set's commentary before you start, so no line arrives late.
 3. Your browser tracks your knees and counts each full squat. The commentator calls the first one, halfway, the pressure moments, the last one and the finish, teases shallow squats and coaxes you back if you stop.
+4. Then comes the post-match interview: the commentator asks how it went, you answer out loud, and it replies to what you said.
 
-Your video stays on your device. Only a spoken command, if you use one, is sent to Sarvam.
+Your video stays on your device. Only what you say after tapping a talk button is sent to Sarvam.
 
 | Step | Sarvam product | Model |
 | -- | -- | -- |
@@ -20,6 +21,7 @@ Your video stays on your device. Only a spoken command, if you use one, is sent 
 | Decide the target and whether to start | Sarvam Prism | `sarvam-prism` |
 | Write the commentary | Sarvam 105B | `sarvam-105b-conversations` |
 | Voice it | Bulbul | `bulbul:v4-flash` |
+| Interview you after the set | All four: Saaras hears you, Prism judges your mood, 105B replies, Bulbul speaks | as above |
 
 Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Marathi, Punjabi, Tamil and Telugu.
 
@@ -49,7 +51,7 @@ No key or camera? Open http://localhost:8000/?demo=1 for a pretend set with samp
 
 [render.yaml](render.yaml) sets up a free [Render](https://render.com) web service and a small store for the daily count. In Render, choose New, then Blueprint, pick this repository and paste a Sarvam key when asked.
 
-Every visitor shares one daily limit, which resets at midnight IST: 50 sets and 100 spoken commands. Change it with `DAILY_SETS` and `DAILY_COMMANDS`. A free server sleeps after 15 idle minutes, so the first visit after that takes about a minute.
+Every visitor shares one daily limit, which resets at midnight IST: 50 sets, 100 spoken commands and 50 interviews. Change it with `DAILY_SETS`, `DAILY_COMMANDS` and `DAILY_INTERVIEWS`. A free server sleeps after 15 idle minutes, so the first visit after that takes about a minute.
 
 ## Tests
 

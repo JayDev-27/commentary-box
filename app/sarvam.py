@@ -2,6 +2,8 @@
 
 build_set:    Sarvam 105B writes a set's commentary, Bulbul voices it.
 read_command: Saaras hears a spoken command, Sarvam Prism decides what it means.
+interview:    all four. Saaras hears the athlete's answer after the set, Prism
+              judges the mood, 105B replies in character and Bulbul says it.
 """
 
 import json
@@ -21,6 +23,21 @@ LANGUAGES = {
     "te-IN": ("Telugu", "tarun_te_narration"),
 }
 TARGETS = (10, 15, 20)
+RULES = (
+    "Never name real people. Never comment on the athlete's body or looks. "
+    "No jokes about betting or match-fixing. No emoji."
+)
+# What Prism listens for in an answer: mood -> (how to spot it, how to reply).
+MOODS = {
+    "hurt": (
+        "Mentions pain, injury, dizziness or feeling unwell",
+        "Drop the jokes. Tell them kindly to stop and rest, and to see a doctor if it does not pass.",
+    ),
+    "tired": ("Tired or found it hard", "Salute the effort with warm humour."),
+    "proud": ("Happy, proud or wants more", "Match their energy and hype them up."),
+    "joking": ("Joking, teasing or boasting", "Joke back, playfully."),
+    "other": ("None of the others", "Reply warmly to what they said."),
+}
 
 
 class NothingHeard(Exception):
@@ -51,27 +68,32 @@ def plan_cues(target, best):
         f"Set complete: {target} squats!"
         + (f" A new personal record, beating {best}!" if record else " Huge celebration."),
     )
+    cues["interview"] = (
+        None,
+        "The set is over. Ask the athlete: so, how did that feel?",
+    )
     return cues
 
 
-def write_script(client, language, cues):
-    name = LANGUAGES[language][0]
-    system = (
-        "You are a thrilling, funny cricket commentator calling someone's "
-        f"squats live. Write in natural spoken {name}, in its own script; common "
-        "cricket words may stay in English. Write one line for each moment, at "
-        "most 8 words, building excitement from first to last. Never name real "
-        "people. Never comment on the athlete's body or looks. Give no exercise "
-        "advice except to go lower when a squat is shallow. No emoji."
-    )
-    moments = "\n".join(f"{key}: {event}" for key, (_, event) in cues.items())
+def write(client, system, prompt, keys):
+    """Have Sarvam 105B write one line for each key, with one retry.
+
+    Now and then it rambles past the token limit, which cuts off the JSON.
+    """
+    try:
+        return write_once(client, system, prompt, keys)
+    except BadScript:
+        return write_once(client, system, prompt, keys)
+
+
+def write_once(client, system, prompt, keys):
     result = client.chat.completions_v2(
         model="sarvam-105b-conversations",
         messages=[
             {"role": "system", "content": system},
-            {"role": "user", "content": moments},
+            {"role": "user", "content": prompt},
         ],
-        temperature=0.8,
+        temperature=0.5,
         max_tokens=1500,
         response_format={
             "type": "json_schema",
@@ -80,8 +102,8 @@ def write_script(client, language, cues):
                 "strict": True,
                 "schema": {
                     "type": "object",
-                    "properties": {key: {"type": "string"} for key in cues},
-                    "required": list(cues),
+                    "properties": {key: {"type": "string"} for key in keys},
+                    "required": list(keys),
                     "additionalProperties": False,
                 },
             },
@@ -89,12 +111,26 @@ def write_script(client, language, cues):
     )
     try:
         script = json.loads(result.choices[0].message.content or "")
-        lines = {key: script[key].strip()[:300] for key in cues}
+        lines = {key: script[key].strip()[:300] for key in keys}
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise BadScript() from error
-    if not all(lines.values()):
+    # It sometimes leaks a stray tag, which Bulbul would read out.
+    if not all(lines.values()) or any("<" in line for line in lines.values()):
         raise BadScript()
     return lines
+
+
+def write_script(client, language, cues):
+    name = LANGUAGES[language][0]
+    system = (
+        "You are a thrilling, funny cricket commentator calling someone's "
+        f"squats live. Write in natural spoken {name}, in its own script; common "
+        "cricket words may stay in English. Write one line for each moment, at "
+        "most 8 words, building excitement from first to last. Give no exercise "
+        f"advice except to go lower when a squat is shallow. {RULES}"
+    )
+    moments = "\n".join(f"{key}: {event}" for key, (_, event) in cues.items())
+    return write(client, system, moments, cues)
 
 
 def speak(client, text, language):
@@ -123,8 +159,8 @@ def build_set(client, language, target, best):
     ]
 
 
-def read_command(client, audio, filename, content_type):
-    """Turn "give me fifteen squats", in any language, into settings."""
+def hear(client, audio, filename, content_type):
+    """Transcribe speech in any language: (text, language code)."""
     heard = client.speech_to_text.transcribe(
         file=(filename, audio, content_type),
         model="saaras:v4",
@@ -134,6 +170,12 @@ def read_command(client, audio, filename, content_type):
     text = (heard.transcript or "").strip()
     if not text:
         raise NothingHeard()
+    return text, heard.language_code
+
+
+def read_command(client, *recording):
+    """Turn "give me fifteen squats", in any language, into settings."""
+    text, language = hear(client, *recording)
     answers = client.decisions.create(
         model="sarvam-prism",
         state=text,
@@ -155,7 +197,33 @@ def read_command(client, audio, filename, content_type):
     target = answers["target"].choice
     return {
         "heard": text,
-        "language": heard.language_code if heard.language_code in LANGUAGES else None,
+        "language": language if language in LANGUAGES else None,
         "start": answers["start"].noul >= 0.5,
         "target": int(target) if target != "none" else None,
     }
+
+
+def interview(client, language, reps, question, *recording):
+    """Reply, in character and out loud, to the athlete's answer after a set."""
+    text, _ = hear(client, *recording)
+    mood = client.decisions.create(
+        model="sarvam-prism",
+        state=text,
+        questions={
+            "mood": {
+                "type": "choice",
+                "instructions": "How does the speaker feel after their workout?",
+                "criteria": {mood: sign for mood, (sign, _) in MOODS.items()},
+            },
+        },
+    ).answers["mood"].choice
+    system = (
+        "You are a funny, warm cricket commentator interviewing someone who just "
+        f"finished {reps} squats. Reply in natural spoken {LANGUAGES[language][0]}, "
+        "in its own script; common cricket words may stay in English. Pick up on "
+        "something they actually said without repeating it back, then sign off. "
+        f"At most 25 words, and ask nothing back. {MOODS[mood][1]} Give no exercise advice. {RULES}"
+    )
+    prompt = f"You asked: {question}\nThey answered: {text}"
+    reply = write(client, system, prompt, ["reply"])["reply"]
+    return {"heard": text, "mood": mood, "text": reply, "audio": speak(client, reply, language)}

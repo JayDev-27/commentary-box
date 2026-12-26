@@ -5,7 +5,7 @@ from typing import Literal
 
 import redis
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -19,6 +19,7 @@ from app.sarvam import (
     BadScript,
     NothingHeard,
     build_set,
+    interview,
     read_command,
 )
 
@@ -87,8 +88,8 @@ def new_set(request: SetRequest):
     return {"cues": call("sets", build_set, request.language, request.target, request.best)}
 
 
-@app.post("/api/command")
-def command(audio: UploadFile = File(...)):
+def recording(audio):
+    """Check an upload and return what Saaras needs: bytes, name, type."""
     data = audio.file.read(MAX_AUDIO_BYTES + 1)
     if not data:
         raise HTTPException(400, "The recording is empty.")
@@ -96,7 +97,22 @@ def command(audio: UploadFile = File(...)):
         raise HTTPException(413, "The recording is too long.")
     # Browsers send "audio/webm;codecs=opus"; the API wants the bare type.
     kind = (audio.content_type or "audio/webm").split(";")[0]
-    return call("commands", read_command, data, audio.filename or "command.webm", kind)
+    return data, audio.filename or "speech.webm", kind
+
+
+@app.post("/api/command")
+def command(audio: UploadFile = File(...)):
+    return call("commands", read_command, *recording(audio))
+
+
+@app.post("/api/interview")
+def answer(
+    audio: UploadFile = File(...),
+    language: Literal[tuple(LANGUAGES)] = Form(...),
+    reps: Literal[tuple(map(str, TARGETS))] = Form(...),
+    question: str = Form(..., min_length=1, max_length=300),
+):
+    return call("interviews", interview, language, reps, question, *recording(audio))
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

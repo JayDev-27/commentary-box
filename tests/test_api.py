@@ -10,7 +10,7 @@ from app.sarvam import TARGETS, plan_cues
 
 
 class FakeSarvam:
-    def __init__(self, transcript="पंद्रह स्क्वाट", language="hi-IN", target="15", script=None, error=None):
+    def __init__(self, transcript="पंद्रह स्क्वाट", language="hi-IN", target="15", mood="tired", script=None, error=None):
         self.stt = self.chat_call = None
         self.spoken = []
         self.speech_to_text = NS(transcribe=self._stt)
@@ -18,7 +18,7 @@ class FakeSarvam:
         self.chat = NS(completions_v2=self._chat)
         self.text_to_speech = NS(convert=self._tts)
         self._heard = NS(transcript=transcript, language_code=language)
-        self._target, self._script, self._error = target, script, error
+        self._target, self._mood, self._script, self._error = target, mood, script, error
 
     def _stt(self, **kw):
         self.stt = kw
@@ -27,6 +27,8 @@ class FakeSarvam:
         return self._heard
 
     def _decide(self, **kw):
+        if "mood" in kw["questions"]:
+            return NS(answers={"mood": NS(choice=self._mood)})
         return NS(answers={"start": NS(noul=0.9), "target": NS(choice=self._target)})
 
     def _chat(self, **kw):
@@ -45,7 +47,7 @@ class FakeSarvam:
 @pytest.fixture(autouse=True)
 def fresh_day(monkeypatch):
     limits.local.clear()
-    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS"):
+    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS", "DAILY_INTERVIEWS"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -95,6 +97,19 @@ def test_unusable_script_is_reported(api, script):
     assert ask(api(FakeSarvam(script=script))).status_code == 502
 
 
+@pytest.mark.parametrize("bad", ["{cut off", json.dumps({key: "hi</arg_key>" for key in plan_cues(10, 0)})])
+def test_one_bad_script_is_retried(api, bad):
+    fake = FakeSarvam(script=bad)
+    good, tries = FakeSarvam()._chat, []
+
+    def flaky(**kw):
+        tries.append(1)
+        return fake._chat(**kw) if len(tries) == 1 else good(**kw)
+
+    fake.chat = NS(completions_v2=flaky)
+    assert ask(api(fake)).status_code == 200 and len(tries) == 2
+
+
 def test_command(api):
     fake = FakeSarvam()
     assert say(api(fake)).json() == {
@@ -122,12 +137,46 @@ def test_command_errors(api, fake, audio, status):
     assert say(api(fake), audio).status_code == status
 
 
+def reply_to(client, audio=b"abc", **changes):
+    data = {"language": "ta-IN", "reps": "10", "question": "How was it?", **changes}
+    return client.post("/api/interview", data=data, files={"audio": ("a.webm", audio, "audio/webm")})
+
+
+def test_interview_replies_in_the_language_of_the_set(api):
+    fake = FakeSarvam(transcript="थक गया", language="hi-IN")
+    body = reply_to(api(fake)).json()
+    assert body == {"heard": "थक गया", "mood": "tired", "text": "line reply", "audio": "audio:line reply"}
+    assert fake.spoken[0]["language_code"] == "ta-IN"
+    system, user = (m["content"] for m in fake.chat_call["messages"])
+    assert "Tamil" in system and "How was it?" in user and "थक गया" in user
+
+
+def test_interview_takes_pain_seriously(api):
+    fake = FakeSarvam(mood="hurt")
+    reply_to(api(fake))
+    assert "doctor" in fake.chat_call["messages"][0]["content"]
+
+
+@pytest.mark.parametrize(
+    "change", [{"language": "fr-FR"}, {"reps": "500"}, {"question": ""}, {"question": "a" * 301}]
+)
+def test_interview_rejects_bad_input(api, change):
+    assert reply_to(api(FakeSarvam()), **change).status_code == 422
+
+
+def test_interview_has_its_own_daily_limit(api, monkeypatch):
+    monkeypatch.setenv("DAILY_INTERVIEWS", "1")
+    client = api(FakeSarvam())
+    assert [reply_to(client).status_code for _ in range(2)] == [200, 429]
+    assert ask(client).status_code == 200
+
+
 def test_daily_limit_stops_calls_to_sarvam(api, monkeypatch):
     monkeypatch.setenv("DAILY_SETS", "2")
     fake = FakeSarvam()
     client = api(fake)
     assert [ask(client).status_code for _ in range(4)] == [200, 200, 429, 429]
-    assert len(fake.spoken) == 2 * 8
+    assert len(fake.spoken) == 2 * 9
     assert say(client).status_code == 200  # commands are counted separately
 
 
