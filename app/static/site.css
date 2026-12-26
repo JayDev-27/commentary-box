@@ -1,0 +1,64 @@
+/* First light over the ground: what every page shares. See DESIGN.md. */
+:root{
+  --ink:#16172b;--slate:#4c4f6b;--paper:#fbfbfe;--haze:#dfe4fb;--indigo:#3b35b8;--ember:#e2712a;--rust:#a8430c;
+  --serif:"Tiro Devanagari Hindi","Tiro Bangla","Noto Serif Gujarati","Tiro Kannada","Tiro Gurmukhi","Tiro Tamil","Tiro Telugu",Georgia,serif;
+  --sans:"Anek Latin","Anek Devanagari","Anek Bangla","Anek Gujarati","Anek Kannada","Anek Gurmukhi","Anek Tamil","Anek Telugu","Anek Malayalam","Anek Odia",system-ui,sans-serif;
+  --edge:clamp(18px,4vw,64px);
+  --dawn:linear-gradient(#b9c5f6,#dbe0fa 34%,#f6cfae 72%,#f3b07a);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--haze);scroll-padding-top:90px}
+body{margin:0;color:var(--ink);font:400 18px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,p,ol,ul,dl,dd,figure{margin:0;padding:0}
+ol,ul{list-style:none}
+h1,h2,h3{font-family:var(--serif);font-weight:400;text-wrap:balance;letter-spacing:-.022em;line-height:1.04}
+p{text-wrap:pretty}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--indigo);outline-offset:3px;border-radius:6px}
+@view-transition{navigation:auto}
+
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:4px 26px 0;border:0;border-radius:99px;background:var(--ink);color:#fff;font:500 18px/1 var(--sans);text-decoration:none;cursor:pointer;transition:background .2s,color .2s,transform .2s}
+.pill:hover:enabled,a.pill:hover{background:var(--indigo)}
+.pill:active{transform:scale(.98)}
+.pill.light{background:#ffffffd9;color:var(--ink)}
+.pill.light:hover:enabled,a.pill.light:hover{background:#fff;color:var(--indigo)}
+.pill:disabled{opacity:.5;cursor:default}
+
+/* Nav */
+.nav{position:fixed;inset:14px var(--edge) auto;z-index:20;display:flex;align-items:center;gap:6px;pointer-events:none;view-transition-name:nav}
+.nav>*{pointer-events:auto;transition:translate .35s,visibility .35s}
+.nav.away>*{translate:0 -80px;visibility:hidden}
+.brand{display:flex;align-items:center;gap:11px;margin-right:auto;min-height:50px;padding:0 20px 0 14px;margin-left:-14px;border-radius:99px;background:#ffffffd4;backdrop-filter:blur(14px);font:400 23px/1 var(--serif);letter-spacing:-.015em;text-decoration:none}
+.brand svg{width:27px;height:33px;flex:none}
+.nav ul{display:flex;padding:4px;border-radius:99px;background:#ffffffd4;backdrop-filter:blur(14px)}
+.nav li a{display:flex;align-items:center;min-height:42px;padding:3px 18px 0;border-radius:99px;font-weight:500;font-size:17px;text-decoration:none;transition:background .2s}
+.nav li a:hover{background:var(--haze)}
+.nav li a[aria-current]{background:var(--ink);color:#fff}
+
+/* Footer: a painted ground with our name setting behind the hills */
+.foot{position:relative;z-index:3;height:min(70svh,42vw);min-height:440px;overflow:hidden;background:var(--dawn);color:var(--ink)}
+.foot canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.foot .time{min-height:40px;padding:4px 18px 0;border:0;border-radius:99px;background:#fff;color:var(--ink);font:500 16px/1 var(--sans);cursor:pointer}
+.foot .time:hover{background:var(--haze)}
+.foot .bar{position:absolute;inset:auto 0 0;z-index:1;display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center;padding:13px var(--edge) 10px;background:var(--ink);color:#fff;font-size:16px}
+.foot .bar p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-right:auto}
+.foot .sarvam{padding:4px 16px 4px 0}
+.foot .sarvam img{display:block;width:auto;height:17px;margin-top:-4px}
+.foot .bar a{text-underline-offset:4px;text-decoration-color:#ffffff66}
+.foot .bar a:hover{text-decoration-color:currentColor}
+.foot h2{position:absolute;opacity:0;pointer-events:none}
+
+@media (max-width:700px){
+  body{font-size:17px}
+  .nav{inset:8px 12px auto}
+  .brand{font-size:16.5px;gap:7px;margin-left:0;padding:0 13px 0 11px;white-space:nowrap}
+  .brand svg{width:22px;height:27px}
+  .nav li a{padding:3px 11px 0;font-size:15.5px}
+  .nav li:first-child{display:none}
+  .foot{height:62svh}
+  .foot .bar{font-size:15px;gap:4px 18px}
+  .foot .bar p{width:100%}
+  .foot .sarvam img{height:14px;margin-top:-3px}
+}
+@media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}::view-transition-group(*){animation:none!important}}

@@ -17,7 +17,9 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 7. Ask the third umpire: see how deep and how quick every squat was, and hear a ruling and one tip.
 8. Call the commentator: a live conversation of up to 3 minutes about your training. Interrupt any time and switch language as you talk. It knows how your last set went.
 
-**No camera?** Choose "Simulator: man" or "Simulator: woman". A 3D player squats in a stadium and the same AI watches the picture and counts. You can change the speed and depth, walk around the player, and compare the knee angle the AI sees with the real one.
+**No camera?** In the [Arena](https://commentary-box-uvpy.onrender.com/arena), choose the 3D man or the 3D woman. They squat on our ground and the same AI watches the picture and counts. You can change the speed and depth, walk around the athlete, and compare the knee angle the AI sees with the real one.
+
+**The site has three pages.** Home is a 3D film you scroll through, from the commentary box down to the pitch. [Movements](https://commentary-box-uvpy.onrender.com/movements) lets you walk round a man and a woman doing seven exercises. Arena is where you do a set; it counts squats.
 
 Your video stays on your device. These are sent to Sarvam: what you say after tapping a talk button or during a call, how many squats you did when you call, a workout plan you choose to upload, and the depth and time of each squat when you ask the third umpire.
 
@@ -36,7 +38,7 @@ Your video stays on your device. These are sent to Sarvam: what you say after ta
 
 Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Marathi, Punjabi, Tamil and Telugu. A friend can also read the match report in Malayalam or Odia.
 
-Squats are counted with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser. The page is set in [Anek](https://github.com/EkType/Anek), an Indian type family that covers every language here, loaded from Google Fonts. The simulator uses [three.js](https://threejs.org); its two people are invented, and [people/README.md](app/static/people/README.md) says how they were made.
+Squats are counted with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser. The pages are set in [Tiro](https://github.com/TiroTypeworks/Indigo) and [Anek](https://github.com/EkType/Anek), two type families drawn for Indian scripts, loaded from Google Fonts. The 3D uses [three.js](https://threejs.org); its two people are invented, and [people/README.md](app/static/people/README.md) says how they were made.
 
 ## Setup
 
@@ -51,6 +53,8 @@ cp .env.example .env
 ```
 
 Paste your key into `.env`, never into `.env.example`, which is public. The live call is optional and needs [its own key](https://indus.sarvam.ai/samvaad/settings/api-key) in `SARVAM_VOICE_AGENTS_KEY`, plus your own agent in place of `VOICE_AGENT` in [app/sarvam.py](app/sarvam.py). Without the key, the button is hidden.
+
+The look of the site is written down in [DESIGN.md](DESIGN.md). To add an exercise to the 3D athletes, add an entry to `MOVES` in [moves.js](app/static/moves.js).
 
 Then start the app and open http://localhost:8000:
 

@@ -101,14 +101,22 @@ export function showSimulator(on) {
   showPlayer();
 }
 
+// The commentators in the box, who move their hands when a line is playing.
+let box;
+export function setTalkingHeads(on) { box?.talk(on); }
+if (matchMedia('(min-width: 960px)').matches) {
+  import('./boxcam.js').then(({ openBox }) => openBox($('box'))).then(opened => { box = opened; $('box').classList.add('on'); }).catch(() => {});
+}
+
 // What the AI measures next to the simulated player's true knee angle.
 export function showReading(text) {
   $('sim-reading').textContent = text;
 }
 
-const depthColor = angle => (angle <= DOWN ? '#3ddc84' : angle <= PARTIAL ? '#ff9f1c' : '#ffd23f');
-const LIMBS = [[11, 13, 15], [12, 14, 16], [11, 23], [12, 24], [11, 12], [23, 24]];
-const LEGS = [[23, 25, 27, 29, 31], [24, 26, 28, 30, 32]]; // hip, knee, ankle, heel, toe
+// Ember as soon as it is deep enough to count, white until then.
+const depthColor = angle => (angle <= DOWN ? '#ff8a3c' : angle <= PARTIAL ? '#ffd0a3' : '#ffffff');
+const LIMBS = [[11, 13, 15], [12, 14, 16], [11, 23], [12, 24], [11, 12], [23, 24], [27, 31], [28, 32]];
+const LEGS = [[23, 25, 27], [24, 26, 28]]; // hip, knee, ankle
 const TRAIL = 14; // frames of knee movement to show
 let trails = [[], []];
 
@@ -140,7 +148,7 @@ export function drawPose(points, angles = [null, null], picture = camera) {
     g.fill();
   };
   g.lineCap = g.lineJoin = 'round';
-  for (const chain of LIMBS) line(chain.map(at), 'rgba(255,255,255,.65)', 3);
+  for (const chain of LIMBS) line(chain.map(at), 'rgba(255,255,255,.7)', 2.5);
 
   // The leg nearer the camera is drawn last, and only it is labelled when they overlap.
   const order = points[25].z > points[26].z ? [0, 1] : [1, 0];
@@ -149,15 +157,14 @@ export function drawPose(points, angles = [null, null], picture = camera) {
     const angle = angles[side];
     const trail = trails[side];
     if (angle === null) { trail.length = 0; continue; }
-    const [hip, knee, ankle, heel, toe] = LEGS[side].map(at);
+    const [hip, knee, ankle] = LEGS[side].map(at);
     const color = depthColor(angle);
     trail.push(knee);
     if (trail.length > TRAIL) trail.shift();
     trail.forEach((p, n) => { g.globalAlpha = 0.5 * n / TRAIL; dot(p, 2 + 5 * n / TRAIL, color); });
     g.globalAlpha = 1;
-    line([hip, knee, ankle], '#0b1626', 9);
+    line([hip, knee, ankle], '#16172b', 9);
     line([hip, knee, ankle], color, 5);
-    line([ankle, heel, toe, ankle], color, 3);
     // The bend itself: a wedge between thigh and shin.
     const a = Math.atan2(hip[1] - knee[1], hip[0] - knee[0]);
     const b = Math.atan2(ankle[1] - knee[1], ankle[0] - knee[0]);
@@ -167,18 +174,18 @@ export function drawPose(points, angles = [null, null], picture = camera) {
     g.arc(...knee, 30 * u, a, b, anticlockwise);
     g.closePath();
     g.globalAlpha = 0.45; g.fillStyle = color; g.fill(); g.globalAlpha = 1;
-    for (const p of [hip, ankle]) { dot(p, 6, '#0b1626'); dot(p, 4, '#fff'); }
-    dot(knee, 10, '#0b1626'); dot(knee, 7.5, color); dot(knee, 3, '#fff');
+    for (const p of [hip, ankle]) { dot(p, 6, '#16172b'); dot(p, 4, '#fff'); }
+    dot(knee, 10, '#16172b'); dot(knee, 7.5, color); dot(knee, 3, '#fff');
     if (side !== order[1] && !apart) continue;
     // The label sits on the open side of the knee, away from the leg.
     const middle = Math.atan2(Math.sin(a) + Math.sin(b), Math.cos(a) + Math.cos(b));
     const flat = Math.abs(Math.sin(b - a)) < 0.12;
     const x = knee[0] + (flat ? 58 : -58 * Math.cos(middle)) * u, y = knee[1] - (flat ? 0 : 58 * Math.sin(middle)) * u;
-    g.font = `800 ${20 * u}px "Anek Latin", system-ui, sans-serif`;
+    g.font = `600 ${20 * u}px "Anek Latin", system-ui, sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineWidth = 5 * u;
-    g.strokeStyle = '#0b1626';
+    g.strokeStyle = '#16172b';
     g.strokeText(`${Math.round(angle)}°`, x, y);
     g.fillStyle = color;
     g.fillText(`${Math.round(angle)}°`, x, y);

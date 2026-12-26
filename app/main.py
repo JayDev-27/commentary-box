@@ -123,10 +123,15 @@ async def check_for_updates(request, call_next):
 
 
 @app.get("/")
-def page(demo: Optional[str] = None):
+def home(demo: Optional[str] = None):
     if demo is not None:
         return arena()
-    return FileResponse(STATIC / "landing.html")
+    return FileResponse(STATIC / "home.html")
+
+
+@app.get("/movements")
+def movements():
+    return FileResponse(STATIC / "movements.html")
 
 
 @app.get("/arena")

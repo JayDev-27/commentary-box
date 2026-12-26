@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#b9c5f6">
+<meta name="description" content="Walk round seven exercises in 3D and see the joint the AI measures to count each one.">
+<title>Movements: Commentary Box</title>
+<link rel="icon" href="/static/mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- A script's letters download only when they are used. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&family=Tiro+Bangla&family=Noto+Serif+Gujarati:wght@400&family=Tiro+Kannada&family=Tiro+Gurmukhi&family=Tiro+Tamil&family=Tiro+Telugu&family=Anek+Latin:wght@400..700&family=Anek+Devanagari:wght@400..700&family=Anek+Bangla:wght@400..700&family=Anek+Gujarati:wght@400..700&family=Anek+Kannada:wght@400..700&family=Anek+Gurmukhi:wght@400..700&family=Anek+Tamil:wght@400..700&family=Anek+Telugu:wght@400..700&display=swap">
+<link rel="stylesheet" href="/static/site.css">
+<link rel="stylesheet" href="/static/movements.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+</head>
+<body>
+<nav class="nav" aria-label="Main"></nav>
+<main>
+  <section id="walk" aria-label="Movements in 3D">
+    <canvas id="scene" tabindex="0" role="img" aria-label="A 3D athlete exercising on the ground. Drag, or use the arrow keys, to walk round."></canvas>
+    <div id="mist"></div>
+    <svg id="trace" aria-hidden="true"><path class="bones"/><path class="bend"/><g class="joints"></g><text></text></svg>
+    <div id="about">
+      <h1 id="name">Squats</h1>
+      <p id="works"></p>
+      <p id="tip"></p>
+      <figure>
+        <figcaption id="watched"></figcaption>
+        <canvas id="chart" role="img" aria-label="The measured angle over the last few seconds"></canvas>
+      </figure>
+      <a class="pill" id="try" href="/arena">Do a set of squats</a>
+    </div>
+    <div id="dock">
+      <div id="picks" role="group" aria-label="Movement"></div>
+      <div id="tune">
+        <div id="who" role="group" aria-label="Athlete">
+          <button type="button" data-who="woman">Woman</button><button type="button" data-who="man">Man</button>
+        </div>
+        <label>Speed <input id="speed" type="range" min="0.15" max="1.5" step="0.05" value="0.8"></label>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="foot"></footer>
+<script type="module" src="/static/site.js"></script>
+<script type="module" src="/static/movements.js"></script>
+</body>
+</html>

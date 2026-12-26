@@ -87,7 +87,7 @@ const ATLAS = [1040, 720];
 const frontUV = (px, py) => [px / ATLAS[0], 1 - (py - 140) / ATLAS[1]];
 const sideUV = (px, py) => [(px - 490) / ATLAS[0], 1 - (py - 140) / ATLAS[1]];
 
-export function buildHead(who, face, T) {
+export function buildHead(who, face, T, detail = 1) { // detail: 1 for close-ups, less from further away
   const shape = headShape(who), { P, s } = shape;
   const sample = (grid, px, py) => {
     const i = Math.max(0, Math.min(face.nx - 1.001, (px - face.x) / face.step)), j = Math.max(0, Math.min(face.ny - 1.001, (py - face.y) / face.step));
@@ -95,7 +95,7 @@ export function buildHead(who, face, T) {
     return mix(mix(grid[o], grid[o + 1], u), mix(grid[o + face.nx], grid[o + face.nx + 1], u), v);
   };
   const body = bodyField(who);
-  const COLS = 288, ROWS = 330;
+  const COLS = Math.round(144 * detail) * 2, ROWS = Math.round(330 * detail);
   const position = [], plain = [], front = [], side = [], index = [], fade = [];
   for (let j = 0; j <= ROWS; j++) {
     const t = j / ROWS, py = P.top + (P.bottom - P.top) * (t < 0.12 ? t * t / 0.24 + t * 0.5 : t); // closer rows at the crown

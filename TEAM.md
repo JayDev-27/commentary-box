@@ -4,8 +4,8 @@ Each file has one owner. Need a change in the other person's file? Message them.
 
 | Owner | Area | Files |
 | -- | -- | -- |
-| JayDev-27 | Counting, commentary, server, going live | `app/*.py`, `app/static/app.js`, `pose.js`, `reps.js`, `report.js`, `diary.js`, `umpire.js`, `call.js`, `simulator.js`, `body.js`, `head.js`, `people/`, `tests/`, `render.yaml`, `README.md` |
-| Arxana04 | Everything the player sees, and the demo video | `app/static/index.html`, `style.css`, `ui.js`, `demo.js`, any images |
+| JayDev-27 | Counting, commentary, server, going live | `app/*.py`, `app/static/app.js`, `pose.js`, `reps.js`, `report.js`, `diary.js`, `umpire.js`, `call.js`, the 3D (`ground.js`, `person.js`, `moves.js`, `body.js`, `baked.js`, `head.js`, `simulator.js`, `boxcam.js`), the pages `home.*`, `movements.*`, `site.*`, `footer.js`, `people/`, `voices/`, `tests/`, `render.yaml`, `README.md` |
+| Arxana04 | Counting more exercises, the arena page, and the demo video | `app/static/index.html`, `style.css`, `ui.js`, `demo.js`; for the new exercises also `reps.js` and the squat wording in `app/sarvam.py` and `app/main.py` |
 
 **Where the two halves meet:** `app.js` decides what happens and calls the functions in `ui.js`. Arxana04 can change anything inside those functions but keeps their names, and keeps the `id`s that `ui.js` uses. `showLine(text, id)` says which moment it is (`start`, `rep_5`, `shallow`, `idle`, `interview`, `reply`), so the commentator can react to it. The page can be designed without a key or camera at `/?demo=1`.
 
@@ -14,8 +14,8 @@ Each file has one owner. Need a change in the other person's file? Message them.
 | Day | JayDev-27 | Arxana04 |
 | -- | -- | -- |
 | Sat 26 | Done: real squats counted, app online with a daily limit, post-match interview, match report to share, 3D simulator, countdown, workout plans, diary, third umpire, live call | Run `/?demo=1`, design the stadium look and scoreboard |
-| Sun 27 | Test full sets on the live site, on a phone too | Commentator character that reacts to each moment; phone layout |
-| Mon 28 | Add a second exercise only if squats are solid; fix what testers find | First-time instructions, restyle the match report card in `report.js`; get five people to try it |
+| Sun 27 | New design: 3D home page, movements page, arena; test full sets on a phone | Start on more exercises: counting and commentary |
+| Mon 28 | Fix what testers find | Finish the new exercises; get five people to try them |
 | Tue 29 | README, dub the demo video into Hindi with Sarvam Content Studio, final submission by 8 PM | Record and post the demo video by 5 PM |
 
 Together: listen to the commentary in every language you speak, and ask a native speaker about the rest.

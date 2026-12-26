@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#b9c5f6">
+<meta name="description" content="Exercise in front of your camera and hear it called live, like cricket, in nine Indian languages. Built with Sarvam AI.">
+<title>Commentary Box: your workout, called live like cricket</title>
+<link rel="icon" href="/static/mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- A script's letters download only when they are used. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&family=Tiro+Bangla&family=Noto+Serif+Gujarati:wght@400&family=Tiro+Kannada&family=Tiro+Gurmukhi&family=Tiro+Tamil&family=Tiro+Telugu&family=Anek+Latin:wght@400..700&family=Anek+Devanagari:wght@400..700&family=Anek+Bangla:wght@400..700&family=Anek+Gujarati:wght@400..700&family=Anek+Kannada:wght@400..700&family=Anek+Gurmukhi:wght@400..700&family=Anek+Tamil:wght@400..700&family=Anek+Telugu:wght@400..700&display=swap">
+<link rel="stylesheet" href="/static/site.css">
+<link rel="stylesheet" href="/static/home.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+</head>
+<body>
+<nav class="nav" aria-label="Main"></nav>
+<div id="film" aria-hidden="true">
+  <canvas id="scene"></canvas>
+  <div id="mist"></div>
+  <svg id="trace"><path class="bones"/><path class="bend"/><g class="joints"></g><text></text></svg>
+</div>
+<p id="caption" role="status" lang="hi"></p>
+
+<main id="journey">
+  <section class="hero" data-key="box">
+    <h1>Every rep deserves a commentator.</h1>
+    <p>Exercise in front of your camera. Hear it called live, like cricket, in your language.</p>
+    <div class="actions">
+      <a class="pill" href="/arena">Enter the arena</a>
+      <button class="pill light" id="listen" type="button">Hear the box</button>
+    </div>
+  </section>
+  <div class="travel" data-key="arch"></div>
+  <section class="step right" data-key="over">
+    <div><h2>The whole ground turns up for your set.</h2>
+    <p>Ten squats in your bedroom, called like the last over of a final.</p></div>
+  </section>
+  <div class="travel" data-key="down"></div>
+
+  <section class="step tall" data-key="knee">
+    <div><h2>It watches your knee.</h2>
+    <p>Stand side-on. The AI follows 33 points on your body and measures the bend, frame by frame.</p>
+    <p class="reading"><b id="angle">172°</b><span id="ruling">Standing</span></p></div>
+  </section>
+  <section class="step" data-key="deep">
+    <div><h2>Go deep, or hear about it.</h2>
+    <p>Bend past 110 degrees and the squat counts. Stop short and the commentator will tease you.</p>
+    <p>Your video never leaves your device.</p></div>
+  </section>
+
+  <section id="moves" aria-label="Movements"></section>
+
+  <section class="step wide" data-key="voices">
+    <div><h2>Well done, in nine languages.</h2>
+    <p id="said" aria-live="polite">Pick one. The crowd spells it, the commentator says it.</p>
+    <div id="languages" role="group" aria-label="Languages"></div></div>
+  </section>
+
+  <section id="stack" aria-label="What Sarvam does in one set">
+    <div class="step wide" data-key="above">
+      <div><h2>One set. Nine Sarvam products.</h2>
+      <p>Each ring is one of them, in the order you meet it.</p>
+      <a class="powered" href="https://www.sarvam.ai">Powered by <img src="/static/sarvam/wordmark-dark.svg" width="631" height="100" alt="Sarvam AI"></a></div>
+    </div>
+  </section>
+
+  <section class="step wide last" data-key="ready">
+    <div><h2>They are ready when you are.</h2>
+    <div class="actions"><a class="pill" href="/arena">Enter the arena</a><a class="pill light" href="/movements">Walk round the movements</a></div></div>
+  </section>
+</main>
+<footer class="foot"></footer>
+<script type="module" src="/static/site.js"></script>
+<script type="module" src="/static/home.js"></script>
+</body>
+</html>

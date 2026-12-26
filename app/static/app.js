@@ -40,6 +40,7 @@ async function api(path, options) {
 function silence() {
   playing?.stop();
   playing = undefined;
+  ui.setTalkingHeads(false);
 }
 
 function decode(audio) {
@@ -61,6 +62,8 @@ function say(id, text, clip) {
   const clipPlaying = playing;
   clipPlaying.finished = new Promise(done => clipPlaying.addEventListener('ended', () => { clipPlaying.over = true; done(); }));
   playing.start();
+  ui.setTalkingHeads(true);
+  clipPlaying.finished.then(() => { if (playing === clipPlaying) ui.setTalkingHeads(false); });
 }
 
 async function loadCues(target) {

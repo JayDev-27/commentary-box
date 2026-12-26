@@ -1,0 +1,61 @@
+/* Movements: one athlete, seven exercises, seen from anywhere. */
+body{background:linear-gradient(#c9d3fa,#f3e4e2) fixed}
+#walk{position:relative;height:100svh;min-height:640px;overflow:hidden}
+#scene,#mist,#trace{position:absolute;inset:0;width:100%;height:100%}
+#scene{cursor:grab;touch-action:pan-y;opacity:0;transition:opacity 1.2s}
+#scene:active{cursor:grabbing}
+#scene:focus-visible{outline-offset:-6px;border-radius:0}
+.ready #scene{opacity:1}
+#mist{pointer-events:none;background:radial-gradient(64% 92% at 0 46%,#f4f3fef2 0,#f1f0fdcc 42%,#eeeefc00 74%)}
+#trace{pointer-events:none;overflow:visible}
+#trace path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#trace .bones{stroke:#ffffffd9;stroke-width:2.5}
+#trace .bend{stroke:var(--ember);stroke-width:4.5}
+#trace circle{fill:#fff;stroke:var(--indigo);stroke-width:3}
+#trace text{font:600 26px var(--sans);fill:var(--ink);paint-order:stroke;stroke:#fbfbfee6;stroke-width:7px;stroke-linejoin:round}
+
+#about{position:absolute;inset:0 auto 190px var(--edge);width:min(420px,38vw);display:grid;align-content:center;justify-items:start;gap:14px;padding-top:76px;pointer-events:none}
+#about a{pointer-events:auto}
+#name{font-size:clamp(46px,min(6.6vw,11.5svh),108px);margin-left:-.03em}
+#works{color:var(--rust);font-weight:600;font-size:20px}
+#tip{font-size:20px;max-width:34ch}
+#about figure{width:100%;max-width:370px;display:grid;gap:8px;margin:4px 0 6px}
+#watched{color:var(--slate);font-size:17px;line-height:1.4}
+#chart{width:100%;height:104px}
+
+#dock{position:absolute;inset:auto var(--edge) 24px;display:flex;align-items:stretch;gap:14px}
+#picks{flex:1;display:grid;grid-template-columns:repeat(7,1fr);gap:8px;min-width:0}
+#picks button{display:grid;justify-items:center;gap:0;min-width:0;padding:6px 4px 6px;border:0;border-radius:16px;background:#ffffffd1;color:var(--ink);font:500 16px/1.4 var(--sans);cursor:pointer;transition:background .2s,color .2s}
+#picks img{width:84px;height:84px;object-fit:contain}
+#dock button:hover{background:#fff}
+#picks [aria-pressed=true]{background:var(--ink)!important;color:#fff}
+#picks [aria-pressed=true] img{background:radial-gradient(circle at 50% 60%,#5d58d8,#16172b00 68%)}
+#tune{width:236px;display:grid;gap:8px}
+#who{display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:16px;background:#ffffffd1}
+#who button{min-height:44px;padding:3px 0 0;border:0;border-radius:12px;background:none;color:var(--ink);font:500 17px/1 var(--sans);cursor:pointer}
+#who [aria-pressed=true]{background:var(--ink)!important;color:#fff}
+#tune label{display:flex;align-items:center;gap:12px;padding:2px 18px 0;border-radius:16px;background:#ffffffd1;font-weight:500}
+#speed{flex:1;min-width:0;min-height:44px;margin:0;accent-color:var(--indigo)}
+
+@media (max-width:1000px){
+  #dock{flex-direction:column}
+  #tune{width:100%;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #about{bottom:250px}
+}
+@media (max-aspect-ratio:1/1){ /* the athlete, then the buttons, then the words */
+  #walk{height:auto;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:calc(62svh + 14px) var(--edge) 32px}
+  #scene,#trace,#mist{height:62svh}
+  #mist{background:linear-gradient(#f4f3fee6,#f1f0fdb3 22%,#eeeefc00 42%)}
+  #about{display:contents}
+  #name,#works{position:absolute;left:var(--edge);pointer-events:none}
+  #name{top:72px;font-size:min(11vw,76px)}
+  #works{top:calc(78px + min(11vw,76px)*1.08);font-size:18px}
+  #tip{order:2;font-size:18px;margin-top:4px}
+  #about figure{order:3;max-width:none}
+  #try{order:4}
+  #dock{position:static;order:1;gap:10px}
+  #picks{display:flex;overflow-x:auto;margin:0 calc(-1*var(--edge));padding:3px var(--edge);scrollbar-width:none}
+  #picks button{flex:0 0 96px}
+  #picks img{width:72px;height:72px}
+}
+.flat #trace,.flat #dock #tune,.flat #about figure{display:none}

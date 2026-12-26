@@ -130,7 +130,7 @@ for (const J of Object.values(JOINTS)) {
 }
 export const SPLAY = 0.21; // toes turned out, radians
 
-function anatomy(who) {
+function anatomy(who, grip = false) {
   const J = JOINTS[who], man = who === 'man';
   const m = man ? 1 : 0.82; // muscle
   const both = make => [1, -1].flatMap(s => make(s, v => (s > 0 ? v : flip(v))));
@@ -202,7 +202,7 @@ function anatomy(who) {
     const { shoulder, elbow, wrist } = J;
     const upper = (t, off) => f(along(shoulder, elbow, t, off));
     const lower = (t, off) => f(along(elbow, wrist, t, off));
-    const hand = palm(J, f, w);
+    const hand = palm(J, f, w, grip);
     return [
       ball(upper(0.13, [0.013, 0, 0.002]), [0.058 * w, 0.086 * w, 0.062 * w], 0.016, 0, (0.3 + OUT) * s),
       cone(upper(0), upper(1), 0.043 * w, 0.035 * w, 0.03),
@@ -218,7 +218,7 @@ function anatomy(who) {
 }
 
 // Hand in a frame whose y axis runs from the wrist to the fingertips.
-function palm(J, f, w) {
+function palm(J, f, w, grip) {
   const { elbow, wrist } = J;
   const n = v => { const l = Math.hypot(...v); return v.map(c => c / l); };
   const y = n(wrist.map((v, i) => v - elbow[i]));
@@ -236,13 +236,21 @@ function palm(J, f, w) {
   ];
   const fingers = [[0.031, 0.088, 0.072, 0.0092], [0.0105, 0.093, 0.081, 0.0095], [-0.0095, 0.09, 0.075, 0.0091], [-0.028, 0.083, 0.06, 0.0081]];
   for (const [a, b, len, r] of fingers) {
-    let p = [a, b, 0], bend = 0.12;
+    let p = [a, b, 0], bend = grip ? 0.5 : 0.12;
     for (const [part, taper] of [[0.44, 0.94], [0.32, 0.86], [0.24, 0.76]]) {
       const q = [p[0], p[1] + Math.cos(bend) * len * part, p[2] + side * Math.sin(bend) * len * part];
       out.push(cone(at(...p), at(...q), r * S, r * taper * S, 0.004));
       p = q;
-      bend += 0.3;
+      bend += grip ? 1.12 : 0.3;
     }
+  }
+  if (grip) { // the thumb closes over the fingers
+    out.push(
+      cone(at(0.02, 0.02, 0.004 * side), at(0.042, 0.05, 0.022 * side), 0.0155 * S, 0.0115 * S, 0.014),
+      cone(at(0.042, 0.05, 0.022 * side), at(0.036, 0.07, 0.046 * side), 0.0108 * S, 0.0098 * S, 0.006),
+      cone(at(0.036, 0.07, 0.046 * side), at(0.014, 0.076, 0.055 * side), 0.0098 * S, 0.0078 * S, 0.005),
+    );
+    return out;
   }
   out.push(
     cone(at(0.02, 0.02, 0.004 * side), at(0.046, 0.055, 0.016 * side), 0.0155 * S, 0.0115 * S, 0.014),
@@ -333,6 +341,48 @@ function clothes({ J, man, legs, hips, trunk }) {
     });
   }
   return pieces;
+}
+
+// What the commentators wear: a blazer over a shirt, and trousers.
+function suit({ J, man, legs, hips, trunk, arms, head }) {
+  const s = man ? 1 : 0.86, S = J.shoulder, top = J.neck[1], hem = J.hip[1] - 0.07;
+  // A jacket hangs straight from the chest instead of following the waist.
+  const hang = [
+    ball([0, J.chest[1] - 0.06, -0.008], [0.178 * s, 0.3, 0.125 * s], 0.05),
+    ball([0, J.hip[1] + 0.05, -0.012], [0.176 * s, 0.24, 0.13 * s], 0.05),
+    ...[1, -1].map(e => ball([e * (S[0] + 0.004), S[1] + 0.012, S[2]], [0.052 * s, 0.03, 0.05 * s], 0.05)), // padded shoulders
+  ];
+  const sleeves = arms.filter(a => a.c[1] - a.R > J.wrist[1] - 0.05); // the hands stay out of it
+  const body = field([...hips, ...trunk, ...hang, ...sleeves]), lower = field([...legs, ...hips, trunk[0]]);
+  const neck = field(head), shirt = field([...trunk, ...head]);
+  const f = J.wrist.map((v, i) => v - J.elbow[i]), fl = Math.hypot(...f);
+  const past = (x, y, z) => ((Math.abs(x) - J.wrist[0]) * f[0] + (y - J.wrist[1]) * f[1] + (z - J.wrist[2]) * f[2]) / fl; // beyond the wrist
+  return [{
+    name: 'blazer', region: 'body', box: [[-J.wrist[0] - 0.08, hem - 0.01, -0.24], [J.wrist[0] + 0.08, top + 0.06, 0.24]], cell: 0.0068,
+    d(x, y, z) {
+      const arm = smooth(S[0] - 0.02, S[0] + 0.05, Math.abs(x));
+      const loose = mix(0.013, 0.019, arm) + crease(x, y, z, 4) * mix(0.0025, 0.006, arm);
+      const collar = 0.006 * smooth(0.05, 0.03, neck(x, y, z));
+      return Math.max(body(x, y, z) - loose - collar, hem - y, past(x, y, z) + 0.03, 0.0215 - 0.011 * smooth(0.02, -0.03, z) - neck(x, y, z), y - top - 0.03 + 0.012 * smooth(0.02, -0.03, z) + 0.55 * Math.max(0, z));
+    },
+    // The shirt front shows in the opening, painted so their edges stay sharp.
+    paint(x, y, z) {
+      const low = J.chest[1] - 0.1, half = 0.082 * s * clamp01((y - low) / (top - low)) ** 0.85;
+      return Math.min(half - Math.abs(x), y - low, z - 0.01);
+    },
+  }, {
+    name: 'shirt', region: 'cloth', box: [[-0.16, top - 0.1, -0.2], [0.16, top + 0.09, 0.2]], cell: 0.0048,
+    d(x, y, z) {
+      const back = smooth(0.02, -0.03, z); // at the back only a straight band shows above the jacket
+      return Math.max(shirt(x, y, z) - 0.0085, (top + 0.012 - y) - 0.2 * (1 - back), top - 0.03 - 0.6 * Math.max(0, z) - y, neck(x, y, z) - 0.03, y - (top + 0.052 - 0.42 * Math.max(-0.04, z)), Math.abs(x) - 0.14);
+    },
+  }, {
+    name: 'trousers', region: 'cloth', box: [[-0.28, 0.07, -0.24], [0.28, J.hip[1] + 0.12, 0.24]], cell: 0.0085,
+    d(x, y, z) {
+      const gap = 0.003 - Math.abs(x) - smooth(0.74, 0.8, y);
+      return Math.max(lower(x, y, z) - 0.012 - 0.012 * smooth(0.7, 0.2, y) - crease(x, y, z, 5) * 0.004, 0.08 - y, y - J.hip[1] - 0.1, gap);
+    },
+  }];
 }
 
 function shoe(J, man) {
@@ -544,7 +594,8 @@ function trimmed(w) {
 }
 
 const LOOK = {
-  vest: 0x17479e, shorts: 0x1c1f26, top: 0xd6407e, leggings: 0x20242e,
+  vest: 0x2b2fa8, shorts: 0x1a1b2c, top: 0xe06a2c, leggings: 0x1d1f33,
+  blazer: { man: 0x23265c, woman: 0xc9602a }, shirt: 0xf3f2ee, trousers: 0x1b1d2b,
 };
 
 // The bare body as a distance field, for fitting the head onto it.
@@ -553,12 +604,13 @@ export function bodyField(who) {
   return field([...legs, ...hips, ...trunk, ...arms, ...head]);
 }
 
-export function sculpt(who) {
+export function sculpt(who, outfit = 'kit') {
   const body = anatomy(who);
   const { J, man, legs, hips, trunk, arms, head } = body;
   const all = [...legs, ...hips, ...trunk, ...arms, ...head];
   const skin = field(all);
-  const wear = clothes(body);
+  const wear = outfit === 'suit' ? suit(body) : clothes(body);
+  const fist = field(anatomy(who, true).arms);
   const parts = [];
   const add = (name, d, box, cell, region, tone, hide, trim) => {
     const { pos, index } = mesh(d, box, cell);
@@ -586,15 +638,17 @@ export function sculpt(who) {
     covered(x, y, z) || (Math.abs(x) > J.hip[0] + 0.2 && y < handY));
   for (const e of [1, -1]) {
     const c = e * J.wrist[0];
-    add('skin', skin, [[c - (e > 0 ? 0.09 : 0.2), J.wrist[1] - 0.235, -0.09], [c + (e > 0 ? 0.2 : 0.09), handY + 0.004, 0.13]], 0.0029, 'arm', tone,
-      (x) => Math.abs(x) < J.wrist[0] - 0.085);
+    const box = [[c - (e > 0 ? 0.09 : 0.2), J.wrist[1] - 0.235, -0.09], [c + (e > 0 ? 0.2 : 0.09), handY + 0.004, 0.13]];
+    // Both an open hand and a closed one; the page shows whichever the exercise needs.
+    add('hand', skin, box, 0.0029, 'arm', tone, x => Math.abs(x) < J.wrist[0] - 0.085);
+    add('fist', fist, box, 0.0029, 'arm', tone, x => Math.abs(x) < J.wrist[0] - 0.085);
   }
   for (const w of wear) {
-    const c = hex(LOOK[w.name]);
-    add(w.name, w.d, w.box, w.cell, 'cloth', (x, y, z) => blend(c, [0, 0, 0], 0.1 + 0.1 * noise(x * 30, y * 30, z * 30)), null, trimmed(w));
+    const c = hex(LOOK[w.name][who] ?? LOOK[w.name]);
+    add(w.name, w.d, w.box, w.cell, w.region ?? 'cloth', (x, y, z) => blend(c, [0, 0, 0], 0.1 + 0.1 * noise(x * 30, y * 30, z * 30)), null, w.paint ?? trimmed(w));
   }
   const { d: shoeField, local } = shoe(J, man);
-  const upper = hex(0xeceef0), accent = hex(0xc3c8cf), sole = hex(0xfafafa);
+  const upper = hex(outfit === 'suit' ? 0x23202a : 0xeceef0), accent = hex(0xc3c8cf), sole = hex(0xfafafa);
   const edge = J.ankle[0];
   for (const e of [1, -1]) {
     add('shoe', shoeField, [[e * edge - 0.12, -0.012, -0.13], [e * edge + 0.12, 0.13, 0.22]], 0.0042, 'body', (x, y, z) => {
@@ -611,7 +665,7 @@ export function sculpt(who) {
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
   self.onmessage = ({ data }) => {
-    const result = sculpt(data);
+    const result = sculpt(data.who, data.outfit);
     self.postMessage(result, result.parts.flatMap(p => Object.values(p).filter(v => v.buffer).map(v => v.buffer)));
   };
 }

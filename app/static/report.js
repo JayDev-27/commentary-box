@@ -3,7 +3,8 @@
 const SITE = 'commentary-box-uvpy.onrender.com';
 const WIDTH = 1080;
 const PAD = 80;
-const TYPE = getComputedStyle(document.documentElement).getPropertyValue('--type');
+const TYPE = getComputedStyle(document.documentElement).getPropertyValue('--sans');
+const SERIF = getComputedStyle(document.documentElement).getPropertyValue('--serif');
 
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -20,7 +21,7 @@ const section = el('section', { id: 'report', hidden: true },
   el('h2', { textContent: 'Match report' }),
   el('label', {}, 'Your friend reads ', friend), make, share, status, card);
 section.style.cssText = 'display:grid;gap:12px;justify-items:start';
-card.style.cssText = 'width:100%;max-width:480px;border-radius:16px';
+card.style.cssText = 'width:100%;max-width:480px;border-radius:18px';
 
 let set; // the finished set being offered: { language, target, best }
 
@@ -63,7 +64,7 @@ function drawBall(g, x, y, r) {
   g.save();
   g.translate(x, y);
   g.rotate(0.5);
-  g.fillStyle = '#d3203a';
+  g.fillStyle = '#e2712a';
   g.beginPath();
   g.arc(0, 0, r, 0, 7);
   g.fill();
@@ -81,44 +82,48 @@ function drawBall(g, x, y, r) {
 
 function draw({ headline, report, friend: other }, target) {
   const g = card.getContext('2d');
-  const font = (size, weight) => `${weight} ${size}px ${TYPE}`;
+  const font = (size, weight = 400, type = TYPE) => `${weight} ${size}px ${type}`;
   const blocks = [];
-  let y = 510;
-  const add = (text, size, weight, color, gap) => {
-    g.font = font(size, weight);
+  let y = 540;
+  const add = (text, style, size, color, gap) => {
+    g.font = style;
     for (const line of wrap(text, s => g.measureText(s).width <= WIDTH - 2 * PAD)) {
-      y += size * 1.4;
-      blocks.push([line, y, font(size, weight), color]);
+      y += size * 1.36;
+      blocks.push([line, y, style, color]);
     }
     y += gap;
   };
-  add(headline, 64, 800, '#ffb81c', 16);
-  add(report, 40, 500, '#f5f1e6', 50);
+  add(headline, font(70, 400, SERIF), 70, '#16172b', 14);
+  add(report, font(39), 39, '#3c3f5c', 48);
   if (other.report !== report) {
-    add(other.headline, 48, 800, '#ffb81c', 12);
-    add(other.report, 36, 500, '#f5f1e6', 50);
+    add(other.headline, font(54, 400, SERIF), 54, '#16172b', 10);
+    add(other.report, font(36), 36, '#3c3f5c', 48);
   }
   card.width = WIDTH;
   card.height = Math.max(WIDTH, Math.ceil(y + 110)); // resizing clears the canvas
-  g.fillStyle = '#0b1626';
+  // The same sky as the site, with the sun behind the score
+  const sky = g.createLinearGradient(0, 0, 0, card.height);
+  for (const [at, color] of [[0, '#c3cdf8'], [0.3, '#e9e6f8'], [0.62, '#fbead9'], [1, '#f6c79f']]) sky.addColorStop(at, color);
+  g.fillStyle = sky;
   g.fillRect(0, 0, WIDTH, card.height);
+  const sun = g.createRadialGradient(870, 290, 0, 870, 290, 340);
+  sun.addColorStop(0, '#ffb27acc'); sun.addColorStop(1, '#ffb27a00');
+  g.fillStyle = sun; g.fillRect(0, 0, WIDTH, 700);
+  g.fillStyle = '#fff6ea'; g.beginPath(); g.arc(870, 290, 92, 0, 7); g.fill();
   const put = (text, x, top, style, color) => {
     g.font = style;
     g.fillStyle = color;
     g.fillText(text, x, top);
   };
-  put('COMMENTARY BOX', PAD, 120, font(40, 800), '#f5f1e6');
-  // The same scoreboard as the page: an amber plate, and a ball for every squat.
-  g.font = font(240, 800);
+  put('Commentary Box', PAD, 122, font(46, 400, SERIF), '#16172b');
+  g.font = font(270, 400, SERIF);
   const width = g.measureText(target).width;
-  g.fillStyle = '#ffb81c';
-  g.fillRect(0, 170, PAD + width + 320, 230);
-  put(target, PAD, 372, font(240, 800), '#0b1626');
-  put('squats', PAD + width + 30, 372, font(76, 800), '#0b1626');
-  const gap = Math.min(64, (WIDTH - 2 * PAD) / target);
-  for (let n = 0; n < target; n++) drawBall(g, PAD + gap * (n + 0.5), 460, gap * 0.42);
+  put(target, PAD - 8, 400, font(270, 400, SERIF), '#16172b');
+  put('squats', PAD + width + 18, 400, font(70, 400, SERIF), '#16172b');
+  const gap = Math.min(62, (WIDTH - 2 * PAD) / target);
+  for (let n = 0; n < target; n++) drawBall(g, PAD + gap * (n + 0.42), 486, gap * 0.4);
   for (const block of blocks) put(block[0], PAD, ...block.slice(1));
-  put(SITE, PAD, card.height - 60, font(34, 600), '#ffb81c');
+  put(SITE, PAD, card.height - 58, font(33, 500), '#3b35b8');
 }
 
 make.addEventListener('click', async () => {
@@ -137,7 +142,7 @@ make.addEventListener('click', async () => {
     if (set !== mine) return;
     // The picture needs its letters downloaded first. If that fails, the device's own will do.
     const words = [data.headline, data.report, data.friend.headline, data.friend.report].join(' ');
-    await Promise.all([500, 800].map(weight => document.fonts.load(`${weight} 40px ${TYPE}`, words))).catch(() => {});
+    await Promise.all([document.fonts.load(`400 40px ${TYPE}`, words), document.fonts.load(`400 40px ${SERIF}`, words)]).catch(() => {});
     if (set !== mine) return;
     draw(data, mine.target);
     card.setAttribute('role', 'img');

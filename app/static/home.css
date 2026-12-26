@@ -1,0 +1,78 @@
+/* The home page: a film that scrolling plays. */
+body{background:var(--dawn) fixed}
+#film{position:fixed;inset:0;height:100lvh;z-index:0;overflow:hidden}
+#film>*{position:absolute;inset:0;width:100%;height:100%}
+#scene{opacity:0;transition:opacity 1.6s}
+.ready #scene{opacity:1}
+/* Morning mist behind the words keeps them readable over anything */
+#mist{opacity:var(--mist,0);background:radial-gradient(86% 96% at var(--from,0%) 52%,#f4f3fef2 0,#f1f0fdd4 36%,#eeeefc00 70%)}
+#mist[data-from=low]{background:linear-gradient(#eeeefc00 34%,#f3f2fde8 62%,#f4f3fef7)}
+#mist[data-from=middle]{background:radial-gradient(70% 62% at 50% 100%,#f4f3feee,#f1f0fdcc 50%,#eeeefc00)}
+#trace{opacity:0;transition:opacity .5s;overflow:visible}
+#trace.on{opacity:1}
+#trace path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#trace .bones{stroke:#fff;stroke-width:2.5}
+#trace .bend{stroke:var(--ember);stroke-width:4}
+#trace circle{fill:#fff;stroke:var(--indigo);stroke-width:3}
+#trace text{font:600 26px var(--sans);fill:var(--ink);paint-order:stroke;stroke:#fbfbfee6;stroke-width:7px;stroke-linejoin:round}
+
+main{position:relative;z-index:1}
+.hero{height:100svh;display:flex;flex-direction:column;align-items:center;gap:20px;padding:clamp(92px,13.5svh,150px) var(--edge) 0;text-align:center}
+.hero h1{font-size:clamp(42px,min(6.4vw,10.4svh),104px);max-width:14ch}
+.hero p{max-width:44ch;font-size:clamp(18px,1.5vw,22px)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:4px}
+.travel{height:60svh}
+.step{min-height:100svh;display:flex;align-items:center;padding:0 var(--edge)}
+.step.tall{min-height:130svh}
+#moves .step{min-height:85svh}
+#stack article{min-height:64svh} /* nine of these */
+.step>div{width:min(430px,100%);display:grid;gap:18px;justify-items:start}
+.step.right>div{margin-left:auto}
+.step.wide{justify-content:center;align-items:flex-end;padding-bottom:9svh}
+.step.wide>div{width:min(820px,100%);justify-items:center;text-align:center}
+.step h2{font-size:clamp(38px,4.6vw,72px)}
+.step p{font-size:clamp(18px,1.45vw,21px);max-width:44ch}
+.step .works{color:var(--rust);font-weight:600}
+.reading{display:flex;align-items:baseline;gap:14px}
+.reading b{font:400 clamp(56px,6vw,92px)/1 var(--serif);min-width:2.1em;font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.03em}
+.reading span{font-weight:600}
+.reading span[data-deep]{color:var(--rust)}
+
+#languages{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#languages button{min-height:46px;padding:4px 18px 0;border:0;border-radius:99px;background:#ffffffd9;color:var(--ink);font:500 18px/1 var(--sans);cursor:pointer;transition:background .2s,color .2s}
+#languages button:hover{background:#fff;color:var(--indigo)}
+#languages [aria-pressed=true]{background:var(--ink)!important;color:#fff!important}
+#said{min-height:1.5em}
+
+.powered{display:flex;align-items:center;gap:16px;min-height:60px;padding:0 30px;border-radius:99px;background:#fff;font-weight:500;line-height:1;text-decoration:none}
+.powered img{width:auto;height:22px;margin-top:-4px}
+
+#caption{position:fixed;inset:auto 0 26px;z-index:5;margin-inline:auto;width:fit-content;max-width:min(680px,calc(100vw - 32px));padding:11px 24px 7px;border-radius:99px;background:var(--ink);color:#fff;font-size:20px;font-weight:500;text-align:center;opacity:0;transform:translateY(12px);transition:opacity .25s,transform .25s;pointer-events:none}
+#caption.on{opacity:1;transform:none}
+
+@media (max-aspect-ratio:1/1){
+  .step,.step.wide{align-items:flex-end;padding-bottom:7svh}
+  #moves .step{min-height:95svh}
+  #stack article{min-height:82svh}
+  .step.last{background:linear-gradient(#17122c00 calc(100% - 46svh),#17122c calc(100% - 31svh))}
+  .step>div{gap:12px;width:100%;max-width:560px}
+  .step h2{font-size:clamp(33px,9.4vw,60px)}
+  .powered{min-height:52px;gap:12px;padding:0 24px}
+  .powered img{height:16px;margin-top:-3px}
+  .hero h1{font-size:clamp(40px,11.6vw,84px)}
+  .reading b{font-size:56px}
+  #languages button{min-height:44px;padding:4px 14px 0;font-size:17px}
+}
+.last{color:#fff;background:linear-gradient(#17122c00 calc(100% - 26svh),#17122c calc(100% - 9svh))}
+.last .pill{background:#fff;color:var(--ink)}
+.last .pill.light{background:#ffffff2e;color:#fff;backdrop-filter:blur(10px)}
+.last a.pill:hover{background:var(--ember)!important;color:var(--ink)!important}
+.flat .last{color:inherit;background:none}
+.flat .last .pill.light{background:var(--ink)}
+/* No 3D: the words on the dawn sky */
+.flat #film{display:none}
+.flat .travel{display:none}
+.flat .step{justify-content:center}
+.flat .step.right>div{margin-left:0}
+.flat .step,.flat #moves .step,.flat #stack article{min-height:auto;padding-block:9svh}
+.flat .reading,.flat #listen{display:none}
