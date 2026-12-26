@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="app/static/mark.svg" width="54" alt="">
-
 # Commentary Box
 
 **Do squats in front of your webcam and a cricket-style commentator calls them live, in your language.**
