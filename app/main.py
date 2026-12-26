@@ -14,12 +14,14 @@ from sarvamai.core.api_error import ApiError
 
 from app.limits import take
 from app.sarvam import (
+    FRIEND_LANGUAGES,
     LANGUAGES,
     TARGETS,
     BadScript,
     NothingHeard,
     build_set,
     interview,
+    match_report,
     read_command,
 )
 
@@ -35,6 +37,10 @@ class SetRequest(BaseModel):
     language: Literal[tuple(LANGUAGES)]
     target: Literal[TARGETS]
     best: int = Field(0, ge=0, le=1000)
+
+
+class ReportRequest(SetRequest):
+    friend: Literal[tuple(FRIEND_LANGUAGES)]
 
 
 def get_client():
@@ -78,6 +84,7 @@ def page():
 def config():
     return {
         "languages": {code: name for code, (name, _) in LANGUAGES.items()},
+        "friend_languages": FRIEND_LANGUAGES,
         "targets": TARGETS,
         "key_set": bool(os.environ.get("SARVAM_API_KEY", "").strip()),
     }
@@ -86,6 +93,13 @@ def config():
 @app.post("/api/set")
 def new_set(request: SetRequest):
     return {"cues": call("sets", build_set, request.language, request.target, request.best)}
+
+
+@app.post("/api/report")
+def report(request: ReportRequest):
+    return call(
+        "reports", match_report, request.language, request.friend, request.target, request.best
+    )
 
 
 def recording(audio):

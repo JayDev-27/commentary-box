@@ -4,6 +4,7 @@ build_set:    Sarvam 105B writes a set's commentary, Bulbul voices it.
 read_command: Saaras hears a spoken command, Sarvam Prism decides what it means.
 interview:    all four. Saaras hears the athlete's answer after the set, Prism
               judges the mood, 105B replies in character and Bulbul says it.
+match_report: 105B writes up the set, Sarvam Translate puts it in a friend's language.
 """
 
 import json
@@ -21,6 +22,12 @@ LANGUAGES = {
     "pa-IN": ("Punjabi", "anand_pa_conversation"),
     "ta-IN": ("Tamil", "gokul_ta_narration"),
     "te-IN": ("Telugu", "tarun_te_narration"),
+}
+# A friend can also read the match report in these.
+FRIEND_LANGUAGES = {
+    **{code: name for code, (name, _) in LANGUAGES.items()},
+    "ml-IN": "Malayalam",
+    "od-IN": "Odia",
 }
 TARGETS = (10, 15, 20)
 RULES = (
@@ -75,6 +82,12 @@ def plan_cues(target, best):
     return cues
 
 
+def written_in(language):
+    """How to tell the writer which language and letters to use."""
+    script = "the Latin alphabet" if language == "en-IN" else "its own script"
+    return f"{LANGUAGES[language][0]} only, in {script}"
+
+
 def write(client, system, prompt, keys):
     """Have Sarvam 105B write one line for each key, with one retry.
 
@@ -121,10 +134,9 @@ def write_once(client, system, prompt, keys):
 
 
 def write_script(client, language, cues):
-    name = LANGUAGES[language][0]
     system = (
         "You are a thrilling, funny cricket commentator calling someone's "
-        f"squats live. Write in natural spoken {name}, in its own script; common "
+        f"squats live. Write in natural spoken {written_in(language)}; common "
         "cricket words may stay in English. Write one line for each moment, at "
         "most 8 words, building excitement from first to last. Give no exercise "
         f"advice except to go lower when a squat is shallow. {RULES}"
@@ -219,11 +231,45 @@ def interview(client, language, reps, question, *recording):
     ).answers["mood"].choice
     system = (
         "You are a funny, warm cricket commentator interviewing someone who just "
-        f"finished {reps} squats. Reply in natural spoken {LANGUAGES[language][0]}, "
-        "in its own script; common cricket words may stay in English. Pick up on "
+        f"finished {reps} squats. Reply in natural spoken {written_in(language)}"
+        "; common cricket words may stay in English. Pick up on "
         "something they actually said without repeating it back, then sign off. "
         f"At most 25 words, and ask nothing back. {MOODS[mood][1]} Give no exercise advice. {RULES}"
     )
     prompt = f"You asked: {question}\nThey answered: {text}"
     reply = write(client, system, prompt, ["reply"])["reply"]
     return {"heard": text, "mood": mood, "text": reply, "audio": speak(client, reply, language)}
+
+
+def translate(client, text, source, target):
+    if source == target:
+        return text
+    return client.text.translate(
+        input=text,
+        source_language_code=source,
+        target_language_code=target,
+        model="sarvam-translate:v1",  # Mayura changed the meaning too often
+    ).translated_text
+
+
+def match_report(client, language, friend, target, best):
+    """Write up a finished set like a sports page, in two languages."""
+    system = (
+        "You write short, playful sports-page notes for a friend about a set of "
+        f"exercise squats. Write in simple, natural {written_in(language)}. "
+        "Speak as the player, in the first person, without showing "
+        "gender. The headline is at most 6 words. The report is 2 short sentences: "
+        "what I did, then a friendly dare to my friend to do more squats than me. "
+        "Say squats, not reps, runs, score or century. State only the facts given, "
+        "and call nothing a record unless the facts do. No idioms, no insults and no exercise "
+        f"advice. {RULES}"
+    )
+    facts = f"I finished {target} squats."
+    if target > best > 0:
+        facts += f" That is my new personal record. My old one was {best}."
+    lines = write(client, system, facts, ["headline", "report"])
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        headline, report = pool.map(
+            lambda key: translate(client, lines[key], language, friend), lines
+        )
+    return {**lines, "friend": {"headline": headline, "report": report}}

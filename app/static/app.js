@@ -1,6 +1,7 @@
 import { SquatCounter, kneeAngle } from './reps.js';
 import { loadPose } from './pose.js';
 import * as ui from './ui.js';
+import * as report from './report.js';
 
 const IDLE_MS = 7000;
 const NUDGE_GAP_MS = 10000; // never nag more often than this
@@ -78,6 +79,7 @@ async function start() {
   const target = Number(count.value);
   const session = game = { target, cues: new Map(), counter: new SquatCounter(), reps: 0, lastNudge: 0 };
   interview = null;
+  report.hide();
   if (recorder?.state === 'recording') recorder.stop();
   ui.setTalking(false);
   ui.setState('loading');
@@ -141,11 +143,13 @@ function onRep(now) {
   ui.setReps(game.reps, game.target);
   call(`rep_${game.reps}`);
   if (game.reps < game.target) return;
-  if (!DEMO && game.target > getBest()) saveBest(game.target);
+  const oldBest = getBest();
+  if (!DEMO && game.target > oldBest) saveBest(game.target);
   ui.showBest(getBest());
   const { cues, target } = game;
   const spoken = language.value;
   stop('done', false);
+  if (!DEMO) report.offer({ language: spoken, target, best: oldBest });
   const question = cues.get('interview');
   const lastLine = playing;
   if (!question || !lastLine) return;
@@ -242,6 +246,7 @@ talk.addEventListener('click', () => {
 
 const config = await api('/api/config');
 ui.setup(config);
+report.setup(config.friend_languages);
 ui.setReps(0, count.value);
 ui.showBest(getBest());
 ui.setState('idle');

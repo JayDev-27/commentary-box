@@ -12,6 +12,7 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 2. Sarvam writes and voices the whole set's commentary before you start, so no line arrives late.
 3. Your browser tracks your knees and counts each full squat. The commentator calls the first one, halfway, the pressure moments, the last one and the finish, teases shallow squats and coaxes you back if you stop.
 4. Then comes the post-match interview: the commentator asks how it went, you answer out loud, and it replies to what you said.
+5. Get a match report as a picture to share, written in your language and translated for a friend.
 
 Your video stays on your device. Only what you say after tapping a talk button is sent to Sarvam.
 
@@ -21,9 +22,10 @@ Your video stays on your device. Only what you say after tapping a talk button i
 | Decide the target and whether to start | Sarvam Prism | `sarvam-prism` |
 | Write the commentary | Sarvam 105B | `sarvam-105b-conversations` |
 | Voice it | Bulbul | `bulbul:v4-flash` |
-| Interview you after the set | All four: Saaras hears you, Prism judges your mood, 105B replies, Bulbul speaks | as above |
+| Translate the match report for a friend | Sarvam Translate | `sarvam-translate:v1` |
+| Interview you after the set | Four together: Saaras hears you, Prism judges your mood, 105B replies, Bulbul speaks | as above |
 
-Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Marathi, Punjabi, Tamil and Telugu.
+Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Marathi, Punjabi, Tamil and Telugu. A friend can also read the match report in Malayalam or Odia.
 
 Squats are counted with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser.
 
@@ -51,7 +53,7 @@ No key or camera? Open http://localhost:8000/?demo=1 for a pretend set with samp
 
 [render.yaml](render.yaml) sets up a free [Render](https://render.com) web service and a small store for the daily count. In Render, choose New, then Blueprint, pick this repository and paste a Sarvam key when asked.
 
-Every visitor shares one daily limit, which resets at midnight IST: 50 sets, 100 spoken commands and 50 interviews. Change it with `DAILY_SETS`, `DAILY_COMMANDS` and `DAILY_INTERVIEWS`. A free server sleeps after 15 idle minutes, so the first visit after that takes about a minute.
+Every visitor shares one daily limit, which resets at midnight IST: 50 sets, 100 spoken commands, 50 interviews and 50 match reports. Change it with `DAILY_SETS`, `DAILY_COMMANDS`, `DAILY_INTERVIEWS` and `DAILY_REPORTS`. A free server sleeps after 15 idle minutes, so the first visit after that takes about a minute.
 
 ## Tests
 

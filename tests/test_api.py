@@ -17,6 +17,8 @@ class FakeSarvam:
         self.decisions = NS(create=self._decide)
         self.chat = NS(completions_v2=self._chat)
         self.text_to_speech = NS(convert=self._tts)
+        self.text = NS(translate=self._translate)
+        self.translated = []
         self._heard = NS(transcript=transcript, language_code=language)
         self._target, self._mood, self._script, self._error = target, mood, script, error
 
@@ -39,6 +41,10 @@ class FakeSarvam:
         content = self._script if self._script is not None else json.dumps({k: f"line {k}" for k in keys})
         return NS(choices=[NS(message=NS(content=content))])
 
+    def _translate(self, **kw):
+        self.translated.append(kw)
+        return NS(translated_text=f"{kw['target_language_code']}:{kw['input']}")
+
     def _tts(self, **kw):
         self.spoken.append(kw)
         return NS(audios=["audio:" + kw["text"]])
@@ -47,7 +53,7 @@ class FakeSarvam:
 @pytest.fixture(autouse=True)
 def fresh_day(monkeypatch):
     limits.local.clear()
-    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS", "DAILY_INTERVIEWS"):
+    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS", "DAILY_INTERVIEWS", "DAILY_REPORTS"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -171,6 +177,46 @@ def test_interview_has_its_own_daily_limit(api, monkeypatch):
     assert ask(client).status_code == 200
 
 
+def report(client, **changes):
+    data = {"language": "hi-IN", "friend": "ml-IN", "target": 10, "best": 0, **changes}
+    return client.post("/api/report", json=data)
+
+
+def test_report_is_translated_for_a_friend(api):
+    fake = FakeSarvam()
+    assert report(api(fake)).json() == {
+        "headline": "line headline",
+        "report": "line report",
+        "friend": {"headline": "ml-IN:line headline", "report": "ml-IN:line report"},
+    }
+    assert {kw["source_language_code"] for kw in fake.translated} == {"hi-IN"}
+    assert not fake.spoken
+
+
+def test_report_skips_translation_into_the_same_language(api):
+    fake = FakeSarvam()
+    body = report(api(fake), friend="hi-IN").json()
+    assert body["friend"]["report"] == body["report"] and not fake.translated
+
+
+@pytest.mark.parametrize("best,record", [(0, False), (8, True), (10, False)])
+def test_report_mentions_a_record_only_when_it_is_one(api, best, record):
+    fake = FakeSarvam()
+    report(api(fake), best=best)
+    assert ("personal record" in fake.chat_call["messages"][1]["content"]) is record
+
+
+@pytest.mark.parametrize("change", [{"friend": "fr-FR"}, {"language": "ml-IN"}, {"target": 11}])
+def test_report_rejects_bad_input(api, change):
+    assert report(api(FakeSarvam()), **change).status_code == 422
+
+
+def test_report_has_its_own_daily_limit(api, monkeypatch):
+    monkeypatch.setenv("DAILY_REPORTS", "1")
+    client = api(FakeSarvam())
+    assert [report(client).status_code for _ in range(2)] == [200, 429]
+
+
 def test_daily_limit_stops_calls_to_sarvam(api, monkeypatch):
     monkeypatch.setenv("DAILY_SETS", "2")
     fake = FakeSarvam()
@@ -210,5 +256,5 @@ def test_missing_key(monkeypatch):
 def test_page_and_scripts_are_served():
     client = TestClient(main.app)
     assert client.get("/").status_code == 200
-    for name in ("app.js", "ui.js", "reps.js", "style.css"):
+    for name in ("app.js", "ui.js", "reps.js", "report.js", "style.css"):
         assert client.get(f"/static/{name}").status_code == 200
