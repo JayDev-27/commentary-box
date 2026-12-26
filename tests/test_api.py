@@ -444,3 +444,10 @@ def test_page_and_scripts_are_served():
     assert client.get("/static/app.js").headers["cache-control"] == "no-cache"
     for name in ("app.js", "ui.js", "reps.js", "report.js", "diary.js", "umpire.js", "call.js", "simulator.js", "body.js", "head.js", "people/man.jpg", "people/woman.json", "style.css"):
         assert client.get(f"/static/{name}").status_code == 200
+
+
+def test_landing_and_arena_routes():
+    with TestClient(main.app) as browser:
+        assert 'id="journey"' in browser.get("/").text
+        for url in ("/arena", "/?demo=1"):
+            assert 'id="controls"' in browser.get(url).text
