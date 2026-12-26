@@ -1,16 +1,17 @@
 import json
 from types import SimpleNamespace as NS
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sarvamai.core.api_error import ApiError
 
 from app import limits, main
-from app.sarvam import TARGETS, plan_cues
+from app.sarvam import MAX_TARGET, MIN_TARGET, plan_cues
 
 
 class FakeSarvam:
-    def __init__(self, transcript="पंद्रह स्क्वाट", language="hi-IN", target="15", mood="tired", script=None, error=None):
+    def __init__(self, transcript="पंद्रह स्क्वाट", language="hi-IN", target="15", mood="tired", script=None, error=None, plan=None, job="completed", note="Felt good."):
         self.stt = self.chat_call = None
         self.spoken = []
         self.speech_to_text = NS(transcribe=self._stt)
@@ -19,6 +20,14 @@ class FakeSarvam:
         self.text_to_speech = NS(convert=self._tts)
         self.text = NS(translate=self._translate)
         self.translated = []
+        self.plan_call = self.note_call = None
+        self.doc_ai = NS(
+            extract=self._extract,
+            get_status=lambda job_id: NS(status=job),
+            get_results=lambda job_id: NS(result=plan),
+        )
+        self.dictate = NS(transcribe=self._dictate)
+        self._note = note
         self._heard = NS(transcript=transcript, language_code=language)
         self._target, self._mood, self._script, self._error = target, mood, script, error
 
@@ -41,6 +50,14 @@ class FakeSarvam:
         content = self._script if self._script is not None else json.dumps({k: f"line {k}" for k in keys})
         return NS(choices=[NS(message=NS(content=content))])
 
+    def _extract(self, **kw):
+        self.plan_call = kw
+        return NS(job_id="job")
+
+    def _dictate(self, **kw):
+        self.note_call = kw
+        return NS(text=self._note)
+
     def _translate(self, **kw):
         self.translated.append(kw)
         return NS(translated_text=f"{kw['target_language_code']}:{kw['input']}")
@@ -53,7 +70,7 @@ class FakeSarvam:
 @pytest.fixture(autouse=True)
 def fresh_day(monkeypatch):
     limits.local.clear()
-    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS", "DAILY_INTERVIEWS", "DAILY_REPORTS"):
+    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS", "DAILY_INTERVIEWS", "DAILY_REPORTS", "DAILY_PLANS", "DAILY_NOTES"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -82,7 +99,7 @@ def test_set_pairs_every_line_with_its_own_audio(api):
     assert {kw["speaker"] for kw in fake.spoken} == {"ratan_hi_sports"}
 
 
-@pytest.mark.parametrize("target", TARGETS)
+@pytest.mark.parametrize("target", range(MIN_TARGET, MAX_TARGET + 1))
 def test_cues_never_collide(target):
     reps = [rep for rep, _ in plan_cues(target, 0).values() if rep]
     assert len(reps) == 5 and reps == sorted(set(reps)) and reps[-1] == target
@@ -206,7 +223,7 @@ def test_report_mentions_a_record_only_when_it_is_one(api, best, record):
     assert ("personal record" in fake.chat_call["messages"][1]["content"]) is record
 
 
-@pytest.mark.parametrize("change", [{"friend": "fr-FR"}, {"language": "ml-IN"}, {"target": 11}])
+@pytest.mark.parametrize("change", [{"friend": "fr-FR"}, {"language": "ml-IN"}, {"target": 31}])
 def test_report_rejects_bad_input(api, change):
     assert report(api(FakeSarvam()), **change).status_code == 422
 
@@ -215,6 +232,74 @@ def test_report_has_its_own_daily_limit(api, monkeypatch):
     monkeypatch.setenv("DAILY_REPORTS", "1")
     client = api(FakeSarvam())
     assert [report(client).status_code for _ in range(2)] == [200, 429]
+
+
+PNG = b"\x89PNG picture"
+
+
+def show_plan(client, data=PNG, language="hi-IN"):
+    return client.post("/api/plan", data={"language": language}, files={"plan": ("p.png", data, "image/png")})
+
+
+@pytest.mark.parametrize(
+    "found,sets,target",
+    [
+        ({"exercise": "स्क्वाट", "sets": 3, "reps": 12}, 3, 12),
+        ({"exercise": "Squats", "sets": None, "reps": 100}, 1, MAX_TARGET),
+        ({"exercise": "Squats", "sets": 5, "reps": 2}, 5, MIN_TARGET),
+    ],
+)
+def test_plan_sets_the_target(api, found, sets, target):
+    fake = FakeSarvam(plan=found)
+    body = show_plan(api(fake)).json()
+    assert (body["sets"], body["reps"], body["target"]) == (sets, found["reps"], target)
+    assert fake.plan_call["file"][0][2] == "image/png" and fake.plan_call["language"] == "hi-IN"
+
+
+@pytest.mark.parametrize(
+    "fake",
+    [
+        FakeSarvam(plan={"exercise": None, "sets": None, "reps": None}),
+        FakeSarvam(plan={"exercise": "Squats", "reps": None}),
+        FakeSarvam(plan=None),
+        FakeSarvam(job="failed"),
+    ],
+)
+def test_plan_without_squats(api, fake):
+    assert show_plan(api(fake)).status_code == 422
+
+
+def test_plan_gives_up_when_it_takes_too_long(api, monkeypatch):
+    monkeypatch.setattr("app.sarvam.PLAN_SECONDS", -1)
+    assert show_plan(api(FakeSarvam(job="running"))).status_code == 504
+
+
+@pytest.mark.parametrize("data,status", [(b"GIF89a", 415), (b"", 415), (PNG + b"a" * 5 * 1024 * 1024, 413)])
+def test_plan_rejects_bad_files(api, data, status):
+    fake = FakeSarvam()
+    assert show_plan(api(fake), data).status_code == status
+    assert fake.plan_call is None
+
+
+def take_note(client, audio=b"abc", language="ta-IN"):
+    return client.post("/api/note", data={"language": language}, files={"audio": ("a.webm", audio, "audio/webm;codecs=opus")})
+
+
+def test_diary_note(api):
+    fake = FakeSarvam(note=" Legs felt strong. ")
+    assert take_note(api(fake)).json() == {"text": "Legs felt strong."}
+    assert fake.note_call["language_code"] == "ta-IN" and fake.note_call["file"][2] == "audio/webm"
+
+
+def test_silent_diary_note(api):
+    assert take_note(api(FakeSarvam(note=""))).status_code == 422
+
+
+@pytest.mark.parametrize("name,send", [("DAILY_PLANS", show_plan), ("DAILY_NOTES", take_note)])
+def test_plans_and_notes_have_their_own_limits(api, monkeypatch, name, send):
+    monkeypatch.setenv(name, "1")
+    client = api(FakeSarvam(plan={"exercise": "Squats", "sets": 1, "reps": 10}))
+    assert [send(client).status_code for _ in range(2)] == [200, 429]
 
 
 def test_daily_limit_stops_calls_to_sarvam(api, monkeypatch):
@@ -242,6 +327,10 @@ def test_refuses_when_the_count_cannot_be_checked(api, monkeypatch):
     assert not fake.spoken
 
 
+def test_sarvam_not_answering(api):
+    assert ask(api(FakeSarvam(error=httpx.ReadTimeout("slow")))).status_code == 504
+
+
 def test_out_of_credits(api):
     assert ask(api(FakeSarvam(error=ApiError(status_code=402)))).status_code == 503
 
@@ -256,5 +345,6 @@ def test_missing_key(monkeypatch):
 def test_page_and_scripts_are_served():
     client = TestClient(main.app)
     assert client.get("/").status_code == 200
-    for name in ("app.js", "ui.js", "reps.js", "report.js", "style.css"):
+    assert client.get("/static/app.js").headers["cache-control"] == "no-cache"
+    for name in ("app.js", "ui.js", "reps.js", "report.js", "diary.js", "simulator.js", "body.js", "head.js", "people/man.jpg", "people/woman.json", "style.css"):
         assert client.get(f"/static/{name}").status_code == 200

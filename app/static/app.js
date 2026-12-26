@@ -1,7 +1,8 @@
-import { SquatCounter, kneeAngle } from './reps.js';
+import { SquatCounter, kneeAngle, kneeAngles } from './reps.js';
 import { loadPose } from './pose.js';
 import * as ui from './ui.js';
 import * as report from './report.js';
+import * as diary from './diary.js';
 
 const IDLE_MS = 7000;
 const NUDGE_GAP_MS = 10000; // never nag more often than this
@@ -14,9 +15,11 @@ const speaker = new AudioContext();
 let playing; // the clip being heard now
 let game; // the set in progress, or null
 let recorder;
+let simulator; // the 3D player, made when first chosen
 let interview; // the question waiting for an answer, or null
 
-const { form, language, count, talk } = ui.controls;
+const { form, language, count, talk, player, plan, planFile, speed, depth } = ui.controls;
+const simulated = () => player.value !== 'me';
 
 function getBest() {
   try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; }
@@ -75,11 +78,83 @@ async function openCamera(session) {
   await ui.camera.play();
 }
 
+// Three short notes and a long high one, made here rather than recorded.
+function beep(go) {
+  const now = speaker.currentTime, length = go ? 0.8 : 0.28;
+  for (const [type, times, loud] of [['square', 1, 0.09], ['triangle', 2, 0.12]]) {
+    const tone = speaker.createOscillator(), volume = speaker.createGain();
+    tone.type = type;
+    tone.frequency.value = (go ? 880 : 440) * times;
+    volume.gain.setValueAtTime(0, now);
+    volume.gain.linearRampToValueAtTime(loud, now + 0.008);
+    volume.gain.setValueAtTime(loud, now + length * 0.6);
+    volume.gain.exponentialRampToValueAtTime(0.0001, now + length);
+    tone.connect(volume).connect(speaker.destination);
+    tone.start(now);
+    tone.stop(now + length);
+  }
+}
+
+// 3, 2, 1, Go! False if the player pressed Stop meanwhile.
+async function countdown(session) {
+  for (const text of ['3', '2', '1', 'Go!']) {
+    if (game !== session) return false;
+    ui.showCountdown(text);
+    beep(text === 'Go!');
+    if (text === 'Go!') setTimeout(() => { if (game === session) ui.showCountdown(); }, 900);
+    else await new Promise(done => setTimeout(done, 900));
+  }
+  return game === session;
+}
+
+async function openSimulator() {
+  const who = player.value;
+  simulator ??= import('./simulator.js')
+    .then(({ createSimulator }) => createSimulator(ui.simulator))
+    .catch(error => { simulator = undefined; throw error; });
+  const sim = await simulator;
+  await sim.show(who);
+  return sim;
+}
+
+async function choosePlayer() {
+  ui.showSimulator(simulated());
+  ui.showReading('');
+  ui.showHint('');
+  ui.controls.go.disabled = false;
+  if (!simulated()) {
+    if (simulator) (await simulator.catch(() => null))?.close();
+    if (simulated()) choosePlayer(); // they changed their mind
+    return;
+  }
+  const who = player.value;
+  ui.showHint('Building the player…');
+  ui.controls.go.disabled = true;
+  try {
+    const sim = await openSimulator();
+    if (player.value !== who) return;
+    sim.open();
+    ui.showHint('');
+  } catch {
+    if (player.value === who) ui.showHint('Could not start the simulator. It needs the internet and a browser with 3D graphics.');
+  } finally {
+    if (player.value === who && !game) ui.controls.go.disabled = false;
+  }
+}
+
+function setSimulation() {
+  simulator?.then(sim => {
+    sim.options.seconds = Number(speed.max) + Number(speed.min) - Number(speed.value); // right is faster
+    sim.options.depth = depth.value === 'mixed' ? 'mixed' : Number(depth.value);
+  }).catch(() => {});
+}
+
 async function start() {
   const target = Number(count.value);
-  const session = game = { target, cues: new Map(), counter: new SquatCounter(), reps: 0, lastNudge: 0 };
+  const session = game = { target, cues: new Map(), counter: new SquatCounter(), reps: 0, lastNudge: 0, simulated: simulated() };
   interview = null;
   report.hide();
+  diary.close();
   if (recorder?.state === 'recording') recorder.stop();
   ui.setTalking(false);
   ui.setState('loading');
@@ -88,18 +163,27 @@ async function start() {
   ui.showHint('');
   try {
     speaker.resume();
-    const [cues, pose] = await Promise.all([
+    const [cues, pose, sim] = await Promise.all([
       loadCues(target),
       DEMO ? null : loadPose().catch(() => { throw new Error('Could not load the squat counter. Check your internet.'); }),
-      DEMO ? null : openCamera(session),
+      DEMO ? null : session.simulated ? openSimulator() : openCamera(session),
     ]);
     if (game !== session) return;
     session.cues = new Map(cues.map(cue => [cue.id, cue]));
-    session.lastMove = performance.now();
     ui.setState('playing');
+    if (!DEMO) {
+      session.sim = sim;
+      sim?.open();
+      setSimulation();
+      watch(session, pose);
+    }
+    if (!await countdown(session)) return;
+    session.lastMove = performance.now();
+    session.counter = new SquatCounter(); // forget any warm-up squats
+    session.live = true;
+    sim?.begin();
     call('start');
     if (DEMO) session.timer = setInterval(() => onRep(performance.now()), 1800);
-    else watch(session, pose);
   } catch (error) {
     if (game !== session) return;
     stop('idle');
@@ -108,24 +192,27 @@ async function start() {
 }
 
 function watch(session, pose) {
+  const picture = session.sim?.canvas ?? ui.camera;
   let lastFrame = -1;
   const step = () => {
     if (game !== session) return;
     const now = performance.now();
-    if (ui.camera.currentTime !== lastFrame) {
-      lastFrame = ui.camera.currentTime;
-      const seen = pose.detectForVideo(ui.camera, now);
+    const frame = session.sim ? now : ui.camera.currentTime;
+    if (frame !== lastFrame) {
+      lastFrame = frame;
+      const seen = pose.detectForVideo(picture, now);
       const angle = kneeAngle(seen.worldLandmarks[0]);
-      ui.drawPose(seen.landmarks[0]);
+      ui.drawPose(seen.landmarks[0], kneeAngles(seen.worldLandmarks[0]), picture);
+      if (session.sim && angle !== null) ui.showReading(`Knee: AI sees ${Math.round(angle)}°, really ${Math.round(session.sim.knee)}°`);
       ui.showHint(angle === null ? 'Step back so I can see your legs.' : '');
-      const event = session.counter.update(angle, now);
+      const event = session.live ? session.counter.update(angle, now) : null;
       if (event === 'rep') onRep(now);
       if (event === 'shallow') {
         session.lastMove = now;
         nudge('shallow', now);
       }
     }
-    if (game === session && now - session.lastMove > IDLE_MS) nudge('idle', now);
+    if (game === session && session.live && now - session.lastMove > IDLE_MS) nudge('idle', now);
     requestAnimationFrame(step);
   };
   step();
@@ -144,12 +231,17 @@ function onRep(now) {
   call(`rep_${game.reps}`);
   if (game.reps < game.target) return;
   const oldBest = getBest();
-  if (!DEMO && game.target > oldBest) saveBest(game.target);
+  const { cues, target, sim } = game;
+  const mine = !DEMO && !sim; // a simulated set is not the player's own
+  if (mine && target > oldBest) saveBest(target);
   ui.showBest(getBest());
-  const { cues, target } = game;
   const spoken = language.value;
   stop('done', false);
-  if (!DEMO) report.offer({ language: spoken, target, best: oldBest });
+  if (mine) {
+    report.offer({ language: spoken, target, best: oldBest });
+    diary.add(target, spoken);
+  }
+  if (sim) return ui.showReading(`The AI counted ${target} full squats.`);
   const question = cues.get('interview');
   const lastLine = playing;
   if (!question || !lastLine) return;
@@ -169,6 +261,8 @@ function inviteAnswer(problem = '') {
 
 function stop(state, quiet = true) {
   clearInterval(game?.timer);
+  game?.sim?.halt();
+  ui.showCountdown();
   game?.stream?.getTracks().forEach(t => t.stop());
   ui.camera.srcObject = null;
   ui.drawPose();
@@ -233,6 +327,79 @@ async function command() {
   if (said.start) start();
 }
 
+// Record a note for the diary. A second tap on the same button ends the recording.
+async function takeNote(button) {
+  if (recorder?.state === 'recording') { recorder.stop(); return ''; }
+  speaker.resume();
+  interview = null; // the note replaces any interview still waiting
+  const spoken = diary.languageOfNote();
+  const label = button.textContent;
+  button.textContent = 'Done talking';
+  try {
+    const body = await record('Tell your diary how it went.');
+    button.disabled = true;
+    body.append('language', spoken);
+    const { text } = await api('/api/note', { method: 'POST', body });
+    if (!game) ui.showHint('');
+    return text;
+  } finally {
+    button.textContent = label;
+    button.disabled = false;
+    if (!game) ui.setTalking(false);
+  }
+}
+
+// Phone photos are huge; Document AI only needs to read the writing.
+async function shrink(file) {
+  if (!file.type.startsWith('image/')) return file;
+  const picture = await createImageBitmap(file).catch(() => null);
+  if (!picture) return file;
+  const scale = Math.min(1, 1800 / Math.max(picture.width, picture.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(picture.width * scale);
+  canvas.height = Math.round(picture.height * scale);
+  canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+  return new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.9));
+}
+
+function pickCount(target) {
+  if (![...count.options].some(option => Number(option.value) === target)) {
+    const next = [...count.options].find(option => Number(option.value) > target);
+    count.add(new Option(target, target), next ?? null);
+  }
+  count.value = target;
+  ui.setReps(0, target);
+}
+
+async function readPlan(file) {
+  plan.disabled = true;
+  ui.showHint('Reading your plan…');
+  try {
+    const body = new FormData();
+    body.append('plan', await shrink(file), file.name);
+    body.append('language', language.value);
+    const found = await api('/api/plan', { method: 'POST', body });
+    if (game) return;
+    pickCount(found.target);
+    const asked = `Your plan says ${found.sets} ${found.sets === 1 ? 'set' : 'sets'} of ${found.reps} squats.`;
+    ui.showHint(found.target === found.reps ? `${asked} Ready for one set.` : `${asked} One set here is ${found.target}.`);
+  } catch (error) {
+    if (!game) ui.showHint(error.message);
+  } finally {
+    if (!game) plan.disabled = false;
+  }
+}
+
+plan.addEventListener('click', () => planFile.click());
+planFile.addEventListener('change', () => {
+  const [file] = planFile.files;
+  planFile.value = ''; // so the same photo can be picked again
+  if (file) readPlan(file);
+});
+player.addEventListener('change', choosePlayer);
+speed.addEventListener('input', setSimulation);
+depth.addEventListener('change', setSimulation);
+
 form.addEventListener('submit', event => {
   event.preventDefault();
   if (game) stop('idle'); else start();
@@ -246,10 +413,12 @@ talk.addEventListener('click', () => {
 
 const config = await api('/api/config');
 ui.setup(config);
+diary.setup(takeNote);
 report.setup(config.friend_languages);
 ui.setReps(0, count.value);
 ui.showBest(getBest());
 ui.setState('idle');
+if (simulated()) choosePlayer(); // the browser remembered it after a reload
 count.addEventListener('change', () => ui.setReps(0, count.value));
 if (DEMO) ui.showHint('Demo: pretend squats and sample lines.');
 else if (!config.key_set) ui.showHint('No API key yet. Add SARVAM_API_KEY to .env and restart, or open /?demo=1.');

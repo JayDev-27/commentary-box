@@ -4,7 +4,8 @@ body{margin:0 auto;max-width:900px;padding:20px 16px 40px;background:var(--grass
 h1{font-size:34px;line-height:1.1;margin:0}
 header p{margin:4px 0 16px}
 #stage{position:relative;aspect-ratio:4/3;background:var(--panel);border-radius:16px;overflow:hidden}
-#camera,#pose{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#camera,#pose{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#camera{transform:scaleX(-1)}
 #score{position:absolute;top:12px;left:12px;background:var(--panel);border-radius:12px;padding:6px 16px;display:flex;align-items:baseline;gap:8px}
 #reps{font-size:64px;line-height:1;font-variant-numeric:tabular-nums}
 #line{position:absolute;inset:auto 12px 12px;margin:0;padding:10px 16px;background:var(--panel);border-radius:12px;font-size:22px;font-weight:600}
@@ -19,3 +20,21 @@ button{font-weight:700;background:var(--ball);color:#fff;cursor:pointer}
 button:disabled,select:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 #best,#note{margin:4px 0}
+[hidden]{display:none!important}
+#simulator{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;touch-action:pan-y;cursor:grab}
+#pose,#countdown{pointer-events:none}
+#countdown{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:min(42vw,300px);font-weight:900;line-height:1;color:#ffd23f;text-shadow:0 6px 0 #0a2818,0 0 50px #0a2818}
+#countdown:empty{display:none}
+#countdown[data-go]{color:#fff}
+#countdown.tick{animation:tick .9s ease-out}
+@keyframes tick{0%{transform:scale(1.6);opacity:0}18%{transform:scale(1);opacity:1}75%{opacity:1}100%{transform:scale(.85);opacity:0}}
+@media (prefers-reduced-motion:reduce){#countdown.tick{animation:none}}
+#plan{background:var(--panel)}
+#simulation{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:end;margin:0 0 16px;border:2px solid var(--panel);border-radius:12px;padding:8px 16px 12px}
+#simulation legend{font-weight:700;padding:0 6px}
+#simulation p{margin:0}
+#sim-help{flex-basis:100%}
+#sim-speed{width:160px;height:48px;accent-color:#ffd23f}
+#sim-reading{font-weight:700;font-variant-numeric:tabular-nums;min-height:48px;align-content:center}
+#diary ul{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+#diary li{background:var(--panel);border-radius:12px;padding:10px 16px;overflow-wrap:anywhere}

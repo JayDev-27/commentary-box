@@ -14,17 +14,37 @@
 <main>
   <section id="stage" data-state="idle">
     <video id="camera" playsinline muted></video>
+    <canvas id="simulator" hidden></canvas>
     <canvas id="pose"></canvas>
+    <p id="countdown" aria-live="assertive"></p>
     <div id="score"><b id="reps">0</b><span id="target">of 10</span></div>
     <p id="line" aria-live="polite"></p>
     <p id="hint" role="status"></p>
   </section>
   <form id="controls">
+    <label>Player <select id="player">
+      <option value="me">Me, on camera</option>
+      <option value="man">Simulator: man</option>
+      <option value="woman">Simulator: woman</option>
+    </select></label>
     <label>Language <select id="language"></select></label>
     <label>Squats <select id="count"></select></label>
     <button id="go" type="submit">Start set</button>
     <button id="talk" type="button">Say it instead</button>
+    <button id="plan" type="button">Read my workout plan</button>
+    <input id="plan-file" type="file" accept="image/jpeg,image/png,application/pdf" hidden>
   </form>
+  <fieldset id="simulation" hidden>
+    <legend>Simulator</legend>
+    <label>Speed <input id="sim-speed" type="range" min="1.4" max="4" step="0.1" value="3.2" aria-describedby="sim-help"></label>
+    <label>Depth <select id="sim-depth">
+      <option value="1">Full squats</option>
+      <option value="0.52">Too shallow</option>
+      <option value="mixed">A mix of both</option>
+    </select></label>
+    <p id="sim-reading"></p>
+    <p id="sim-help">Drag the picture to walk around the player. The AI only sees the picture, just as it would see you.</p>
+  </fieldset>
   <p id="best"></p>
   <p id="note">Your video stays on this device. Stand side-on, with your whole body in view.</p>
 </main>

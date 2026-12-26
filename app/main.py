@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 from typing import Literal
 
+import httpx
 import redis
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -16,13 +17,18 @@ from app.limits import take
 from app.sarvam import (
     FRIEND_LANGUAGES,
     LANGUAGES,
+    MAX_TARGET,
+    MIN_TARGET,
     TARGETS,
     BadScript,
+    NoSquats,
     NothingHeard,
     build_set,
+    diary_note,
     interview,
     match_report,
     read_command,
+    read_plan,
 )
 
 load_dotenv()
@@ -31,11 +37,14 @@ app = FastAPI(title="Commentary Box")
 
 STATIC = Path(__file__).parent / "static"
 MAX_AUDIO_BYTES = 2 * 1024 * 1024
+MAX_PLAN_BYTES = 5 * 1024 * 1024
+# How each kind of plan file starts. Browsers can label a file wrongly.
+PLAN_TYPES = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG": "image/png", b"%PDF": "application/pdf"}
 
 
 class SetRequest(BaseModel):
     language: Literal[tuple(LANGUAGES)]
-    target: Literal[TARGETS]
+    target: int = Field(ge=MIN_TARGET, le=MAX_TARGET)
     best: int = Field(0, ge=0, le=1000)
 
 
@@ -47,7 +56,7 @@ def get_client():
     key = os.environ.get("SARVAM_API_KEY", "").strip()
     if not key:
         raise HTTPException(503, "SARVAM_API_KEY is not set. Add it to .env.")
-    return SarvamAI(api_subscription_key=key, timeout=40)
+    return SarvamAI(api_subscription_key=key, timeout=15)  # most replies take 2 to 5 seconds
 
 
 def call(kind, work, *args):
@@ -64,8 +73,15 @@ def call(kind, work, *args):
         return work(client, *args)
     except NothingHeard:
         raise HTTPException(422, "I couldn't hear any speech. Try again.")
+    except NoSquats:
+        raise HTTPException(422, "I couldn't find any squats in that plan. Try a clearer photo.")
+    except TimeoutError:
+        raise HTTPException(504, "Reading the plan took too long. Try again.")
     except BadScript:
         raise HTTPException(502, "The commentator lost his notes. Try again.")
+    except httpx.TransportError as error:
+        log.warning("Sarvam did not answer: %r", error)
+        raise HTTPException(504, "The commentator didn't answer. Try again.")
     except ApiError as error:
         log.warning("Sarvam API error %s: %s", error.status_code, error.body)
         if error.status_code == 429:
@@ -73,6 +89,14 @@ def call(kind, work, *args):
         if error.status_code == 402:
             raise HTTPException(503, "The commentator is out of credits.")
         raise HTTPException(502, f"Sarvam API error ({error.status_code}).")
+
+
+@app.middleware("http")
+async def check_for_updates(request, call_next):
+    """After a deploy, browsers must not mix old scripts with new ones."""
+    response = await call_next(request)
+    response.headers.setdefault("Cache-Control", "no-cache")
+    return response
 
 
 @app.get("/")
@@ -123,10 +147,26 @@ def command(audio: UploadFile = File(...)):
 def answer(
     audio: UploadFile = File(...),
     language: Literal[tuple(LANGUAGES)] = Form(...),
-    reps: Literal[tuple(map(str, TARGETS))] = Form(...),
+    reps: int = Form(..., ge=MIN_TARGET, le=MAX_TARGET),
     question: str = Form(..., min_length=1, max_length=300),
 ):
     return call("interviews", interview, language, reps, question, *recording(audio))
+
+
+@app.post("/api/plan")
+def plan(plan: UploadFile = File(...), language: Literal[tuple(LANGUAGES)] = Form(...)):
+    data = plan.file.read(MAX_PLAN_BYTES + 1)
+    if len(data) > MAX_PLAN_BYTES:
+        raise HTTPException(413, "That file is too big. Try a photo of the plan.")
+    kind = next((kind for start, kind in PLAN_TYPES.items() if data.startswith(start)), None)
+    if not kind:
+        raise HTTPException(415, "Use a photo (JPG or PNG) or a PDF.")
+    return call("plans", read_plan, language, data, "plan." + kind.split("/")[1], kind)
+
+
+@app.post("/api/note")
+def note(audio: UploadFile = File(...), language: Literal[tuple(LANGUAGES)] = Form(...)):
+    return call("notes", diary_note, language, *recording(audio))
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

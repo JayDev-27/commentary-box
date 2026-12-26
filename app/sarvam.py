@@ -5,9 +5,12 @@ read_command: Saaras hears a spoken command, Sarvam Prism decides what it means.
 interview:    all four. Saaras hears the athlete's answer after the set, Prism
               judges the mood, 105B replies in character and Bulbul says it.
 match_report: 105B writes up the set, Sarvam Translate puts it in a friend's language.
+read_plan:    Document AI finds the squats in a photo of a workout plan.
+diary_note:   Dictate turns a spoken note after the set into a tidy diary entry.
 """
 
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 # Language code: (name for the writer, Bulbul v4 Flash voice).
@@ -30,6 +33,17 @@ FRIEND_LANGUAGES = {
     "od-IN": "Odia",
 }
 TARGETS = (10, 15, 20)
+MIN_TARGET, MAX_TARGET = 5, 30  # a workout plan may ask for any number between these
+PLAN_SECONDS = 60  # longest wait for Document AI
+PLAN_FIELDS = {
+    "exercise": {
+        "type": "string",
+        "description": "The squat exercise as written in the workout plan, in any language or script "
+        "(squats, स्क्वाट, ஸ்குவாட்). Null if the plan has no squats.",
+    },
+    "sets": {"type": "integer", "description": "How many sets of squats"},
+    "reps": {"type": "integer", "description": "How many squats in one set"},
+}
 RULES = (
     "Never name real people. Never comment on the athlete's body or looks. "
     "No jokes about betting or match-fixing. No emoji."
@@ -49,6 +63,10 @@ MOODS = {
 
 class NothingHeard(Exception):
     """The recording had no speech in it."""
+
+
+class NoSquats(Exception):
+    """The workout plan does not ask for squats, or could not be read."""
 
 
 class BadScript(Exception):
@@ -273,3 +291,51 @@ def match_report(client, language, friend, target, best):
             lambda key: translate(client, lines[key], language, friend), lines
         )
     return {**lines, "friend": {"headline": headline, "report": report}}
+
+
+def read_plan(client, language, *upload):
+    """Find the squats in a photo or PDF of a workout plan."""
+    data, filename, content_type = upload
+    job = client.doc_ai.extract(
+        file=[(filename, data, content_type)],
+        schema=json.dumps({"type": "object", "properties": PLAN_FIELDS}),
+        language=language,
+        mode="basic",
+    )
+    deadline = time.monotonic() + PLAN_SECONDS
+    while (status := client.doc_ai.get_status(job.job_id).status) not in (
+        "completed", "partially_completed", "failed", "rejected"
+    ):
+        if time.monotonic() > deadline:
+            raise TimeoutError()
+        time.sleep(1)
+    if status not in ("completed", "partially_completed"):
+        raise NoSquats()
+    found = client.doc_ai.get_results(job.job_id).result or {}
+    reps, sets = found.get("reps"), found.get("sets")
+    if not found.get("exercise") or not isinstance(reps, int) or reps < 1:
+        raise NoSquats()
+    return {
+        "exercise": str(found["exercise"])[:80],
+        "reps": reps,
+        "sets": sets if isinstance(sets, int) and sets > 0 else 1,
+        "target": max(MIN_TARGET, min(MAX_TARGET, reps)),
+    }
+
+
+def diary_note(client, language, *recording):
+    """Clean up a spoken note: no fillers or false starts, same words otherwise."""
+    audio, filename, content_type = recording
+    note = client.dictate.transcribe(
+        file=(filename, audio, content_type),
+        language_code=language,
+        style={
+            "preset": "clean",
+            "rules": "A short first-person training diary entry. Keep every fact the speaker "
+            "gives and add none. Write in the language they spoke.",
+        },
+    )
+    text = (note.text or "").strip()
+    if not text:
+        raise NothingHeard()
+    return {"text": text[:600]}

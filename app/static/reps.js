@@ -3,7 +3,7 @@
 // A rep is: stand, go down until the knee bends past DOWN, stand up past UP.
 // Bending past PARTIAL but not DOWN, then standing, is a "shallow" rep.
 
-export const UP = 155;
+export const UP = 150; // facing the camera, a straight leg can read as low as 155
 export const PARTIAL = 140;
 export const DOWN = 110;
 const MIN_REP_MS = 600;
@@ -22,14 +22,17 @@ export function angleAt(a, b, c) {
   return (Math.acos(Math.max(-1, Math.min(1, dot / size))) * 180) / Math.PI;
 }
 
+// [left, right] knee angles, with null for a leg the camera cannot see.
+export function kneeAngles(landmarks) {
+  if (!landmarks) return [null, null];
+  return LEGS
+    .map(leg => leg.map(i => landmarks[i]))
+    .map(leg => (leg.every(p => p && (p.visibility ?? 1) >= MIN_VISIBILITY) ? angleAt(...leg) : null));
+}
+
 // Average knee angle over the legs the camera can see, or null if it sees neither.
 export function kneeAngle(landmarks) {
-  if (!landmarks) return null;
-  const angles = LEGS
-    .map(leg => leg.map(i => landmarks[i]))
-    .filter(leg => leg.every(p => p && (p.visibility ?? 1) >= MIN_VISIBILITY))
-    .map(([hip, knee, ankle]) => angleAt(hip, knee, ankle))
-    .filter(angle => angle !== null);
+  const angles = kneeAngles(landmarks).filter(angle => angle !== null);
   if (!angles.length) return null;
   return angles.reduce((sum, a) => sum + a, 0) / angles.length;
 }

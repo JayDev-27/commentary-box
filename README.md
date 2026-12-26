@@ -8,13 +8,16 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 
 ## How it works
 
-1. Pick a language and a target of 10, 15 or 20 squats, or say it: "fifteen squats, let's go".
+1. Pick a language and a target of 10, 15 or 20 squats, say it ("fifteen squats, let's go"), or show a photo of your workout plan.
 2. Sarvam writes and voices the whole set's commentary before you start, so no line arrives late.
-3. Your browser tracks your knees and counts each full squat. The commentator calls the first one, halfway, the pressure moments, the last one and the finish, teases shallow squats and coaxes you back if you stop.
+3. 3, 2, 1, Go! Your browser tracks your knees, shows how far each one bends and counts each full squat. The commentator calls the first one, halfway, the pressure moments, the last one and the finish, teases shallow squats and coaxes you back if you stop.
 4. Then comes the post-match interview: the commentator asks how it went, you answer out loud, and it replies to what you said.
 5. Get a match report as a picture to share, written in your language and translated for a friend.
+6. Say how it went, and it goes into your training diary as a tidy note. The diary stays on your device.
 
-Your video stays on your device. Only what you say after tapping a talk button is sent to Sarvam.
+**No camera?** Choose "Simulator: man" or "Simulator: woman". A 3D player squats in a stadium and the same AI watches the picture and counts. You can change the speed and depth, walk around the player, and compare the knee angle the AI sees with the real one.
+
+Your video stays on your device. Only what you say after tapping a talk button, and a workout plan you choose to upload, are sent to Sarvam.
 
 | Step | Sarvam product | Model |
 | -- | -- | -- |
@@ -23,11 +26,13 @@ Your video stays on your device. Only what you say after tapping a talk button i
 | Write the commentary | Sarvam 105B | `sarvam-105b-conversations` |
 | Voice it | Bulbul | `bulbul:v4-flash` |
 | Translate the match report for a friend | Sarvam Translate | `sarvam-translate:v1` |
+| Find the squats in a workout plan | Document AI (Extract) | `sarvam-vision-v1` |
+| Tidy your spoken diary note | Dictate | `dictate-v1` |
 | Interview you after the set | Four together: Saaras hears you, Prism judges your mood, 105B replies, Bulbul speaks | as above |
 
 Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Marathi, Punjabi, Tamil and Telugu. A friend can also read the match report in Malayalam or Odia.
 
-Squats are counted with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser.
+Squats are counted with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser. The simulator uses [three.js](https://threejs.org); its two people are invented, and [people/README.md](app/static/people/README.md) says how they were made.
 
 ## Setup
 
@@ -47,13 +52,13 @@ Paste your key into `.env`, never into `.env.example`, which is public. Then sta
 .venv/bin/uvicorn app.main:app --reload
 ```
 
-No key or camera? Open http://localhost:8000/?demo=1 for a pretend set with sample lines and no sound.
+No key or camera? Open http://localhost:8000/?demo=1 for a pretend set with sample lines and only the countdown beeps.
 
 ## Put it online
 
 [render.yaml](render.yaml) sets up a free [Render](https://render.com) web service and a small store for the daily count. In Render, choose New, then Blueprint, pick this repository and paste a Sarvam key when asked.
 
-Every visitor shares one daily limit, which resets at midnight IST: 50 sets, 100 spoken commands, 50 interviews and 50 match reports. Change it with `DAILY_SETS`, `DAILY_COMMANDS`, `DAILY_INTERVIEWS` and `DAILY_REPORTS`. A free server sleeps after 15 idle minutes, so the first visit after that takes about a minute.
+Every visitor shares one daily limit, which resets at midnight IST: 50 sets, 100 spoken commands, 50 interviews, 50 match reports, 30 workout plans and 100 diary notes. Change it with `DAILY_SETS`, `DAILY_COMMANDS`, `DAILY_INTERVIEWS`, `DAILY_REPORTS`, `DAILY_PLANS` and `DAILY_NOTES`. A free server sleeps after 15 idle minutes, so the first visit after that takes about a minute.
 
 ## Tests
 
