@@ -3,6 +3,7 @@ import { loadPose } from './pose.js';
 import * as ui from './ui.js';
 import * as report from './report.js';
 import * as diary from './diary.js';
+import * as umpire from './umpire.js';
 
 const IDLE_MS = 7000;
 const NUDGE_GAP_MS = 10000; // never nag more often than this
@@ -56,6 +57,8 @@ function say(id, text, clip) {
   playing = speaker.createBufferSource();
   playing.buffer = clip;
   playing.connect(speaker.destination);
+  const clipPlaying = playing;
+  clipPlaying.finished = new Promise(done => clipPlaying.addEventListener('ended', () => { clipPlaying.over = true; done(); }));
   playing.start();
 }
 
@@ -154,6 +157,7 @@ async function start() {
   const session = game = { target, cues: new Map(), counter: new SquatCounter(), reps: 0, lastNudge: 0, simulated: simulated() };
   interview = null;
   report.hide();
+  umpire.hide();
   diary.close();
   if (recorder?.state === 'recording') recorder.stop();
   ui.setTalking(false);
@@ -236,11 +240,13 @@ function onRep(now) {
   if (mine && target > oldBest) saveBest(target);
   ui.showBest(getBest());
   const spoken = language.value;
+  const { squats } = game.counter;
   stop('done', false);
   if (mine) {
     report.offer({ language: spoken, target, best: oldBest });
     diary.add(target, spoken);
   }
+  umpire.offer(spoken, squats);
   if (sim) return ui.showReading(`The AI counted ${target} full squats.`);
   const question = cues.get('interview');
   const lastLine = playing;
@@ -314,6 +320,25 @@ async function answer() {
   } finally {
     if (!game) talk.disabled = false;
   }
+}
+
+function fetchReview({ language: spoken, squats }) {
+  return api('/api/review', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ language: spoken, squats: squats.slice(-60) }),
+  });
+}
+
+// The umpire waits for the commentator, and stays quiet if the player is talking or has moved on.
+async function speakReview({ verdict, tip, audio }, current) {
+  const clip = await decode(audio);
+  while (playing && !playing.over) {
+    await playing.finished;
+    await new Promise(done => setTimeout(done, 100)); // the interview question may follow at once
+  }
+  if (!current() || game || recorder?.state === 'recording') return;
+  say('umpire', `${verdict} ${tip}`, clip);
 }
 
 async function command() {
@@ -413,6 +438,7 @@ talk.addEventListener('click', () => {
 
 const config = await api('/api/config');
 ui.setup(config);
+umpire.setup(fetchReview, speakReview);
 diary.setup(takeNote);
 report.setup(config.friend_languages);
 ui.setReps(0, count.value);

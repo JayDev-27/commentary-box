@@ -13,7 +13,7 @@ import redis
 IST = timezone(timedelta(hours=5, minutes=30))
 KEEP_SECONDS = 2 * 24 * 60 * 60
 # What each counted action may do per day. A set costs about 65 paise.
-DEFAULTS = {"sets": 50, "commands": 100, "interviews": 50, "reports": 50, "plans": 30, "notes": 100}
+DEFAULTS = {"sets": 50, "commands": 100, "interviews": 50, "reports": 50, "plans": 30, "notes": 100, "reviews": 50}
 
 local = Counter()
 

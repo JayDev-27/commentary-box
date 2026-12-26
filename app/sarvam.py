@@ -7,10 +7,12 @@ interview:    all four. Saaras hears the athlete's answer after the set, Prism
 match_report: 105B writes up the set, Sarvam Translate puts it in a friend's language.
 read_plan:    Document AI finds the squats in a photo of a workout plan.
 diary_note:   Dictate turns a spoken note after the set into a tidy diary entry.
+review:       a Token Factory model rules on the set from its measurements.
 """
 
 import json
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 # Language code: (name for the writer, Bulbul v4 Flash voice).
@@ -43,6 +45,10 @@ PLAN_FIELDS = {
     },
     "sets": {"type": "integer", "description": "How many sets of squats"},
     "reps": {"type": "integer", "description": "How many squats in one set"},
+}
+UMPIRE = {
+    "model": "deepseekv4.1-flash-1214",  # got the facts right most often, in about a second
+    "reasoning_effort": "none",  # thinking would use up the token limit
 }
 RULES = (
     "Never name real people. Never comment on the athlete's body or looks. "
@@ -106,20 +112,27 @@ def written_in(language):
     return f"{LANGUAGES[language][0]} only, in {script}"
 
 
-def write(client, system, prompt, keys):
-    """Have Sarvam 105B write one line for each key, with one retry.
+def mostly_latin(text):
+    # Vowel signs are not letters to Python, so count everything but spaces and punctuation.
+    letters = [c for c in text if unicodedata.category(c)[0] in "LM"]
+    return sum(c.isascii() for c in letters) * 4 > len(letters) * 3
+
+
+def write(client, system, prompt, keys, **options):
+    """Have a model (Sarvam 105B unless told otherwise) write one line for each key, with one retry.
 
     Now and then it rambles past the token limit, which cuts off the JSON.
     """
     try:
-        return write_once(client, system, prompt, keys)
+        return write_once(client, system, prompt, keys, **options)
     except BadScript:
-        return write_once(client, system, prompt, keys)
+        return write_once(client, system, prompt, keys, **options)
 
 
-def write_once(client, system, prompt, keys):
+def write_once(client, system, prompt, keys, model="sarvam-105b-conversations", **options):
     result = client.chat.completions_v2(
-        model="sarvam-105b-conversations",
+        model=model,
+        **options,
         messages=[
             {"role": "system", "content": system},
             {"role": "user", "content": prompt},
@@ -339,3 +352,49 @@ def diary_note(client, language, *recording):
     if not text:
         raise NothingHeard()
     return {"text": text[:600]}
+
+
+def what_stands_out(squats):
+    """The one thing worth telling the player, found by arithmetic, not by the model."""
+    full = [squat for squat in squats if squat["counted"]]
+    shallow = len(squats) - len(full)
+    if shallow >= 2 and shallow * 5 >= len(squats):
+        return "Several squats were too shallow to count. Suggest going a little lower."
+    third = len(full) // 3
+    if third:
+        def change(key):
+            first, last = (sum(s[key] for s in part) / third for part in (full[:third], full[-third:]))
+            return first, last
+
+        first, last = change("angle")
+        if last - first >= 8:
+            return "The squats got shallower towards the end. Suggest keeping the same depth to the last one."
+        first, last = change("seconds")
+        if last >= first * 1.35:
+            return "The squats slowed down towards the end. Suggest an even pace from the start."
+        if last <= first * 0.7:
+            return "The squats got faster and rushed towards the end. Suggest keeping them slow and even."
+    if full and max(s["angle"] for s in full) - min(s["angle"] for s in full) >= 20:
+        return "Some squats were much deeper than others. Suggest reaching the same depth every time."
+    return "Depth and pace were steady from first to last. Suggest keeping exactly that up next set."
+
+
+def review(client, language, squats):
+    """A third umpire's ruling on the set, spoken. The page shows the numbers itself."""
+    system = (
+        "You are the third umpire in a cricket match, giving your ruling on someone's set of "
+        f"squats after the replay. Write in natural spoken {written_in(language)}; common cricket "
+        "words may stay in English. verdict: a fun ruling that says plainly what stood out, at most 14 "
+        "words. tip: the suggested thing to try next set, friendly, at most 16 words. Use only "
+        "what you are told. Use no numbers and do not say how many squats were done. Nothing "
+        f"medical, and no other exercise advice. {RULES}"
+        + ("" if language == "en-IN" else " Never write it in English letters.")
+    )
+    for _ in range(3):
+        lines = write(client, system, what_stands_out(squats), ["verdict", "tip"], **UMPIRE)
+        # It sometimes writes Hindi in English letters, which Bulbul would misread.
+        if language == "en-IN" or not any(map(mostly_latin, lines.values())):
+            break
+    else:
+        raise BadScript()
+    return {**lines, "audio": speak(client, f"{lines['verdict']} {lines['tip']}", language)}

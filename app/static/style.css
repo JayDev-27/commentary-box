@@ -38,3 +38,14 @@ button:disabled,select:disabled{opacity:.5;cursor:default}
 #sim-reading{font-weight:700;font-variant-numeric:tabular-nums;min-height:48px;align-content:center}
 #diary ul{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
 #diary li{background:var(--panel);border-radius:12px;padding:10px 16px;overflow-wrap:anywhere}
+#umpire{margin:24px 0}
+#umpire p{margin:8px 0}
+#depth-chart{position:relative;height:160px;margin:12px 0;padding:0 72px 0 12px;background:var(--panel);border-radius:12px}
+#depth-chart ol{display:flex;gap:2px;height:100%;margin:0;padding:0;list-style:none}
+#depth-chart li{flex:1;max-width:44px;height:100%;display:flex;align-items:end;justify-content:center}
+#depth-chart i{width:100%;max-width:24px;background:#3ddc84;border-radius:4px 4px 0 0}
+#depth-chart li:hover i{filter:brightness(1.25)}
+#depth-chart li[data-shallow] i{background:repeating-linear-gradient(45deg,#ff9f1c 0 4px,#8a5200 4px 8px)}
+#deep-enough{position:absolute;inset:auto 0 auto 0;border-top:1px dashed var(--ink);pointer-events:none}
+#deep-enough span{position:absolute;right:8px;bottom:4px;width:52px;font-size:14px;line-height:1.2}
+#umpire #verdict{font-size:22px;font-weight:700}

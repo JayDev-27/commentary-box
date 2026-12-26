@@ -1,7 +1,7 @@
 import logging
 import os
 from pathlib import Path
-from typing import Literal
+from typing import List, Literal
 
 import httpx
 import redis
@@ -29,6 +29,7 @@ from app.sarvam import (
     match_report,
     read_command,
     read_plan,
+    review,
 )
 
 load_dotenv()
@@ -50,6 +51,17 @@ class SetRequest(BaseModel):
 
 class ReportRequest(SetRequest):
     friend: Literal[tuple(FRIEND_LANGUAGES)]
+
+
+class Squat(BaseModel):
+    angle: float = Field(ge=0, le=180)
+    seconds: float = Field(ge=0, le=600)
+    counted: bool
+
+
+class ReviewRequest(BaseModel):
+    language: Literal[tuple(LANGUAGES)]
+    squats: List[Squat] = Field(min_length=1, max_length=60)
 
 
 def get_client():
@@ -124,6 +136,12 @@ def report(request: ReportRequest):
     return call(
         "reports", match_report, request.language, request.friend, request.target, request.best
     )
+
+
+@app.post("/api/review")
+def third_umpire(request: ReviewRequest):
+    squats = [squat.model_dump() for squat in request.squats]
+    return call("reviews", review, request.language, squats)
 
 
 def recording(audio):

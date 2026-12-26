@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sarvamai.core.api_error import ApiError
 
 from app import limits, main
-from app.sarvam import MAX_TARGET, MIN_TARGET, plan_cues
+from app.sarvam import MAX_TARGET, MIN_TARGET, plan_cues, what_stands_out
 
 
 class FakeSarvam:
@@ -70,7 +70,7 @@ class FakeSarvam:
 @pytest.fixture(autouse=True)
 def fresh_day(monkeypatch):
     limits.local.clear()
-    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS", "DAILY_INTERVIEWS", "DAILY_REPORTS", "DAILY_PLANS", "DAILY_NOTES"):
+    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS", "DAILY_INTERVIEWS", "DAILY_REPORTS", "DAILY_PLANS", "DAILY_NOTES", "DAILY_REVIEWS"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -302,6 +302,57 @@ def test_plans_and_notes_have_their_own_limits(api, monkeypatch, name, send):
     assert [send(client).status_code for _ in range(2)] == [200, 429]
 
 
+def squats(angles, seconds=None, counted=None):
+    seconds, counted = seconds or [2] * len(angles), counted or [True] * len(angles)
+    return [{"angle": a, "seconds": s, "counted": c} for a, s, c in zip(angles, seconds, counted)]
+
+
+@pytest.mark.parametrize(
+    "tries,finding",
+    [
+        (squats([90] * 6), "steady"),
+        (squats([80, 80, 88, 92, 98, 100]), "shallower"),
+        (squats([90] * 6, [2, 2, 2, 3, 3, 3]), "slowed"),
+        (squats([90] * 6, [3, 3, 3, 2, 2, 2]), "rushed"),
+        (squats([80, 105, 80, 105, 80, 105]), "deeper than others"),
+        (squats([90, 130, 90, 130], counted=[True, False, True, False]), "too shallow"),
+        (squats([130], counted=[False]), "steady"),
+        (squats([90]), "steady"),
+    ],
+)
+def test_umpire_finds_what_stands_out(tries, finding):
+    assert finding in what_stands_out(tries)
+
+
+def ask_umpire(client, language="ta-IN", tries=None):
+    return client.post("/api/review", json={"language": language, "squats": squats([90] * 6) if tries is None else tries})
+
+
+def test_umpire_speaks_its_ruling(api):
+    fake = FakeSarvam(script='{"verdict": "நாட் அவுட்", "tip": "அதே depth"}')
+    assert ask_umpire(api(fake)).json() == {
+        "verdict": "நாட் அவுட்", "tip": "அதே depth", "audio": "audio:நாட் அவுட் அதே depth",
+    }
+    assert not fake.chat_call["model"].startswith("sarvam")
+    assert "Tamil" in fake.chat_call["messages"][0]["content"]
+
+
+def test_umpire_must_use_the_right_letters(api):
+    assert ask_umpire(api(FakeSarvam())).status_code == 502
+    assert ask_umpire(api(FakeSarvam()), language="en-IN").status_code == 200
+
+
+@pytest.mark.parametrize("tries", [[], squats([200]), squats([90] * 61)])
+def test_umpire_rejects_bad_measurements(api, tries):
+    assert ask_umpire(api(FakeSarvam()), tries=tries).status_code == 422
+
+
+def test_umpire_has_its_own_daily_limit(api, monkeypatch):
+    monkeypatch.setenv("DAILY_REVIEWS", "1")
+    client = api(FakeSarvam())
+    assert [ask_umpire(client, "en-IN").status_code for _ in range(2)] == [200, 429]
+
+
 def test_daily_limit_stops_calls_to_sarvam(api, monkeypatch):
     monkeypatch.setenv("DAILY_SETS", "2")
     fake = FakeSarvam()
@@ -346,5 +397,5 @@ def test_page_and_scripts_are_served():
     client = TestClient(main.app)
     assert client.get("/").status_code == 200
     assert client.get("/static/app.js").headers["cache-control"] == "no-cache"
-    for name in ("app.js", "ui.js", "reps.js", "report.js", "diary.js", "simulator.js", "body.js", "head.js", "people/man.jpg", "people/woman.json", "style.css"):
+    for name in ("app.js", "ui.js", "reps.js", "report.js", "diary.js", "umpire.js", "simulator.js", "body.js", "head.js", "people/man.jpg", "people/woman.json", "style.css"):
         assert client.get(f"/static/{name}").status_code == 200

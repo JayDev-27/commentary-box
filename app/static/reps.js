@@ -45,6 +45,7 @@ export class SquatCounter {
     this.tracking = false; // true from leaving upright until upright again
     this.lowest = 180;
     this.leftStandingAt = 0;
+    this.squats = []; // every try: { angle, seconds, counted }
   }
 
   // Feed one frame. Returns 'rep', 'shallow' or null.
@@ -69,10 +70,11 @@ export class SquatCounter {
     this.standing = true;
     this.tracking = false;
     if (!moved || now - this.leftStandingAt < MIN_REP_MS) return null;
-    if (this.lowest <= DOWN) {
-      this.count += 1;
-      return 'rep';
-    }
-    return this.lowest <= PARTIAL ? 'shallow' : null;
+    if (this.lowest > PARTIAL) return null;
+    const counted = this.lowest <= DOWN;
+    this.squats.push({ angle: this.lowest, seconds: (now - this.leftStandingAt) / 1000, counted });
+    if (!counted) return 'shallow';
+    this.count += 1;
+    return 'rep';
   }
 }

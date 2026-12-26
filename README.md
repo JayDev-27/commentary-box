@@ -14,10 +14,11 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 4. Then comes the post-match interview: the commentator asks how it went, you answer out loud, and it replies to what you said.
 5. Get a match report as a picture to share, written in your language and translated for a friend.
 6. Say how it went, and it goes into your training diary as a tidy note. The diary stays on your device.
+7. Ask the third umpire: see how deep and how quick every squat was, and hear a ruling and one tip.
 
 **No camera?** Choose "Simulator: man" or "Simulator: woman". A 3D player squats in a stadium and the same AI watches the picture and counts. You can change the speed and depth, walk around the player, and compare the knee angle the AI sees with the real one.
 
-Your video stays on your device. Only what you say after tapping a talk button, and a workout plan you choose to upload, are sent to Sarvam.
+Your video stays on your device. Only what you say after tapping a talk button, a workout plan you choose to upload, and the depth and time of each squat when you ask the third umpire are sent to Sarvam.
 
 | Step | Sarvam product | Model |
 | -- | -- | -- |
@@ -28,6 +29,7 @@ Your video stays on your device. Only what you say after tapping a talk button, 
 | Translate the match report for a friend | Sarvam Translate | `sarvam-translate:v1` |
 | Find the squats in a workout plan | Document AI (Extract) | `sarvam-vision-v1` |
 | Tidy your spoken diary note | Dictate | `dictate-v1` |
+| Rule on your set from its measurements | Token Factory, with an open model | `deepseekv4.1-flash-1214` |
 | Interview you after the set | Four together: Saaras hears you, Prism judges your mood, 105B replies, Bulbul speaks | as above |
 
 Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Marathi, Punjabi, Tamil and Telugu. A friend can also read the match report in Malayalam or Odia.
@@ -58,7 +60,7 @@ No key or camera? Open http://localhost:8000/?demo=1 for a pretend set with samp
 
 [render.yaml](render.yaml) sets up a free [Render](https://render.com) web service and a small store for the daily count. In Render, choose New, then Blueprint, pick this repository and paste a Sarvam key when asked.
 
-Every visitor shares one daily limit, which resets at midnight IST: 50 sets, 100 spoken commands, 50 interviews, 50 match reports, 30 workout plans and 100 diary notes. Change it with `DAILY_SETS`, `DAILY_COMMANDS`, `DAILY_INTERVIEWS`, `DAILY_REPORTS`, `DAILY_PLANS` and `DAILY_NOTES`. A free server sleeps after 15 idle minutes, so the first visit after that takes about a minute.
+Every visitor shares one daily limit, which resets at midnight IST: 50 sets, 100 spoken commands, 50 interviews, 50 match reports, 30 workout plans, 100 diary notes and 50 umpire reviews. Change it with `DAILY_SETS`, `DAILY_COMMANDS`, `DAILY_INTERVIEWS`, `DAILY_REPORTS`, `DAILY_PLANS`, `DAILY_NOTES` and `DAILY_REVIEWS`. A free server sleeps after 15 idle minutes, so the first visit after that takes about a minute.
 
 ## Tests
 

@@ -37,6 +37,11 @@ check('starting at the bottom, then one squat', perform([85, 175, 85, 175]).coun
 check('bouncing at the bottom is one rep', perform([175, 85, 120, 85, 175]).count, 1);
 check('jitter faster than a squat is ignored', perform([175, 60, 175], 60).count, 0);
 
+const measured = new SquatCounter();
+perform([175, 85, 175, 125, 175], 700, measured);
+check('each try is measured', measured.squats.map(s => [Math.round(s.angle), s.counted]), [[85, true], [125, false]]);
+check('and timed', measured.squats.map(s => s.seconds > 0.6 && s.seconds < 2), [true, true]);
+
 const lost = new SquatCounter();
 perform([175, 85], 700, lost);
 check('no person gives no event', lost.update(null, 5000), null);
