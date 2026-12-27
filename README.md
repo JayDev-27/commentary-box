@@ -48,13 +48,17 @@ The site has three pages. **Home** is a 3D film you scroll through, from the com
 | Tidy your spoken diary note | Dictate | `dictate-v1` |
 | Rule on your set from its measurements | Token Factory, with an open model | `deepseekv4.1-flash-1214` |
 | Talk with you on a live call | Voice Agents | agent "Commentary Box" |
+| Call the set in your own voice | Content Studio (instant voice cloning), checked by Saaras | `/voices/clone` |
+| Light up each word as you read, and stop recording at the end | Saaras Realtime | `saaras:v4` |
 | Interview you after the set | Four together: Saaras hears you, Prism judges your mood, 105B replies, Bulbul speaks | as above |
 
 Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Marathi, Punjabi, Tamil and Telugu. A friend can also read the match report in Malayalam or Odia.
 
 ## Privacy
 
-Your video stays on your device. These are sent to Sarvam: what you say after tapping a talk button or during a call, how many squats you did when you call, a workout plan you choose to upload, and the depth and time of each squat when you ask the third umpire.
+Your video stays on your device. These are sent to Sarvam: what you say after tapping a talk button or during a call, how many squats you did when you call, a workout plan you choose to upload, your reading, live, and a few seconds of it with each set if you choose to be your own commentator, and the depth and time of each squat when you ask the third umpire.
+
+Your voice recording stays in the page's memory until you reload or remove it. We do not store it, and we do not save it as a voice at Sarvam.
 
 ## Setup
 
@@ -82,11 +86,11 @@ No key or camera? Open http://localhost:8000/arena?demo=1 for a pretend set with
 
 [render.yaml](render.yaml) sets up a free [Render](https://render.com) web service and a small store for the daily count. In Render, choose New, then Blueprint, pick this repository and paste a Sarvam key when asked.
 
-Every visitor shares one daily limit, which resets at midnight IST: 50 sets, 100 spoken commands, 50 interviews, 50 match reports, 30 workout plans, 100 diary notes, 50 umpire reviews and 10 live calls. Change it with `DAILY_SETS`, `DAILY_COMMANDS`, `DAILY_INTERVIEWS`, `DAILY_REPORTS`, `DAILY_PLANS`, `DAILY_NOTES`, `DAILY_REVIEWS` and `DAILY_CALLS`. A free server sleeps after 15 idle minutes, so the first visit after that takes about a minute.
+Every visitor shares one daily limit, which resets at midnight IST: 50 sets, 100 spoken commands, 50 interviews, 50 match reports, 30 workout plans, 100 diary notes, 50 umpire reviews, 20 sets in your own voice, 60 voice recordings followed live and 10 live calls. Change it with `DAILY_SETS`, `DAILY_COMMANDS`, `DAILY_INTERVIEWS`, `DAILY_REPORTS`, `DAILY_PLANS`, `DAILY_NOTES`, `DAILY_REVIEWS`, `DAILY_VOICES`, `DAILY_READINGS` and `DAILY_CALLS`. A free server sleeps after 15 idle minutes, so the first visit after that takes about a minute.
 
 ## Tests
 
-Neither needs a key.
+None of these needs a key.
 
 ```bash
 .venv/bin/python -m pytest
@@ -96,10 +100,18 @@ Neither needs a key.
 node tests/reps.test.mjs
 ```
 
+```bash
+node tests/follow.test.mjs
+```
+
 On a Mac without Node:
 
 ```bash
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc -m tests/reps.test.mjs
+```
+
+```bash
+/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc -m tests/follow.test.mjs
 ```
 
 GitHub runs both on every push to `main`.
@@ -112,7 +124,7 @@ GitHub runs both on every push to `main`.
 | [app/sarvam.py](app/sarvam.py) | Every call to Sarvam |
 | [app/limits.py](app/limits.py) | The daily limits |
 | [app/static/](app/static) | The pages, the 3D and the counting, in plain JavaScript with no build step |
-| [tests/](tests) | Tests for the server and the squat counter |
+| [tests/](tests) | Tests for the server, the squat counter and following a reading |
 | [DESIGN.md](DESIGN.md) | The look of the site |
 | [TEAM.md](TEAM.md) | Who does what, and the plan |
 

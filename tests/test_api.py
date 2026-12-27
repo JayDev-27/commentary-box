@@ -1,10 +1,15 @@
+import asyncio
+import base64
+import io
 import json
+import wave
 from types import SimpleNamespace as NS
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sarvamai.core.api_error import ApiError
+from starlette.websockets import WebSocketDisconnect
 
 from app import limits, main
 from app.sarvam import MAX_TARGET, MIN_TARGET, mixes_scripts, plan_cues, what_stands_out
@@ -77,7 +82,7 @@ class FakeSarvam:
 @pytest.fixture(autouse=True)
 def fresh_day(monkeypatch):
     limits.local.clear()
-    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS", "DAILY_INTERVIEWS", "DAILY_REPORTS", "DAILY_PLANS", "DAILY_NOTES", "DAILY_REVIEWS", "DAILY_CALLS", "SARVAM_VOICE_AGENTS_KEY"):
+    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS", "DAILY_INTERVIEWS", "DAILY_REPORTS", "DAILY_PLANS", "DAILY_NOTES", "DAILY_REVIEWS", "DAILY_VOICES", "DAILY_READINGS", "DAILY_CALLS", "SARVAM_VOICE_AGENTS_KEY"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -110,6 +115,161 @@ def test_set_pairs_every_line_with_its_own_audio(api):
 def test_cues_never_collide(target):
     reps = [rep for rep, _ in plan_cues(target, 0).values() if rep]
     assert len(reps) == 5 and reps == sorted(set(reps)) and reps[-1] == target
+
+
+def voice(seconds=7.7, rate=24000):
+    file = io.BytesIO()
+    with wave.open(file, "wb") as sound:
+        sound.setnchannels(1)
+        sound.setsampwidth(2)
+        sound.setframerate(rate)
+        sound.writeframes(bytes(int(seconds * rate) * 2))
+    return file.getvalue()
+
+
+def ask_in_my_voice(client, clip=None, **changes):
+    form = {"language": "hi-IN", "target": 10, "best": 0, "consent": "yes", **changes}
+    form = {key: value for key, value in form.items() if value is not None}
+    return client.post("/api/my-set", data=form, files={"audio": ("voice.wav", voice() if clip is None else clip, "audio/wav")})
+
+
+def cloning(takes=("line x",)):
+    """A fake whose copied voice says each take in turn, for every line, then repeats the last."""
+    fake, said = FakeSarvam(), {}
+
+    def clone(**kw):
+        said.setdefault(kw["text"], []).append(kw)
+        take = takes[min(len(said[kw["text"]]), len(takes)) - 1]
+        return NS(audio=base64.b64encode(take.encode()).decode(), audio_b64=None)
+
+    fake.voice_cloning = NS(convert=clone)
+    fake.speech_to_text = NS(transcribe=lambda **kw: NS(transcript=kw["file"][1].decode()))
+    fake.cloned = said
+    return fake
+
+
+def spoken_by_me(response):
+    return {base64.b64decode(c["audio"]).decode() for c in response.json()["cues"] if c["id"] != "interview"}
+
+
+def test_my_voice_calls_the_set_but_not_the_interview(api):
+    fake = cloning()
+    response = ask_in_my_voice(api(fake))
+    assert response.status_code == 200 and spoken_by_me(response) == {"line x"}
+    assert [kw["text"] for kw in fake.spoken] == ["line interview"]
+    assert len(fake.cloned) == 8 and all(len(calls) == 1 for calls in fake.cloned.values())
+    assert all(calls[0]["language_code"] == "hi-IN" for calls in fake.cloned.values())
+
+
+def test_a_babbling_take_is_recorded_again(api):
+    response = ask_in_my_voice(api(cloning(["line x and more", "line x"])))
+    assert spoken_by_me(response) == {"line x"}
+
+
+def test_the_least_bad_take_is_kept(api):
+    fake = cloning(["line x and more", "line x more", "line x and even more"])
+    assert spoken_by_me(ask_in_my_voice(api(fake))) == {"line x more"}
+    assert all(len(calls) == 3 for calls in fake.cloned.values())
+
+
+@pytest.mark.parametrize("clip,changes,status", [
+    (None, {"consent": None}, 422),
+    (None, {"consent": "no"}, 422),
+    (None, {"target": 500}, 422),
+    (b"not a recording", {}, 415),
+    (b"", {}, 400),
+    (voice(2), {}, 422),
+    (voice(16), {}, 422),
+])
+def test_my_voice_needs_consent_and_a_proper_clip(api, clip, changes, status):
+    fake = cloning()
+    assert ask_in_my_voice(api(fake), clip, **changes).status_code == status
+    assert not fake.cloned
+
+
+def test_my_voice_has_its_own_daily_limit(api, monkeypatch):
+    monkeypatch.setenv("DAILY_VOICES", "1")
+    client = api(cloning())
+    assert ask_in_my_voice(client).status_code == 200
+    assert ask_in_my_voice(client).status_code == 429
+    assert ask(client).status_code == 200
+
+
+class FakeLive:
+    """Saaras Realtime: says one more word for each chunk of sound, then ends."""
+
+    def __init__(self, fails=False):
+        self.fails, self.sound, self.asked = fails, [], None
+        self.speech_to_text_realtime_streaming = self
+
+    def connect(self, **kw):
+        if self.fails:
+            raise OSError("secret detail")
+        self.asked, self.events = kw, asyncio.Queue()
+        return self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_):
+        pass
+
+    async def send_realtime_audio_input(self, message):
+        self.sound.append(base64.b64decode(message.audio))
+        await self.events.put(NS(event="transcript.partial", utterance_idx=0, text="word " * len(self.sound)))
+
+    async def send_realtime_end(self, _):
+        await self.events.put(NS(event="session.end"))
+
+    async def __aiter__(self):
+        while True:
+            yield await self.events.get()
+
+
+def live(api, monkeypatch, fake):
+    client = api(fake)
+    monkeypatch.setattr(main, "get_client", lambda kind=None: fake)
+    return client
+
+
+def test_a_reading_is_followed_live(api, monkeypatch):
+    fake = FakeLive()
+    with live(api, monkeypatch, fake).websocket_connect("/api/listen?language=ta-IN") as page:
+        for n in (1, 2):
+            page.send_bytes(bytes(3200))
+            assert page.receive_json() == {"part": 0, "text": "word " * n, "final": False}
+        page.close()
+    assert fake.asked["language_code"] == "ta-IN" and fake.sound == [bytes(3200)] * 2
+
+
+def test_a_reading_cannot_go_on_for_ever(api, monkeypatch):
+    fake = FakeLive()
+    monkeypatch.setattr(main, "READING_SECONDS", 1)
+    with live(api, monkeypatch, fake).websocket_connect("/api/listen?language=hi-IN") as page:
+        page.send_bytes(bytes(32000))
+        page.receive_json()
+        with pytest.raises(WebSocketDisconnect):
+            page.receive_json()
+
+
+def test_a_reading_that_cannot_be_followed_just_closes(api, monkeypatch):
+    with live(api, monkeypatch, FakeLive(fails=True)).websocket_connect("/api/listen?language=hi-IN") as page:
+        with pytest.raises(WebSocketDisconnect) as closed:
+            page.receive_json()
+    assert "secret" not in str(closed.value.reason)
+
+
+def test_readings_have_a_daily_limit_and_a_known_language(api, monkeypatch):
+    monkeypatch.setenv("DAILY_READINGS", "0")
+    fake = FakeLive()
+    client = live(api, monkeypatch, fake)
+    with client.websocket_connect("/api/listen?language=hi-IN") as page:
+        with pytest.raises(WebSocketDisconnect):
+            page.receive_json()
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect("/api/listen?language=xx") as page:
+            page.receive_json()
+    assert fake.asked is None
 
 
 def test_gibberish_is_written_again_before_it_is_voiced(api):

@@ -30,3 +30,4 @@ jobs:
         with:
           node-version: 22
       - run: node tests/reps.test.mjs
+      - run: node tests/follow.test.mjs

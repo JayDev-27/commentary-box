@@ -143,8 +143,8 @@ const LOOKS = {
   shorts: { roughness: 0.88, sheen: 0.4, sheenRoughness: 0.6, sheenColor: 0x666c9a, trim: 0xf08a3c },
   top: { roughness: 0.74, sheen: 0.5, sheenRoughness: 0.5, sheenColor: 0xffb27a, trim: 0x2b2fa8 },
   leggings: { roughness: 0.66, sheen: 0.4, sheenRoughness: 0.5, sheenColor: 0x7078b0, trim: 0xe06a2c },
-  blazer: { roughness: 0.8, sheen: 0.6, sheenRoughness: 0.5, sheenColor: 0x8f96d8, trim: 0xc4c0bb },
-  shirt: { roughness: 0.8 }, trousers: { roughness: 0.9 },
+  blazer: { roughness: 0.86, sheen: 0.18, sheenRoughness: 0.6, sheenColor: 0xb8b4c8, trim: 0xefede8 },
+  shirt: { roughness: 0.8 }, tie: { roughness: 0.45, sheen: 0.3, sheenColor: 0xffc79a }, trousers: { roughness: 0.9 },
 };
 
 const cache = {};

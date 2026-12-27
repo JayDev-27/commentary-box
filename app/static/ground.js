@@ -6,7 +6,7 @@ import * as T from 'three';
 import { random } from './person.js';
 
 export const SUN = new T.Vector3(-0.34, 0.15, -1).normalize();
-export const BOX = { floor: 12.4, front: 59, back: 66.2 }; // the commentary box
+export const BOX = { floor: 12.4, front: 59, back: 66.2, seat: 61.28, desk: 0.772 }; // the commentary box
 const ROPE = 33, STAND = 40, ROWS = 26, DEEP = 0.72, HIGH = 0.41, ARCADE = 60.4;
 const TAU = Math.PI * 2;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -432,7 +432,7 @@ function makeBox(scene) {
   wall.position.set(0, floor, front);
   const slab = (w, h, d, x, y, z, m) => { const s = new T.Mesh(new T.BoxGeometry(w, h, d), m); s.position.set(x, y, z); s.castShadow = s.receiveShadow = true; box.add(s); return s; };
   const depth = back - front, mid = (front + back) / 2;
-  slab(wide, 0.2, depth + 0.7, 0, floor - 0.1, mid, dark);
+  slab(wide, 0.2, depth + 1.1, 0, floor - 0.1, mid, dark);
   slab(wide, 0.25, depth + 0.7, 0, floor + high + 0.1, mid, dark);
   for (const e of [1, -1]) slab(0.3, high, depth + 0.7, e * wide / 2, floor + high / 2, mid, wood);
   // The back wall: ribbed wood, and our name in lights
@@ -449,7 +449,7 @@ function makeBox(scene) {
   const desk = new T.Shape();
   desk.absarc(0, 3.2, 4.2, Math.PI * 1.5 - 0.62, Math.PI * 1.5 + 0.62, false);
   desk.absarc(0, 3.2, 3.42, Math.PI * 1.5 + 0.62, Math.PI * 1.5 - 0.62, true);
-  const top = new T.Mesh(new T.ExtrudeGeometry(desk, { depth: 0.05, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 3, curveSegments: 40 }), new T.MeshPhysicalMaterial({ color: 0x3a2b2a, roughness: 0.8 }));
+  const top = new T.Mesh(new T.ExtrudeGeometry(desk, { depth: 0.05, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 3, curveSegments: 40 }), new T.MeshPhysicalMaterial({ map: walnut(), roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.5 }));
   top.rotation.x = Math.PI / 2;
   const skirt = new T.Mesh(new T.ExtrudeGeometry(desk, { depth: 0.7, bevelEnabled: false, curveSegments: 40 }), wood);
   skirt.rotation.x = Math.PI / 2; skirt.scale.set(0.99, 0.99, 1);
@@ -482,7 +482,7 @@ function makeBox(scene) {
     mic.add(new T.Mesh(new T.TubeGeometry(path, 24, 0.0055, 8), metal), new T.Mesh(new T.CylinderGeometry(0.05, 0.058, 0.025, 28), dark));
     const foam = new T.Mesh(new T.CapsuleGeometry(0.021, 0.045, 6, 16), new T.MeshStandardMaterial({ color: 0xe2712a, roughness: 0.95 }));
     foam.position.set(0, 0.315, 0.19); foam.rotation.x = 1.3; mic.add(foam);
-    mic.position.set(e * 0.62, floor + 0.775, front + 1.42);
+    mic.position.set(e * 1.28, floor + 0.775, front + 1.42);
     box.add(mic);
     // A chair
     const chair = new T.Group();
@@ -492,7 +492,7 @@ function makeBox(scene) {
     cushion.position.set(0, 0.72, 0.235); cushion.rotation.x = 0.1; cushion.scale.set(0.86, 0.72, 1);
     const stem = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.4, 12), metal); stem.position.y = 0.22;
     chair.add(seat, cushion, stem);
-    chair.position.set(e * 0.86, floor, front + 2.62);
+    chair.position.set(e * 0.86, floor + 0.08, BOX.seat);
     box.add(chair);
   }
   // Warm strips under the ceiling
@@ -504,6 +504,59 @@ function makeBox(scene) {
   lamp.position.set(0, floor + 4.2, front + 4.2);
   scene.add(lamp);
   return box;
+}
+
+// Dark walnut for the desk: long wandering grain. One picture covers a square metre.
+function walnut() {
+  const wood = painted(1024, 1024, (g, w, h) => {
+    g.fillStyle = '#4a2f22'; g.fillRect(0, 0, w, h);
+    const roll = random(11);
+    for (let i = 0; i < 420; i++) {
+      const y = roll() * h, sway = 4 + roll() * 14, dark = roll() < 0.6;
+      g.strokeStyle = dark ? `rgba(24,12,8,${0.08 + roll() * 0.25})` : `rgba(150,98,62,${0.05 + roll() * 0.14})`;
+      g.lineWidth = 0.6 + roll() * 3.5;
+      g.beginPath();
+      for (let x = 0; x <= w; x += 32) g.lineTo(x, y + sway * Math.sin(x / w * 2 * Math.PI + i));
+      g.stroke();
+    }
+  });
+  wood.wrapS = wood.wrapT = T.RepeatWrapping;
+  return wood;
+}
+
+// Sit someone at the desk, with their notes, a pen and a mug of tea.
+export function takeSeat(scene, person, x) {
+  person.group.position.set(x, BOX.floor, BOX.seat);
+  person.group.rotation.y = Math.PI;
+  const things = new T.Group(), inner = -Math.sign(x);
+  const sheet = painted(420, 594, (g, w, h) => {
+    g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#16172b'; g.font = `600 34px ${SANS}`; g.fillText('Squats today', 36, 66);
+    g.fillStyle = '#8a8ca3';
+    for (let i = 0; i < 15; i++) g.fillRect(36, 104 + i * 30, (w - 72) * [1, 0.86, 0.94, 0.6][i % 4], 6);
+  });
+  const paper = new T.MeshStandardMaterial({ map: sheet, roughness: 0.9 });
+  for (const [dx, dz, turn] of [[0.012, 0.012, 0.16], [0, 0, 0.04]]) {
+    const page = new T.Mesh(new T.BoxGeometry(0.21, 0.0012, 0.297), paper);
+    page.position.set(dx, turn < 0.1 ? 0.0022 : 0.0008, -0.63 + dz); page.rotation.y = Math.PI + turn;
+    things.add(page);
+  }
+  const ink = new T.MeshStandardMaterial({ color: 0x16172b, roughness: 0.35, metalness: 0.4 });
+  const pen = new T.Mesh(new T.CapsuleGeometry(0.004, 0.13, 4, 12), ink);
+  pen.rotation.set(Math.PI / 2, 0, 0.5); pen.position.set(0.02, 0.007, -0.7);
+  const glaze = new T.MeshPhysicalMaterial({ color: 0xe9e2d6, roughness: 0.3, clearcoat: 0.6, side: T.DoubleSide });
+  const mug = new T.Group();
+  mug.add(new T.Mesh(new T.LatheGeometry([[0, 0], [0.034, 0], [0.038, 0.004], [0.04, 0.09], [0.037, 0.09], [0.035, 0.01]].map(p => new T.Vector2(...p)), 36), glaze));
+  const tea = new T.Mesh(new T.CircleGeometry(0.037, 30), new T.MeshStandardMaterial({ color: 0x7a4422, roughness: 0.2 }));
+  tea.rotation.x = -Math.PI / 2; tea.position.y = 0.076;
+  const ear = new T.Mesh(new T.TorusGeometry(0.024, 0.005, 10, 24, Math.PI), glaze);
+  ear.rotation.z = -Math.PI / 2; ear.position.set(0.039, 0.046, 0);
+  mug.add(tea, ear);
+  mug.position.set(inner * 0.3, 0, -0.68); mug.rotation.y = 0.6;
+  things.add(pen, mug);
+  things.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  things.position.set(x, BOX.floor + BOX.desk, BOX.seat);
+  scene.add(person.group, things);
 }
 
 // ---------- Everything together ----------

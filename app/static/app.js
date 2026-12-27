@@ -5,10 +5,12 @@ import * as report from './report.js';
 import * as diary from './diary.js';
 import * as umpire from './umpire.js';
 import * as callIn from './call.js';
+import * as myVoice from './myvoice.js';
 
 const IDLE_MS = 7000;
 const NUDGE_GAP_MS = 10000; // never nag more often than this
 const SPEECH_MS = 8000; // longest recording
+const VOICE_MS = 20000; // longest recording of the player's voice; it normally stops itself
 const BEST_KEY = 'commentary-box-best';
 // ?demo=1 plays a pretend set: no camera, no API key, no sound.
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -66,13 +68,34 @@ function say(id, text, clip) {
   clipPlaying.finished.then(() => { if (playing === clipPlaying) ui.setTalkingHeads(false); });
 }
 
-async function loadCues(target) {
-  if (DEMO) return (await import('./demo.js')).demoCues(target);
-  const { cues } = await api('/api/set', {
+// In the player's own voice if they recorded it, or the usual one if that does not work out.
+async function askForSet(set) {
+  const voice = myVoice.voice();
+  if (voice) {
+    const session = game;
+    ui.showHint('Learning your voice. This takes about ten seconds…');
+    const body = new FormData();
+    body.append('audio', voice, 'voice.wav');
+    body.append('consent', 'yes');
+    for (const key in set) body.append(key, set[key]);
+    try {
+      return await api('/api/my-set', { method: 'POST', body });
+    } catch (error) {
+      if (game === session) myVoice.problem(`The usual commentator called this set, because your voice did not work: ${error.message}`);
+    } finally {
+      if (game === session) ui.showHint('');
+    }
+  }
+  return api('/api/set', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ language: language.value, target, best: getBest() }),
+    body: JSON.stringify(set),
   });
+}
+
+async function loadCues(target) {
+  if (DEMO) return (await import('./demo.js')).demoCues(target);
+  const { cues } = await askForSet({ language: language.value, target, best: getBest() });
   return Promise.all(cues.map(async cue => ({ ...cue, clip: await decode(cue.audio) })));
 }
 
@@ -284,7 +307,7 @@ function stop(state, quiet = true) {
   ui.setState(state);
 }
 
-async function record(hint) {
+async function record(hint, longest = SPEECH_MS, listen = () => {}) {
   callIn.hangUp();
   silence(); // so the microphone doesn't hear the commentator
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -294,10 +317,12 @@ async function record(hint) {
   recorder.ondataavailable = e => chunks.push(e.data);
   const stopped = new Promise(done => { recorder.onstop = done; });
   recorder.start();
-  const timer = setTimeout(() => recorder.stop(), SPEECH_MS);
+  const timer = setTimeout(() => recorder.stop(), longest);
   ui.setTalking(true);
   ui.showHint(hint);
+  const deafen = listen(stream);
   await stopped;
+  deafen?.();
   clearTimeout(timer);
   stream.getTracks().forEach(t => t.stop());
   ui.setTalking(false);
@@ -355,7 +380,7 @@ function aboutPlayer() {
   let last_set = 'The player has not done a set yet.';
   if (just) last_set = simulated() ? `The 3D player in the simulator just did ${just} The caller only watched.` : `The player just did ${just}`;
   else if (before) last_set = `The player's last set was ${before} squats.`;
-  return { language: language.selectedOptions[0].text.replace('Indian ', ''), last_set };
+  return { language: config.languages[language.value].replace('Indian ', ''), last_set };
 }
 
 function clearTheLine() {
@@ -369,7 +394,7 @@ async function command() {
   if (game) return;
   const said = await api('/api/command', { method: 'POST', body });
   if (game) return; // they pressed Start while we were listening
-  if (said.language) language.value = said.language;
+  if (said.language) myVoice.speakIn(said.language);
   if (said.target) count.value = said.target;
   ui.showHint(`Heard: ${said.heard}`);
   if (said.start) start();
@@ -394,6 +419,24 @@ async function takeNote(button) {
     button.textContent = label;
     button.disabled = false;
     if (!game) ui.setTalking(false);
+  }
+}
+
+// Record the player's voice, to call sets with. A second tap ends the recording.
+async function takeVoice(button) {
+  if (recorder?.state === 'recording') { recorder.stop(); return null; }
+  if (game) stop('idle');
+  speaker.resume();
+  interview = null;
+  button.textContent = 'Done reading';
+  try {
+    const body = await record('Read the line aloud.', VOICE_MS, stream => {
+      const mine = recorder;
+      return myVoice.follow(stream, speaker, () => { if (mine.state === 'recording') mine.stop(); });
+    });
+    return await speaker.decodeAudioData(await body.get('audio').arrayBuffer());
+  } finally {
+    if (!game) { ui.showHint(''); ui.setTalking(false); }
   }
 }
 
@@ -464,6 +507,7 @@ ui.setup(config);
 umpire.setup(fetchReview, speakReview);
 if (config.calls) callIn.setup(aboutPlayer, clearTheLine);
 diary.setup(takeNote);
+if (!DEMO) myVoice.setup(takeVoice, config.languages);
 report.setup(config.friend_languages);
 ui.setReps(0, count.value);
 ui.showBest(getBest());

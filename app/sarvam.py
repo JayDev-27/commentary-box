@@ -1,6 +1,8 @@
 """Everything that talks to Sarvam.
 
 build_set:    Sarvam 105B writes a set's commentary, Bulbul voices it.
+speak_as:     Content Studio's voice cloning calls it in the player's own voice instead.
+follow:       Saaras Realtime hears the player read aloud, to light up each word.
 makes_sense:  Prism reads whatever was written first, and gibberish is written again.
 read_command: Saaras hears a spoken command, Sarvam Prism decides what it means.
 interview:    all four. Saaras hears the athlete's answer after the set, Prism
@@ -12,12 +14,15 @@ call_link:    a Voice Agent takes a live call; this gets the link for one.
 review:       a Token Factory model rules on the set from its measurements.
 """
 
+import asyncio
+import base64
 import json
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
+from sarvamai import RealtimeAudioInput, RealtimeEnd
 from sarvamai.core.api_error import ApiError
 
 # Language code: (name for the writer, Bulbul v4 Flash voice).
@@ -235,12 +240,83 @@ def speak(client, text, language):
     return result.audios[0]  # base64 MP3
 
 
-def build_set(client, language, target, best):
-    """Write and voice a whole set up front, so no line is late during it."""
+def speak_as(client, text, language, clip):
+    """Say a line in the voice of a short recording. Nothing is saved at Sarvam as a voice.
+
+    A copied voice often babbles on after its line, so Saaras listens to each one and
+    we keep the take with the fewest words too many or too few.
+    """
+    best = None
+    for _ in range(TRIES):
+        result = client.voice_cloning.convert(
+            text=text,
+            ref_audio=("voice.wav", clip, "audio/wav"),
+            language_code=language,
+            pace=1.1,
+            output_audio_codec="mp3",
+        )
+        audio = result.audio or result.audio_b64
+        heard = client.speech_to_text.transcribe(
+            file=("line.mp3", base64.b64decode(audio), "audio/mpeg"),
+            model="saaras:v4",
+            mode="transcribe",
+            language_code=language,
+        ).transcript or ""
+        off = abs(len(heard.split()) - len(text.split()))
+        if best is None or off < best[0]:
+            best = (off, audio)
+        if not off:
+            break
+    return best[1]
+
+
+async def follow(client, language, sound, show):
+    """Send live sound to Saaras and show() its words as they come.
+
+    sound: yields 16 kHz, 16-bit, one-channel chunks until the player stops.
+    """
+    async with client.speech_to_text_realtime_streaming.connect(
+        model="saaras:v4",
+        language_code=language,
+        stream_type="fast",
+        encoding="linear16",
+        sample_rate="16000",
+    ) as live:
+
+        async def send():
+            async for chunk in sound:
+                await live.send_realtime_audio_input(RealtimeAudioInput(audio=base64.b64encode(chunk).decode()))
+            await live.send_realtime_end(RealtimeEnd())
+
+        sending = asyncio.ensure_future(send())
+        try:
+            async for message in live:
+                if message.event in ("transcript.partial", "transcript.final"):
+                    await show({
+                        "part": message.utterance_idx,
+                        "text": message.text,
+                        "final": message.event == "transcript.final",
+                    })
+                elif message.event == "session.end" or (message.event == "error" and message.is_fatal):
+                    break
+        finally:
+            sending.cancel()
+
+
+def build_set(client, language, target, best, clip=None):
+    """Write and voice a whole set up front, so no line is late during it.
+
+    With a clip of the player's voice, they call their own set. The interview question
+    stays with the usual commentator: nobody interviews themselves.
+    """
     cues = plan_cues(target, best)
     lines = write_script(client, language, cues)
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        clips = list(pool.map(lambda key: speak(client, lines[key], language), cues))
+    with ThreadPoolExecutor(max_workers=6 if clip else 4) as pool:
+        clips = list(pool.map(
+            lambda key: speak_as(client, lines[key], language, clip)
+            if clip and key != "interview" else speak(client, lines[key], language),
+            cues,
+        ))
     return [
         {"id": key, "rep": rep, "text": lines[key], "audio": clip}
         for (key, (rep, _)), clip in zip(cues.items(), clips)

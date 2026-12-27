@@ -304,17 +304,18 @@ function lunge(J, { t, rep = 0 }) {
 export function commentator(who, { clock, seed = 0, partner = 1, desk = 0.76 }) {
   const J = JOINTS[who], wave = (f, p = 0) => Math.sin(clock * f + seed * 3.1 + p);
   const excited = smoothstep(0.35, 0.9, wave(0.42)), look = smoothstep(0.2, 0.8, wave(0.27, 1.3)) * partner;
-  const seat = 0.5;
-  const lean = 0.2 + 0.05 * wave(0.5) + 0.12 * excited;
+  const seat = 0.58;
+  const lean = 0.17 + 0.02 * wave(0.5) + 0.06 * excited;
   const chest = turn(lean, 0.1 * look + 0.05 * wave(0.7));
   return solve(who, {
     root: V(0, seat, 0), pelvis: turn(lean * 0.5), chest, head: turn(0.02 + 0.05 * wave(1.9) * excited, 0.62 * look + 0.07 * wave(0.9, 2)),
     feet: both(e => ({ at: V(e * 0.16, J.ankle[1], 0.42), knee: V(e * 0.2, 0.6, 1) })),
     hands: both((e, n) => {
-      const talk = excited * (n === (partner > 0 ? 1 : 0) ? 1 : 0.25);
+      const talk = excited * (n === (partner > 0 ? 0 : 1) ? 1 : 0); // the other hand stays on the desk
       return {
-        at: V(e * mix(0.2, 0.3 + 0.05 * wave(3.1), talk), desk + 0.05 + talk * (0.24 + 0.07 * wave(4.3)), mix(0.5, 0.42 + 0.06 * wave(3.7, 1), talk)),
-        elbow: V(e * 0.8, -0.6, -0.5), fingers: V(e * mix(-0.45, 0.1, talk), mix(-0.02, 0.9, talk), mix(1, 0.6, talk)), palm: V(e * -0.8 * talk, -1 + talk, 0.35 * talk),
+        // At rest the wrists lie on the desk, whatever the shoulders do.
+        at: V(e * mix(n ? 0.15 : 0.18, 0.25 + 0.03 * wave(3.1), talk), desk + 0.041 + talk * (0.15 + 0.04 * wave(4.3)), mix(n ? 0.53 : 0.56, 0.47 + 0.03 * wave(3.7, 1), talk)),
+        elbow: V(e * 0.5, -1, -0.25), fingers: V(e * mix(-0.55, -0.15, talk), mix(-0.05, 0.75, talk), mix(1, 0.7, talk)), palm: V(e * -0.8 * talk, -1 + 0.8 * talk, 0.2 * talk),
       };
     }),
   });

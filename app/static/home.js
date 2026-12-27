@@ -1,7 +1,7 @@
 // The home page film. Every element with data-key is a place the camera goes when that
 // element is in the middle of the window; scrolling moves it from one to the next.
 import * as T from 'three';
-import { BOX, SUN, makeGround, makeRenderer, mandalaPoints, wordPoints } from './ground.js';
+import { SUN, makeGround, makeRenderer, mandalaPoints, takeSeat, wordPoints } from './ground.js';
 import { commentator } from './moves.js';
 import { makeAthlete, makePerson } from './person.js';
 import { makeFinish } from './finish.js';
@@ -117,9 +117,7 @@ async function film() {
 
   const people = {}; // who is on stage, as they arrive
   const seat = (who, side) => makePerson(who, { outfit: 'suit', hair: phone ? 0.35 : 0.6, detail: 0.5 }).then(person => {
-    person.group.position.set(side * 0.86, BOX.floor, BOX.front + 2.62);
-    person.group.rotation.y = Math.PI;
-    scene.add(person.group);
+    takeSeat(scene, person, side * 0.86);
     people[`${who} speaking`] = person;
   });
   const place = async (name, who, move, at, turn) => {

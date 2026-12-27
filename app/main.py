@@ -1,16 +1,20 @@
+import asyncio
+import io
 import logging
 import os
+import wave
 from pathlib import Path
 from typing import List, Literal, Optional
 
 import httpx
 import redis
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sarvamai import SarvamAI
+from sarvamai import AsyncSarvamAI, SarvamAI
 from sarvamai.core.api_error import ApiError
 
 from app.limits import take
@@ -26,6 +30,7 @@ from app.sarvam import (
     build_set,
     call_link,
     diary_note,
+    follow,
     interview,
     match_report,
     read_command,
@@ -39,6 +44,7 @@ app = FastAPI(title="Commentary Box")
 
 STATIC = Path(__file__).parent / "static"
 MAX_AUDIO_BYTES = 2 * 1024 * 1024
+READING_SECONDS = 25  # longest reading to follow; the page stops recording at 20
 MAX_PLAN_BYTES = 5 * 1024 * 1024
 # How each kind of plan file starts. Browsers can label a file wrongly.
 PLAN_TYPES = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG": "image/png", b"%PDF": "application/pdf"}
@@ -65,11 +71,11 @@ class ReviewRequest(BaseModel):
     squats: List[Squat] = Field(min_length=1, max_length=60)
 
 
-def get_client():
+def get_client(kind=SarvamAI):
     key = os.environ.get("SARVAM_API_KEY", "").strip()
     if not key:
         raise HTTPException(503, "SARVAM_API_KEY is not set. Add it to .env.")
-    return SarvamAI(api_subscription_key=key, timeout=15)  # most replies take 2 to 5 seconds
+    return kind(api_subscription_key=key, timeout=15)  # most replies take 2 to 5 seconds
 
 
 def voice_key():
@@ -153,6 +159,64 @@ def config():
 @app.post("/api/set")
 def new_set(request: SetRequest):
     return {"cues": call("sets", build_set, request.language, request.target, request.best)}
+
+
+def voice_clip(upload):
+    """Check a recording of the player's voice: a few seconds of plain WAV."""
+    data, _, _ = recording(upload)
+    try:
+        with wave.open(io.BytesIO(data)) as sound:
+            seconds = sound.getnframes() / sound.getframerate()
+    except (wave.Error, EOFError, ZeroDivisionError):
+        raise HTTPException(415, "That recording could not be read. Record it again.")
+    if not 4 <= seconds <= 15:
+        raise HTTPException(422, "Record between 4 and 15 seconds of your voice.")
+    return data
+
+
+@app.websocket("/api/listen")
+async def listen(socket: WebSocket, language: Literal[tuple(LANGUAGES)]):
+    """Hear the player read aloud and send back the words. The page works without it."""
+    await socket.accept()
+    stopped = False
+
+    async def sound():
+        nonlocal stopped
+        left = READING_SECONDS * 16000 * 2
+        while left > 0:
+            chunk = (await socket.receive()).get("bytes")
+            if not chunk:  # they stopped, or left the page
+                stopped = True
+                return
+            left -= len(chunk)
+            yield chunk
+
+    async def show(words):
+        if not stopped:
+            await socket.send_json(words)
+
+    try:
+        client = get_client(AsyncSarvamAI)
+        await run_in_threadpool(count, "readings")
+        await asyncio.wait_for(follow(client, language, sound(), show), READING_SECONDS + 5)
+    except WebSocketDisconnect:
+        return
+    except Exception as error:  # nothing here may break the recording itself
+        log.warning("Could not follow a reading: %r", error)
+    if not stopped:
+        await socket.close()
+
+
+@app.post("/api/my-set")
+def my_set(
+    audio: UploadFile = File(...),
+    consent: Literal["yes"] = Form(...),
+    language: Literal[tuple(LANGUAGES)] = Form(...),
+    target: int = Form(..., ge=MIN_TARGET, le=MAX_TARGET),
+    best: int = Form(0, ge=0, le=1000),
+):
+    """A set called in the player's own voice. The clip is not kept."""
+    return {"cues": call("voices", build_set, language, target, best, voice_clip(audio))}
 
 
 @app.post("/api/report")
