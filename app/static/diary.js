@@ -1,5 +1,7 @@
 // A training diary kept on this device. Dictate turns a spoken note into a tidy entry.
 
+import { EXERCISES } from './reps.js';
+
 const KEY = 'commentary-box-diary';
 const MOST = 60; // sets to remember
 
@@ -12,7 +14,10 @@ const el = (tag, props = {}, ...children) => {
 const speak = el('button', { type: 'button', id: 'add-note', textContent: 'Add a spoken note' });
 const status = el('p', { role: 'status' });
 const list = el('ul');
-const section = el('section', { id: 'diary', hidden: true }, el('h2', { textContent: 'Training diary' }), speak, status, list);
+const section = el('section', { id: 'diary' }, el('h2', { textContent: 'Training diary' }), speak, status, list);
+
+// Older entries were all squats.
+const count = ({ squats, exercise = 'squats' }) => `${squats} ${EXERCISES[exercise].many}`;
 
 let entries = [];
 let waiting = null; // the set the next note belongs to
@@ -25,11 +30,11 @@ function read() {
 }
 
 function show() {
-  section.hidden = !entries.length;
   speak.hidden = !waiting;
-  list.replaceChildren(...entries.slice(0, 7).map(({ at, squats, note }) => {
+  if (!entries.length) return list.replaceChildren(el('li', { textContent: 'Finish a set on camera and it is written here, with a spoken note if you like.' }));
+  list.replaceChildren(...entries.slice(0, 7).map(({ at, squats, note, exercise }) => {
     const day = new Date(at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-    return el('li', {}, el('b', { textContent: `${day}: ${squats} squats` }), ...(note ? [el('br'), note] : []));
+    return el('li', {}, el('b', { textContent: `${day}: ${count({ squats, exercise })}` }), ...(note ? [el('br'), note] : []));
   }));
 }
 
@@ -58,14 +63,14 @@ export function setup(takeNote) {
   });
 }
 
-export function add(squats, language) {
-  waiting = { at: Date.now(), squats, language };
+export function add(squats, language, exercise) {
+  waiting = { at: Date.now(), squats, language, exercise };
   entries = [waiting, ...entries].slice(0, MOST);
   status.textContent = 'How did it go? Say it and I will write it down.';
   save();
 }
 
-export const lastSquats = () => entries[0]?.squats;
+export const lastSet = () => entries[0] && count(entries[0]);
 export const languageOfNote = () => waiting?.language;
 
 // A new set is starting, so the last one can no longer get a note.

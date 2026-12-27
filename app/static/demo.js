@@ -1,11 +1,11 @@
 import { rigElbowAngle, rigChestHeight } from './reps.js';
 // Sample lines for /?demo=1, so the page can be designed without a key or a camera.
-export function demoCues(target) {
+export function demoCues(target, exercise) {
   const lines = {
     start: 'और खिलाड़ी मैदान पर! पूरा स्टेडियम खड़ा है!',
     rep_1: 'खाता खुल गया! क्या शुरुआत है!',
     [`rep_${Math.floor(target / 2)}`]: 'आधा सफर पूरा! भीड़ झूम रही है!',
-    [`rep_${Math.floor(target * 3 / 4)}`]: 'पैर जल रहे हैं, लेकिन हौसला बुलंद है!',
+    [`rep_${Math.floor(target * 3 / 4)}`]: (exercise === 'pushups' ? 'बाज़ू' : 'पैर') + ' जल रहे हैं, लेकिन हौसला बुलंद है!',
     [`rep_${target - 1}`]: 'बस एक और! सांसें थम गई हैं!',
     [`rep_${target}`]: 'और ये लगा छक्का! सेट पूरा!',
   };
@@ -25,13 +25,14 @@ export async function createPushupSimulator(canvas) {
   const [start, radius, height] = MOVES.pushup.look;
   const focus = new T.Vector3(5, height, 3);
   const people = new Map();
-  let athlete, frame, last, clock = 0, turn = start, drag;
+  let athlete, frame, last, clock = 0, turn = start + .3, drag;
   canvas.onpointerdown = e => {
     canvas.setPointerCapture(e.pointerId);
     drag = [e.clientX, turn];
   };
+  // Stay side-on: from further round, the detector loses an arm.
   canvas.onpointermove = e => {
-    if (drag) turn = Math.max(.8, Math.min(2.3, drag[1] - (e.clientX - drag[0]) * .008));
+    if (drag) turn = Math.max(1.27, Math.min(1.6, drag[1] - (e.clientX - drag[0]) * .008));
   };
   canvas.onlostpointercapture = () => { drag = null; };
   const options = { seconds: 2.2, depth: 1 };

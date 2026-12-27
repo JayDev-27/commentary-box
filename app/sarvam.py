@@ -8,7 +8,7 @@ read_command: Saaras hears a spoken command, Sarvam Prism decides what it means.
 interview:    all four. Saaras hears the athlete's answer after the set, Prism
               judges the mood, 105B replies in character and Bulbul says it.
 match_report: 105B writes up the set, Sarvam Translate puts it in a friend's language.
-read_plan:    Document AI finds the squats in a photo of a workout plan.
+read_plan:    Document AI finds the squats or push-ups in a photo of a workout plan.
 diary_note:   Dictate turns a spoken note after the set into a tidy diary entry.
 call_link:    a Voice Agent takes a live call; this gets the link for one.
 review:       a Token Factory model rules on the set from its measurements.
@@ -45,18 +45,26 @@ FRIEND_LANGUAGES = {
     "od-IN": "Odia",
 }
 TARGETS = (10, 15, 20)
+EXERCISES = {"squats": ("squat", "squats"), "pushups": ("push-up", "push-ups")}  # one, many
 TRIES = 3  # how often to ask again for lines we cannot use
 MIN_TARGET, MAX_TARGET = 5, 30  # a workout plan may ask for any number between these
 PLAN_SECONDS = 60  # longest wait for Document AI
-PLAN_FIELDS = {
-    "exercise": {
-        "type": "string",
-        "description": "The squat exercise as written in the workout plan, in any language or script "
-        "(squats, स्क्वाट, ஸ்குவாட்). Null if the plan has no squats.",
-    },
-    "sets": {"type": "integer", "description": "How many sets of squats"},
-    "reps": {"type": "integer", "description": "How many squats in one set"},
-}
+IN_A_PLAN = {"squats": "squats, स्क्वाट, ஸ்குவாட்", "pushups": "push-ups, press-ups, पुश-अप, புஷ்-அப்"}
+
+
+def plan_fields(exercise):
+    one, many = EXERCISES[exercise]
+    return {
+        "exercise": {
+            "type": "string",
+            "description": f"The {one} exercise as written in the workout plan, in any language or script "
+            f"({IN_A_PLAN[exercise]}). Null if the plan has no {many}.",
+        },
+        "sets": {"type": "integer", "description": f"How many sets of {many}"},
+        "reps": {"type": "integer", "description": f"How many {many} in one set"},
+    }
+
+
 UMPIRE = {
     "model": "deepseekv4.1-flash-1214",  # got the facts right most often, in about a second
     "reasoning_effort": "none",  # thinking would use up the token limit
@@ -87,32 +95,33 @@ class NothingHeard(Exception):
     """The recording had no speech in it."""
 
 
-class NoSquats(Exception):
-    """The workout plan does not ask for squats, or could not be read."""
+class NotInPlan(Exception):
+    """The workout plan does not ask for this exercise, or could not be read."""
 
 
 class BadScript(Exception):
     """The model did not return usable commentary."""
 
 
-def plan_cues(target, best):
+def plan_cues(target, best, exercise="squats"):
     """The moments that get a line: id -> (rep that triggers it, what happens)."""
     record = target > best > 0
+    one, many = EXERCISES[exercise]
     cues = {
         "start": (None, "The athlete walks out and is about to begin. Welcome them."),
-        "shallow": (None, "That squat was not deep enough. Tease them kindly to go lower."),
-        "idle": (None, "The athlete is resting between squats. Tell them to come back when ready."),
-        "rep_1": (1, "First squat done. Off the mark!"),
+        "shallow": (None, f"That {one} was not deep enough. Tease them kindly to go lower."),
+        "idle": (None, f"The athlete is resting between {many}. Tell them to come back when ready."),
+        "rep_1": (1, f"First {one} done. Off the mark!"),
     }
     for rep, event in (
-        (target // 2, f"Halfway there! {target // 2} squats done."),
-        (target * 3 // 4, f"{target * 3 // 4} squats done, the chase is on, pressure building."),
-        (target - 1, "Only 1 squat left. Last-ball tension."),
+        (target // 2, f"Halfway there! {target // 2} {many} done."),
+        (target * 3 // 4, f"{target * 3 // 4} {many} done, the chase is on, pressure building."),
+        (target - 1, f"Only 1 {one} left. Last-ball tension."),
     ):
         cues[f"rep_{rep}"] = (rep, event)
     cues[f"rep_{target}"] = (
         target,
-        f"Set complete: {target} squats!"
+        f"Set complete: {target} {many}!"
         + (f" A new personal record, beating {best}!" if record else " Huge celebration."),
     )
     cues["interview"] = (
@@ -214,13 +223,14 @@ def write_once(client, system, prompt, keys, model="sarvam-105b-conversations", 
     return lines
 
 
-def write_script(client, language, cues):
+def write_script(client, language, cues, exercise):
+    one, many = EXERCISES[exercise]
     system = (
         "You are a thrilling, funny cricket commentator calling someone's "
-        f"squats live. Write in natural spoken {written_in(language)}; common "
+        f"{many} live. Write in natural spoken {written_in(language)}; common "
         "cricket words may stay in English. Write one line for each moment, at "
         "most 8 words, building excitement from first to last. Give no exercise "
-        f"advice except to go lower when a squat is shallow. {RULES}"
+        f"advice except to go lower when a {one} is shallow. {RULES}"
     )
     moments = "\n".join(f"{key}: {event}" for key, (_, event) in cues.items())
     return write(client, language, system, moments, cues)
@@ -303,14 +313,14 @@ async def follow(client, language, sound, show):
             sending.cancel()
 
 
-def build_set(client, language, target, best, clip=None):
+def build_set(client, language, target, best, clip=None, exercise="squats"):
     """Write and voice a whole set up front, so no line is late during it.
 
     With a clip of the player's voice, they call their own set. The interview question
     stays with the usual commentator: nobody interviews themselves.
     """
-    cues = plan_cues(target, best)
-    lines = write_script(client, language, cues)
+    cues = plan_cues(target, best, exercise)
+    lines = write_script(client, language, cues, exercise)
     with ThreadPoolExecutor(max_workers=6 if clip else 4) as pool:
         clips = list(pool.map(
             lambda key: speak_as(client, lines[key], language, clip)
@@ -337,8 +347,9 @@ def hear(client, audio, filename, content_type):
     return text, heard.language_code
 
 
-def read_command(client, *recording):
+def read_command(client, exercise, *recording):
     """Turn "give me fifteen squats", in any language, into settings."""
+    many = EXERCISES[exercise][1]
     text, language = hear(client, *recording)
     answers = client.decisions.create(
         model="sarvam-prism",
@@ -350,9 +361,9 @@ def read_command(client, *recording):
             },
             "target": {
                 "type": "choice",
-                "instructions": "How many squats does the speaker ask for?",
+                "instructions": f"How many {many} does the speaker ask for?",
                 "criteria": {
-                    **{str(n): f"Closest to {n} squats" for n in TARGETS},
+                    **{str(n): f"Closest to {n} {many}" for n in TARGETS},
                     "none": "The speaker does not say a number",
                 },
             },
@@ -367,7 +378,7 @@ def read_command(client, *recording):
     }
 
 
-def interview(client, language, reps, question, *recording):
+def interview(client, language, exercise, reps, question, *recording):
     """Reply, in character and out loud, to the athlete's answer after a set."""
     text, _ = hear(client, *recording)
     mood = client.decisions.create(
@@ -383,7 +394,7 @@ def interview(client, language, reps, question, *recording):
     ).answers["mood"].choice
     system = (
         "You are a funny, warm cricket commentator interviewing someone who just "
-        f"finished {reps} squats. Reply in natural spoken {written_in(language)}"
+        f"finished {reps} {EXERCISES[exercise][1]}. Reply in natural spoken {written_in(language)}"
         "; common cricket words may stay in English. Pick up on "
         "something they actually said without repeating it back, then sign off. "
         f"At most 25 words, and ask nothing back. {MOODS[mood][1]} Give no exercise advice. {RULES}"
@@ -404,19 +415,20 @@ def translate(client, text, source, target):
     ).translated_text
 
 
-def match_report(client, language, friend, target, best):
+def match_report(client, language, friend, target, best, exercise="squats"):
     """Write up a finished set like a sports page, in two languages."""
+    many = EXERCISES[exercise][1]
     system = (
         "You write short, playful sports-page notes for a friend about a set of "
-        f"exercise squats. Write in simple, natural {written_in(language)}. "
+        f"{many}, the exercise. Write in simple, natural {written_in(language)}. "
         "Speak as the player, in the first person, without showing "
         "gender. The headline is at most 6 words. The report is 2 short sentences: "
-        "what I did, then a friendly dare to my friend to do more squats than me. "
-        "Say squats, not reps, runs, score or century. State only the facts given, "
+        f"what I did, then a friendly dare to my friend to do more {many} than me. "
+        f"Say {many}, not reps, runs, score or century. State only the facts given, "
         "and call nothing a record unless the facts do. No idioms, no insults and no exercise "
         f"advice. {RULES}"
     )
-    facts = f"I finished {target} squats."
+    facts = f"I finished {target} {many}."
     if target > best > 0:
         facts += f" That is my new personal record. My old one was {best}."
     lines = write(client, language, system, facts, ["headline", "report"])
@@ -427,12 +439,12 @@ def match_report(client, language, friend, target, best):
     return {**lines, "friend": {"headline": headline, "report": report}}
 
 
-def read_plan(client, language, *upload):
-    """Find the squats in a photo or PDF of a workout plan."""
+def read_plan(client, language, exercise, *upload):
+    """Find the squats or push-ups in a photo or PDF of a workout plan."""
     data, filename, content_type = upload
     job = client.doc_ai.extract(
         file=[(filename, data, content_type)],
-        schema=json.dumps({"type": "object", "properties": PLAN_FIELDS}),
+        schema=json.dumps({"type": "object", "properties": plan_fields(exercise)}),
         language=language,
         mode="basic",
     )
@@ -444,11 +456,11 @@ def read_plan(client, language, *upload):
             raise TimeoutError()
         time.sleep(1)
     if status not in ("completed", "partially_completed"):
-        raise NoSquats()
+        raise NotInPlan()
     found = client.doc_ai.get_results(job.job_id).result or {}
     reps, sets = found.get("reps"), found.get("sets")
     if not found.get("exercise") or not isinstance(reps, int) or reps < 1:
-        raise NoSquats()
+        raise NotInPlan()
     return {
         "exercise": str(found["exercise"])[:80],
         "reps": reps,
@@ -475,12 +487,13 @@ def diary_note(client, language, *recording):
     return {"text": text[:600]}
 
 
-def what_stands_out(squats):
+def what_stands_out(squats, exercise="squats"):
     """The one thing worth telling the player, found by arithmetic, not by the model."""
+    many = EXERCISES[exercise][1]
     full = [squat for squat in squats if squat["counted"]]
     shallow = len(squats) - len(full)
     if shallow >= 2 and shallow * 5 >= len(squats):
-        return "Several squats were too shallow to count. Suggest going a little lower."
+        return f"Several {many} were too shallow to count. Suggest going a little lower."
     third = len(full) // 3
     if third:
         def change(key):
@@ -489,30 +502,30 @@ def what_stands_out(squats):
 
         first, last = change("angle")
         if last - first >= 8:
-            return "The squats got shallower towards the end. Suggest keeping the same depth to the last one."
+            return f"The {many} got shallower towards the end. Suggest keeping the same depth to the last one."
         first, last = change("seconds")
         if last >= first * 1.35:
-            return "The squats slowed down towards the end. Suggest an even pace from the start."
+            return f"The {many} slowed down towards the end. Suggest an even pace from the start."
         if last <= first * 0.7:
-            return "The squats got faster and rushed towards the end. Suggest keeping them slow and even."
+            return f"The {many} got faster and rushed towards the end. Suggest keeping them slow and even."
     if full and max(s["angle"] for s in full) - min(s["angle"] for s in full) >= 20:
-        return "Some squats were much deeper than others. Suggest reaching the same depth every time."
+        return f"Some {many} were much deeper than others. Suggest reaching the same depth every time."
     return "Depth and pace were steady from first to last. Suggest keeping exactly that up next set."
 
 
-def review(client, language, squats):
+def review(client, language, squats, exercise="squats"):
     """A third umpire's ruling on the set, spoken. The page shows the numbers itself."""
     system = (
         "You are the third umpire in a cricket match, giving your ruling on someone's set of "
-        f"squats after the replay. Write in natural spoken {written_in(language)}; common cricket "
+        f"{EXERCISES[exercise][1]} after the replay. Write in natural spoken {written_in(language)}; common cricket "
         "words may stay in English. verdict: a fun ruling that says plainly what stood out, at most 14 "
         "words. tip: the suggested thing to try next set, friendly, at most 16 words. Use only "
-        "what you are told. Use no numbers and do not say how many squats were done. Nothing "
+        "what you are told. Use no numbers and do not say how many were done. Nothing "
         f"medical, and no other exercise advice. {RULES}"
         + ("" if language == "en-IN" else " Never write it in English letters.")
     )
     for _ in range(3):
-        lines = write(client, language, system, what_stands_out(squats), ["verdict", "tip"], **UMPIRE)
+        lines = write(client, language, system, what_stands_out(squats, exercise), ["verdict", "tip"], **UMPIRE)
         # It sometimes writes Hindi in English letters, which Bulbul would misread.
         if language == "en-IN" or not any(map(mostly_latin, lines.values())):
             break

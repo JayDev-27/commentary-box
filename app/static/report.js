@@ -1,5 +1,7 @@
 // The match report: a picture of your set to send to a friend, in their language.
 
+import { EXERCISES } from './reps.js';
+
 const SITE = 'commentary-box-uvpy.onrender.com';
 const WIDTH = 1080;
 const PAD = 80;
@@ -23,7 +25,7 @@ const section = el('section', { id: 'report', hidden: true },
 section.style.cssText = 'display:grid;gap:12px;justify-items:start';
 card.style.cssText = 'width:100%;max-width:480px;border-radius:18px';
 
-let set; // the finished set being offered: { language, target, best }
+let set; // the finished set being offered: { language, target, best, exercise }
 
 export function setup(languages) {
   friend.replaceChildren(...Object.entries(languages).map(([code, name]) => new Option(name, code)));
@@ -80,7 +82,7 @@ function drawBall(g, x, y, r) {
   g.restore();
 }
 
-function draw({ headline, report, friend: other }, target) {
+function draw({ headline, report, friend: other }, target, exercise) {
   const g = card.getContext('2d');
   const font = (size, weight = 400, type = TYPE) => `${weight} ${size}px ${type}`;
   const blocks = [];
@@ -119,7 +121,7 @@ function draw({ headline, report, friend: other }, target) {
   g.font = font(270, 400, SERIF);
   const width = g.measureText(target).width;
   put(target, PAD - 8, 400, font(270, 400, SERIF), '#16172b');
-  put('squats', PAD + width + 18, 400, font(70, 400, SERIF), '#16172b');
+  put(EXERCISES[exercise].many, PAD + width + 18, 400, font(70, 400, SERIF), '#16172b');
   const gap = Math.min(62, (WIDTH - 2 * PAD) / target);
   for (let n = 0; n < target; n++) drawBall(g, PAD + gap * (n + 0.42), 486, gap * 0.4);
   for (const block of blocks) put(block[0], PAD, ...block.slice(1));
@@ -144,7 +146,7 @@ make.addEventListener('click', async () => {
     const words = [data.headline, data.report, data.friend.headline, data.friend.report].join(' ');
     await Promise.all([document.fonts.load(`400 40px ${TYPE}`, words), document.fonts.load(`400 40px ${SERIF}`, words)]).catch(() => {});
     if (set !== mine) return;
-    draw(data, mine.target);
+    draw(data, mine.target, mine.exercise);
     card.setAttribute('role', 'img');
     card.setAttribute('aria-label', `${data.headline}. ${data.report} ${data.friend.headline}. ${data.friend.report}`);
     card.hidden = share.hidden = false;

@@ -1,7 +1,7 @@
-// The third umpire: how deep and how quick each squat was, and a spoken ruling on the set.
+// The third umpire: how deep and how quick each rep was, and a spoken ruling on the set.
 // The numbers come from this device. A Token Factory model only turns them into words.
 
-import { DOWN } from './reps.js';
+import { EXERCISES } from './reps.js';
 
 const DEEPEST = 50; // knee angle that fills the chart
 const height = angle => `${Math.round(100 * Math.min(1, (180 - angle) / (180 - DEEPEST)))}%`;
@@ -23,13 +23,12 @@ const verdict = el('p', { id: 'verdict' });
 const tip = el('p');
 const section = el('section', { id: 'umpire', hidden: true },
   el('h2', { textContent: 'Third umpire' }), facts, chart, detail, ask, status, verdict, tip);
-line.style.bottom = height(DOWN);
+let set; // the finished set: { language, squats, exercise }, as SquatCounter measured them
 
-let set; // the finished set: { language, squats }, as SquatCounter measured them
-
+const words = () => EXERCISES[set.exercise];
 const average = (squats, key) => squats.reduce((sum, squat) => sum + squat[key], 0) / squats.length;
 const describe = ({ angle, seconds, counted }, n) =>
-  `Squat ${n + 1}: knees bent to ${Math.round(angle)}°, ${seconds.toFixed(1)} seconds${counted ? '' : ', too shallow to count'}`;
+  `${words().one[0].toUpperCase()}${words().one.slice(1)} ${n + 1}: ${words().joint} bent to ${Math.round(angle)}°, ${seconds.toFixed(1)} seconds${counted ? '' : ', too shallow to count'}`;
 
 // fetchReview asks the server; speak plays the ruling when the commentator has finished.
 export function setup(fetchReview, speak) {
@@ -59,7 +58,7 @@ export function lastSet() {
   if (!set) return '';
   const full = set.squats.filter(squat => squat.counted).length;
   const shallow = set.squats.length - full;
-  return `${full} full squats`
+  return `${full} full ${words().many}`
     + (shallow ? `, plus ${shallow} that were too shallow to count.` : ', none too shallow.');
 }
 
@@ -68,12 +67,13 @@ export function hide() {
   section.hidden = true;
 }
 
-export function offer(language, squats) {
+export function offer(language, squats, exercise) {
   if (!squats.length) return;
-  set = { language, squats };
+  set = { language, squats, exercise };
+  line.style.bottom = height(words().down);
   const full = squats.filter(squat => squat.counted);
   const shallow = squats.length - full.length;
-  facts.textContent = `${full.length} full squats, ${average(full, 'seconds').toFixed(1)} seconds each on average.`
+  facts.textContent = `${full.length} full ${words().many}, ${average(full, 'seconds').toFixed(1)} seconds each on average.`
     + (shallow ? ` ${shallow} too shallow to count (striped).` : '');
   bars.replaceChildren(...squats.map((squat, n) => {
     const bar = el('li', {}, el('i'));
@@ -83,7 +83,7 @@ export function offer(language, squats) {
     for (const event of ['pointerenter', 'click']) bar.addEventListener(event, () => { detail.textContent = describe(squat, n); });
     return bar;
   }));
-  detail.textContent = 'Taller bars are deeper squats. Point at one, or tap it, for its numbers.';
+  detail.textContent = `Taller bars are deeper ${words().many}. Point at one, or tap it, for its numbers.`;
   status.textContent = verdict.textContent = tip.textContent = '';
   ask.hidden = false;
   section.hidden = false;

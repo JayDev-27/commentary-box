@@ -22,14 +22,15 @@ from sarvamai.core.api_error import ApiError
 from app.coach import NoSuchPlan, change_week, plan_week
 from app.limits import take
 from app.sarvam import (
+    EXERCISES,
     FRIEND_LANGUAGES,
     LANGUAGES,
     MAX_TARGET,
     MIN_TARGET,
     TARGETS,
     BadScript,
-    NoSquats,
     NothingHeard,
+    NotInPlan,
     build_set,
     call_link,
     diary_note,
@@ -53,7 +54,11 @@ MAX_PLAN_BYTES = 5 * 1024 * 1024
 PLAN_TYPES = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG": "image/png", b"%PDF": "application/pdf"}
 
 
+Exercise = Literal[tuple(EXERCISES)]
+
+
 class SetRequest(BaseModel):
+    exercise: Exercise = "squats"
     language: Literal[tuple(LANGUAGES)]
     target: int = Field(ge=MIN_TARGET, le=MAX_TARGET)
     best: int = Field(0, ge=0, le=1000)
@@ -70,6 +75,7 @@ class Squat(BaseModel):
 
 
 class ReviewRequest(BaseModel):
+    exercise: Exercise = "squats"
     language: Literal[tuple(LANGUAGES)]
     squats: List[Squat] = Field(min_length=1, max_length=60)
 
@@ -139,8 +145,8 @@ def call(kind, work, *args):
         return work(client, *args)
     except NothingHeard:
         raise HTTPException(422, "I couldn't hear any speech. Try again.")
-    except NoSquats:
-        raise HTTPException(422, "I couldn't find any squats in that plan. Try a clearer photo.")
+    except NotInPlan:
+        raise HTTPException(422, "I couldn't find that exercise in the plan. Try a clearer photo.")
     except TimeoutError:
         raise HTTPException(504, "That took too long. Try again.")
     except NoSuchPlan:
@@ -201,7 +207,7 @@ def config():
 
 @app.post("/api/set")
 def new_set(request: SetRequest):
-    return {"cues": call("sets", build_set, request.language, request.target, request.best)}
+    return {"cues": call("sets", build_set, request.language, request.target, request.best, None, request.exercise)}
 
 
 def voice_clip(upload):
@@ -257,22 +263,23 @@ def my_set(
     language: Literal[tuple(LANGUAGES)] = Form(...),
     target: int = Form(..., ge=MIN_TARGET, le=MAX_TARGET),
     best: int = Form(0, ge=0, le=1000),
+    exercise: Exercise = Form("squats"),
 ):
     """A set called in the player's own voice. The clip is not kept."""
-    return {"cues": call("voices", build_set, language, target, best, voice_clip(audio))}
+    return {"cues": call("voices", build_set, language, target, best, voice_clip(audio), exercise)}
 
 
 @app.post("/api/report")
 def report(request: ReportRequest):
     return call(
-        "reports", match_report, request.language, request.friend, request.target, request.best
+        "reports", match_report, request.language, request.friend, request.target, request.best, request.exercise
     )
 
 
 @app.post("/api/review")
 def third_umpire(request: ReviewRequest):
     squats = [squat.model_dump() for squat in request.squats]
-    return call("reviews", review, request.language, squats)
+    return call("reviews", review, request.language, squats, request.exercise)
 
 
 # The browser SDK adds the rest of this path itself. We ignore it: there is one agent to call.
@@ -303,8 +310,8 @@ def recording(audio):
 
 
 @app.post("/api/command")
-def command(audio: UploadFile = File(...)):
-    return call("commands", read_command, *recording(audio))
+def command(audio: UploadFile = File(...), exercise: Exercise = Form("squats")):
+    return call("commands", read_command, exercise, *recording(audio))
 
 
 @app.post("/api/interview")
@@ -313,19 +320,24 @@ def answer(
     language: Literal[tuple(LANGUAGES)] = Form(...),
     reps: int = Form(..., ge=MIN_TARGET, le=MAX_TARGET),
     question: str = Form(..., min_length=1, max_length=300),
+    exercise: Exercise = Form("squats"),
 ):
-    return call("interviews", interview, language, reps, question, *recording(audio))
+    return call("interviews", interview, language, exercise, reps, question, *recording(audio))
 
 
 @app.post("/api/plan")
-def plan(plan: UploadFile = File(...), language: Literal[tuple(LANGUAGES)] = Form(...)):
+def plan(
+    plan: UploadFile = File(...),
+    language: Literal[tuple(LANGUAGES)] = Form(...),
+    exercise: Exercise = Form("squats"),
+):
     data = plan.file.read(MAX_PLAN_BYTES + 1)
     if len(data) > MAX_PLAN_BYTES:
         raise HTTPException(413, "That file is too big. Try a photo of the plan.")
     kind = next((kind for start, kind in PLAN_TYPES.items() if data.startswith(start)), None)
     if not kind:
         raise HTTPException(415, "Use a photo (JPG or PNG) or a PDF.")
-    return call("plans", read_plan, language, data, "plan." + kind.split("/")[1], kind)
+    return call("plans", read_plan, language, exercise, data, "plan." + kind.split("/")[1], kind)
 
 
 @app.post("/api/note")

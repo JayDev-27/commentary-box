@@ -168,7 +168,7 @@ main{max-width:1780px;padding-top:86px}
 [data-state=idle] #board{order:2;width:min(100%,570px);background:var(--ink);border-radius:20px;text-align:center}
 [data-state=idle] #board:has(#hint:empty):has(#line:empty){display:none}
 [data-state=idle] #words{padding:10px 16px}
-body:has(#stage:is([data-state=loading],[data-state=playing])) :is(#rail,main>section,.foot){display:none}
+body:has(#stage:is([data-state=loading],[data-state=playing])) :is(#rail,main>section,.foot,.extras){display:none}
 body:has(#stage:is([data-state=playing],[data-state=loading])) main{padding-bottom:20px}
 #picture{height:calc(100dvh - 216px);min-height:310px;aspect-ratio:auto;background:linear-gradient(#c7c3ee,#ffdfbf 58%)}
 #picture #camera,#picture #pose,#picture #simulator{object-fit:contain}
@@ -359,8 +359,6 @@ body:has(#stage:is([data-state=playing],[data-state=loading])) main{
 
 /* Workout selection, before camera or commentary setup. */
 body.pushup #stage:is([data-state=playing],[data-state=loading]) #score:after{content:"PUSH-UPS"}
-body.pushup #controls [hidden]{display:none}
-body.pushup #controls>label:has(#count){grid-column:1/-1}
 
 body.choosing{background:var(--dawn) fixed;min-height:100svh}
 body.choosing :is(main,#arenaTools,.foot),body:not(.choosing) #workouts{display:none}
@@ -488,3 +486,21 @@ body.choosing .nav{right:var(--edge)}
 #setupCamera:not([hidden]){display:block}
 #previewStatus:not(:empty){display:block;padding:16px 48px 16px 14px;font-size:15px}
 #closePreview{position:absolute;right:6px;top:6px;width:34px;height:34px;border:1px solid #fff8;border-radius:50%;background:#141225cc;color:white;font:24px/1 system-ui;cursor:pointer}
+
+/* Shortcuts to the coach, your voice, the live call, the diary and the plan reader */
+.extras{width:100%;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.extras a{display:flex;align-items:center;min-height:44px;padding:3px 18px 0;border-radius:99px;background:#fffc;box-shadow:inset 0 0 0 1px #fff,0 4px 14px -8px #16172b80;color:var(--ink);font:500 16px/1.1 var(--sans);text-decoration:none;white-space:nowrap}
+.extras a:hover{background:var(--indigo);color:white}
+main>section{scroll-margin-top:92px}
+#workouts .extras{position:absolute;z-index:1;inset:auto 0 18px;margin:0;padding:0 14px}
+#workouts:has(.extras) #lineup{bottom:calc(10% + 46px)}
+#workouts:has(.extras) #pairIndex{bottom:84px}
+@media(max-width:700px),(max-aspect-ratio:1/1){
+ #workouts:has(.extras) #lineup{bottom:calc(19% + 40px)}
+ #workouts:has(.extras) .pairArrow{top:calc(91% - 44px)}
+ #workouts:has(.extras) #pairIndex{bottom:calc(9% + 40px)}
+}
+@media(max-width:700px){
+ .extras,#workouts .extras{flex-wrap:nowrap;justify-content:start;overflow-x:auto;scrollbar-width:none}
+ main .extras{width:calc(100% + 20px);margin-inline:-10px;padding-inline:10px}
+}

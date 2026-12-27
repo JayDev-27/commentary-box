@@ -816,3 +816,28 @@ def test_goals_are_checked(team):
     client = team(FakeAgents())
     assert plan_a_week(client, goal="x").status_code == 422
     assert plan_a_week(client, goal="x" * 201).status_code == 422
+
+
+def test_push_ups_get_their_own_commentary(api):
+    fake = FakeSarvam()
+    asked = []
+    write = fake.chat.completions_v2
+    fake.chat = NS(completions_v2=lambda **kw: asked.append(str(kw["messages"])) or write(**kw))
+    client = api(fake)
+    about = {"language": "en-IN", "exercise": "pushups"}
+    assert ask(client, exercise="pushups").status_code == 200
+    assert client.post("/api/report", json={**about, "target": 10, "friend": "en-IN"}).status_code == 200
+    assert client.post("/api/review", json={**about, "squats": squats([90] * 6)}).status_code == 200
+    assert len(asked) == 3 and all("push-ups" in text and "squat" not in text for text in asked)
+
+
+def test_unknown_exercises_are_refused(api):
+    assert ask(api(FakeSarvam()), exercise="cartwheels").status_code == 422
+
+
+def test_a_plan_can_be_read_for_push_ups(api):
+    fake = FakeSarvam(plan={"exercise": "Push-ups", "sets": 2, "reps": 10})
+    response = api(fake).post(
+        "/api/plan", data={"language": "hi-IN", "exercise": "pushups"}, files={"plan": ("p.png", PNG, "image/png")}
+    )
+    assert response.status_code == 200 and "squat" not in fake.plan_call["schema"]

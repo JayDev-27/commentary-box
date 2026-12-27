@@ -41,6 +41,7 @@ export class SquatCounter {
   constructor(up = UP, down = DOWN, smoothing = SMOOTHING) {
     this.smoothing = smoothing;
     this.up = up;
+    this.partial = PARTIAL;
     this.down = down;
     this.count = 0;
     this.smooth = null;
@@ -75,7 +76,7 @@ export class SquatCounter {
     this.standing = true;
     this.tracking = false;
     if (!moved || now - this.leftStandingAt < MIN_REP_MS) return null;
-    if (this.lowest > PARTIAL) return null;
+    if (this.lowest > this.partial) return null;
     const counted = this.reachedDepth;
     this.squats.push({ angle: this.lowest, seconds: (now - this.leftStandingAt) / 1000, counted });
     if (!counted) return 'shallow';
@@ -87,14 +88,23 @@ export class SquatCounter {
 // A side-on high plank keeps the shoulders, hips and ankles roughly in line.
 // Measure each visible side independently so an occluded arm cannot dilute depth.
 export const ARMS = [[11, 13, 15], [12, 14, 16]];
-export const PUSH_DEPTH = 100;
+// The detector reads a push-up shallower than it is. On our 3D athletes, chest to the grass
+// showed as an elbow of 83 to 96 degrees and a chest height of 0.61 to 0.64; half a push-up
+// showed as 129 to 142 and 0.82 to 0.85. These limits sit between the two.
+export const PUSH_DEPTH = 110;
+export const MAX_CHEST_HEIGHT = 0.72;
+const RIG = { up: 155, depth: 100, chest: 0.5 }; // for the athlete's own joints, which are exact
+// What to call each exercise, and the bend that is deep enough.
+export const EXERCISES = {
+  squats: { one: 'squat', many: 'squats', joint: 'knees', down: DOWN },
+  pushups: { one: 'push-up', many: 'push-ups', joint: 'elbows', down: PUSH_DEPTH },
+};
 const visible = p => p && (p.visibility ?? 1) >= MIN_VISIBILITY &&
   [p.x, p.y, p.z].every(Number.isFinite);
 
 // Signed upper-torso clearance above the wrist-to-ankle support line.
 // Both landmarks sit above the physical floor. Use arm lengths, not absolute
 // metres, and project along the support line to compensate for camera pitch.
-export const MAX_CHEST_HEIGHT = 0.5;
 const distance = (a,b) => Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z);
 function chestHeight(shoulder, elbow, wrist, hip, ankle, up) {
   const arm = distance(shoulder, elbow) + distance(elbow, wrist);
@@ -142,7 +152,9 @@ export function pushupFrame(points) {
 
 export class PushupCounter extends SquatCounter {
   constructor(simulated = false) {
-    super(155, PUSH_DEPTH, simulated ? 1 : SMOOTHING);
+    super(simulated ? RIG.up : UP, simulated ? RIG.depth : PUSH_DEPTH, simulated ? 1 : SMOOTHING);
+    if (!simulated) this.partial = 146; // half a push-up can read as 142
+    this.chest = simulated ? RIG.chest : MAX_CHEST_HEIGHT;
     this.simulated = simulated;
   }
 
@@ -156,8 +168,8 @@ export class PushupCounter extends SquatCounter {
     if (!this.simulated && this.lastSeen != null && now - this.lastSeen > 350) this.resetMotion();
     if (!Number.isFinite(angle)) return null;
     this.lastSeen = now;
-    const low = Number.isFinite(clearance) && clearance >= 0 && clearance <= MAX_CHEST_HEIGHT;
-    return super.update(angle, now, low && angle <= PUSH_DEPTH);
+    const low = Number.isFinite(clearance) && clearance >= 0 && clearance <= this.chest;
+    return super.update(angle, now, low && angle <= this.down);
   }
 }
 

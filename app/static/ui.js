@@ -1,6 +1,7 @@
 // Everything the player sees. app.js decides what happens and calls these.
 // Restyle freely: keep these function names and app.js keeps working.
 
+import { extras } from './extras.js';
 import { DOWN, PARTIAL, ARMS, PUSH_DEPTH } from './reps.js';
 
 const $ = id => document.getElementById(id);
@@ -31,8 +32,6 @@ export function setup({ languages, targets }) {
   if (pushup) {
     document.querySelectorAll('[data-exercise]').forEach(el => el.textContent = 'Push-ups');
     $('note').textContent = 'Place the camera side-on. Keep your hands and feet visible. Start with straight arms. Video stays on this device.';
-    controls.language.closest('label').hidden = true;
-    controls.talk.hidden = controls.plan.hidden = true;
   }
   // Only accept presets available in this build of the arena.
   const preset = new URLSearchParams(location.search);
@@ -322,6 +321,9 @@ export function chooseWorkout() {
   const panel = $('workoutSetup'), player = $('pickedPlayer'), language = $('pickedLanguage');
   const reps = $('pickedCount'), proceed = $('openWorkout');
   const config = fetch('/api/config').then(r => r.ok ? r.json() : null).catch(() => null);
+  config.then(options => {
+    if (!demoMode) menu.append(extras(id => (id !== 'call-box' || options?.calls) && `/arena?workout=squat#${id}`));
+  });
   function updateLink() {
     if (!picked) return;
     const url = new URL(picked.href);
@@ -423,19 +425,19 @@ export function chooseWorkout() {
     menu.classList.add('focused');
     $('pickedTitle').textContent = title;
     player.replaceChildren(new Option('3D man', 'man'), new Option('3D woman', 'woman'));
-    if (!page) player.prepend(new Option(move === 'squat' && demoMode ? 'Demo' : 'Me, on camera', 'me'));
+    if (!page) player.prepend(new Option(demoMode ? 'Demo' : 'Me, on camera', 'me'));
     player.value = page ? who : 'me';
     const number = page * 2 + side;
     $('pickedIndex').textContent = '0' + (number + 1) + ' / 06';
     $('pickedMuscles').textContent = ['Thighs & glutes', 'Chest, shoulders & arms', 'Legs & balance',
       'Full body & cardio', 'Back & arms', 'Calves & cardio'][number];
-    $('meLabel').textContent = move === 'squat' && demoMode ? 'Demo' : 'Me';
+    $('meLabel').textContent = demoMode ? 'Demo' : 'Me';
     for (const radio of $('pitchChoices').querySelectorAll('input')) {
       radio.parentElement.hidden = !!page && radio.value === 'me';
       radio.checked = radio.value === player.value;
     }
     $('cameraTips').open = false;
-    $('cameraTips').hidden = !!page || (move === 'squat' && demoMode);
+    $('cameraTips').hidden = !!page || demoMode;
     $('framingTip').textContent = move === 'squat' ? 'Stand side-on with your whole body in view, including your feet.' :
       'Place the camera side-on. Keep your hands and feet in view and start with straight arms.';
     language.parentElement.hidden = reps.parentElement.hidden = true;
@@ -458,13 +460,11 @@ export function chooseWorkout() {
       return label;
     }));
     reps.parentElement.hidden = false;
-    if (move === 'squat') {
-      language.replaceChildren(...Object.entries(options.languages).map(([code, name]) => {
-        const local = native[code.split('-')[0]];
-        return new Option(local && local !== 'English' ? local + ' · ' + name : name, code);
-      }));
-      language.parentElement.hidden = false;
-    }
+    language.replaceChildren(...Object.entries(options.languages).map(([code, name]) => {
+      const local = native[code.split('-')[0]];
+      return new Option(local && local !== 'English' ? local + ' · ' + name : name, code);
+    }));
+    language.parentElement.hidden = false;
     updateLink();
   });
 }

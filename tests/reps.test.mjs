@@ -126,8 +126,9 @@ for (const side of [0,1]) {
     const counter = new PushupCounter(simulated);
     const events = [];
     let now = 0;
-    for (const sample of [top,high,top,low,top,{...low,clearance:null},top,
-                          {...top,clearance:.3},high,top]) {
+    const tooHigh = simulated ? high : { ...high, clearance: .8 }; // the camera is read less strictly
+    for (const sample of [top,tooHigh,top,low,top,{...low,clearance:null},top,
+                          {...top,clearance:.3},tooHigh,top]) {
       for (let i=0; i<12; i++) {
         const event = counter.update(sample.angle, now += 75, sample.clearance);
         if (event) events.push(event);
@@ -137,6 +138,17 @@ for (const side of [0,1]) {
       events,['shallow','rep','shallow','shallow']);
   }
 }
+
+// What the detector saw of a 3D athlete doing full and half push-ups.
+const seen = new PushupCounter(), calls = [];
+let when = 0;
+for (const [angle, chest] of [[83, .61], [142, .85], [96, .64], [129, .82]]) {
+  for (const step of [0, 0, 0, .5, 1, 1, 1, .5, 0, 0, 0, 0]) {
+    const event = seen.update(160 + (angle - 160) * step, when += 150, .89 + (chest - .89) * step);
+    if (event) calls.push(event);
+  }
+}
+check('full push-ups count on camera and half ones do not', [seen.count, calls.filter(c => c === 'rep').length], [2, 2]);
 
 if (failed) throw new Error(`${failed} failed`);
 say('all passed');
