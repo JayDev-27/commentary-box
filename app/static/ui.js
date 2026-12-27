@@ -1,11 +1,13 @@
 // Everything the player sees. app.js decides what happens and calls these.
 // Restyle freely: keep these function names and app.js keeps working.
 
-import { DOWN, PARTIAL } from './reps.js';
+import { DOWN, PARTIAL, ARMS, PUSH_DEPTH } from './reps.js';
 
 const $ = id => document.getElementById(id);
 
+export const pushup = document.body.classList.contains('pushup');
 export const controls = {
+  pause: $('pauseSet'), stop: $('stopSet'), mute: $('mute'),
   form: $('controls'), language: $('language'), count: $('count'), go: $('go'), talk: $('talk'),
   player: $('player'), plan: $('plan'), planFile: $('plan-file'), speed: $('sim-speed'), depth: $('sim-depth'),
 };
@@ -26,6 +28,12 @@ export function setup({ languages, targets }) {
   controls.language.replaceChildren(
     ...Object.entries(languages).map(([code, name]) => new Option(name, code)));
   controls.count.replaceChildren(...targets.map(n => new Option(n, n)));
+  if (pushup) {
+    document.querySelectorAll('[data-exercise]').forEach(el => el.textContent = 'Push-ups');
+    $('note').textContent = 'Place the camera side-on. Keep your hands and feet visible. Start with straight arms. Video stays on this device.';
+    controls.language.closest('label').hidden = true;
+    controls.talk.hidden = controls.plan.hidden = true;
+  }
   // Only accept presets available in this build of the arena.
   const preset = new URLSearchParams(location.search);
   for (const [key, select] of [['player', controls.player], ['reps', controls.count], ['lang', controls.language]]) {
@@ -37,7 +45,12 @@ export function setup({ languages, targets }) {
 // state: 'idle' | 'loading' | 'playing' | 'done'
 export function setState(state) {
   $('stage').dataset.state = state;
+  if (state === 'loading' && demoMode && simulator.hidden) showEmptyPitch();
   const busy = state === 'loading' || state === 'playing';
+  if (busy) loadDesk();
+  $('phase').textContent = {idle:'Ready', loading:'Preparing', playing:demoMode?'Demo':'Live', done:'Finished'}[state];
+  $('framing').textContent = state === 'playing' && (demoMode || !simulator.hidden) ? 'Simulated reps' : '';
+  if (state === 'loading') window.scrollTo(0,0);
   showPlayer();
   for (const el of [...cards, controls.player, controls.plan, controls.language, controls.count, controls.talk]) el.disabled = busy;
   controls.go.disabled = state === 'loading';
@@ -51,7 +64,7 @@ export function setTalking(on) {
 export function setReps(count, target) {
   const reps = $('reps'), balls = $('balls');
   const more = count > Number(reps.textContent);
-  reps.textContent = count;
+  reps.textContent = String(count).padStart(2, '0');
   reps.classList.remove('up');
   void reps.offsetWidth; // restart the animation
   reps.classList.toggle('up', more);
@@ -62,7 +75,10 @@ export function setReps(count, target) {
     ball.className = n < count ? 'in' : '';
     if (more && n === count - 1) ball.classList.add('new');
   });
-  $('target').textContent = `of ${target}`;
+  $('target').textContent = `/ ${target}`;
+  const left = Math.max(0, target - count);
+  $('remaining').textContent = left === 1 ? '1 rep remaining' : `${left} reps remaining`;
+  balls.style.setProperty('--columns', Math.max(1, Math.min(10, target)));
 }
 
 // The commentator's current line. id is the moment: start, rep_5, shallow, idle...
@@ -81,7 +97,7 @@ export function showHint(text) {
 }
 
 export function showBest(best) {
-  $('best').textContent = best ? `Your best set: ${best} squats` : '';
+  $('best').textContent = best ? `Your best set: ${best} ${pushup ? 'push-ups' : 'squats'}` : '';
 }
 
 // '3', '2', '1', 'Go!', or nothing to clear it.
@@ -103,9 +119,21 @@ export function showSimulator(on) {
 
 // The commentators in the box, who move their hands when a line is playing.
 let box;
-export function setTalkingHeads(on) { box?.talk(on); }
-if (matchMedia('(min-width: 960px)').matches) {
-  import('./boxcam.js').then(({ openBox }) => openBox($('box'))).then(opened => { box = opened; $('box').classList.add('on'); }).catch(() => {});
+export function setTalkingHeads(on) { $('wave').classList.toggle('speaking', on);
+  box?.talk(on); }
+let deskLoading = false;
+async function loadDesk() {
+  if (box || deskLoading) return;
+  deskLoading = true;
+  try {
+    const { openBox } = await import('./boxcam.js');
+    box = await openBox($('box'));
+    $('box').classList.add('on');
+  } catch {
+    // Keep captions and progress available without WebGL.
+  } finally {
+    deskLoading = false;
+  }
 }
 
 // What the AI measures next to the simulated player's true knee angle.
@@ -114,15 +142,23 @@ export function showReading(text) {
 }
 
 // Ember as soon as it is deep enough to count, white until then.
-const depthColor = angle => (angle <= DOWN ? '#ff8a3c' : angle <= PARTIAL ? '#ffd0a3' : '#ffffff');
+const depthColor = angle => (angle <= (pushup ? PUSH_DEPTH : DOWN) ? '#ff8a3c' : angle <= PARTIAL ? '#ffd0a3' : '#ffffff');
 const LIMBS = [[11, 13, 15], [12, 14, 16], [11, 23], [12, 24], [11, 12], [23, 24], [27, 31], [28, 32]];
-const LEGS = [[23, 25, 27], [24, 26, 28]]; // hip, knee, ankle
+const JOINTS = pushup ? ARMS : [[23, 25, 27], [24, 26, 28]]; // hip, knee, ankle
 const TRAIL = 14; // frames of knee movement to show
 let trails = [[], []];
 
 // Called every frame with 33 body points (x and y from 0 to 1) and the [left, right]
 // knee angles, or with nothing to clear. The camera picture is mirrored; the simulator is not.
 export function drawPose(points, angles = [null, null], picture = camera) {
+  if (!demoMode && picture === camera && $('stage').dataset.state === 'playing') {
+    const framed = points && angles.some(angle => angle !== null);
+    const label = framed ? 'In frame' : 'Find your frame';
+    if ($('framing').textContent !== label) {
+      $('framing').textContent = label;
+      $('framing').classList.toggle('ok', Boolean(framed));
+    }
+  }
   const canvas = $('pose');
   const width = picture.videoWidth ?? picture.width, height = picture.videoHeight ?? picture.height;
   if (canvas.width !== width || canvas.height !== height) {
@@ -151,13 +187,15 @@ export function drawPose(points, angles = [null, null], picture = camera) {
   for (const chain of LIMBS) line(chain.map(at), 'rgba(255,255,255,.7)', 2.5);
 
   // The leg nearer the camera is drawn last, and only it is labelled when they overlap.
-  const order = points[25].z > points[26].z ? [0, 1] : [1, 0];
-  const apart = Math.hypot(at(25)[0] - at(26)[0], at(25)[1] - at(26)[1]) > 110 * u;
+  const [left, right] = JOINTS.map(chain => chain[1]);
+  if (pushup) for (const leg of [[23,25,27],[24,26,28]]) line(leg.map(at), 'rgba(255,255,255,.7)', 2.5);
+  const order = points[left].z > points[right].z ? [0, 1] : [1, 0];
+  const apart = Math.hypot(at(left)[0] - at(right)[0], at(left)[1] - at(right)[1]) > 110 * u;
   for (const side of order) {
     const angle = angles[side];
     const trail = trails[side];
     if (angle === null) { trail.length = 0; continue; }
-    const [hip, knee, ankle] = LEGS[side].map(at);
+    const [hip, knee, ankle] = JOINTS[side].map(at);
     const color = depthColor(angle);
     trail.push(knee);
     if (trail.length > TRAIL) trail.shift();
@@ -190,4 +228,430 @@ export function drawPose(points, angles = [null, null], picture = camera) {
     g.fillStyle = color;
     g.fillText(`${Math.round(angle)}°`, x, y);
   }
+}
+
+const demoMode = new URLSearchParams(location.search).has('demo');
+$('stage').classList.toggle('practice', demoMode);
+const expand = $('expand');
+expand.hidden = !document.fullscreenEnabled;
+expand.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+document.addEventListener('fullscreenchange', () => {
+  expand.title = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+  expand.setAttribute('aria-label',expand.title);
+});
+
+export function showPause(paused) {
+  const label = paused ? 'Resume set' : 'Pause set';
+  controls.pause.title = label;
+  controls.pause.setAttribute('aria-label', label);
+  controls.pause.textContent = paused ? '▶' : 'Ⅱ';
+  $('phase').textContent = paused ? 'Paused' : demoMode ? 'Demo' : 'Live';
+}
+
+// Draw a single frame before any athlete is added. Reuse it across demo sets.
+let emptyPitch;
+function showEmptyPitch() {
+  emptyPitch ??= import('./simulator.js')
+    .then(({ createSimulator }) => createSimulator($('poster')))
+    .then(pitch => pitch.frame(0))
+    .catch(() => { emptyPitch = null; });
+}
+
+// Count supported exercises and preview the rest.
+export function chooseWorkout() {
+  const menu = $('workouts'), lineup = $('lineup');
+  const pairs = [
+    [['squat', 'woman', 'Squats', 1.25], ['pushup', 'man', 'Push-ups', -1.45]],
+    [['lunge', 'man', 'Lunges', 1.25], ['jack', 'woman', 'Jumping jacks', -0.1]],
+    [['pullup', 'man', 'Pull-ups', 0.15], ['skip', 'woman', 'Skipping', -0.25]],
+  ];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let page = 0, stadium, picked;
+  const index = n => (n + pairs.length) % pairs.length;
+  function destination(move, who) {
+    if (!['squat','pushup'].includes(move)) return '/movements?move=' + move + '&who=' + who;
+    const set = new URL(location.href);
+    set.searchParams.set('workout', move);
+    if (move === 'pushup') set.pathname = '/arena';
+    return set.pathname + set.search;
+  }
+  function show() {
+    lineup.innerHTML = pairs[page].map(([move, who, title]) => `
+      <a class="workout" href="${destination(move, who)}">
+        <img src="/static/people/${move}.webp" alt="">
+        <strong>${title}</strong><span>${page === 0 ? 'Start set' : '3D preview'} →</span>
+      </a>`).join('');
+    $('pairIndex').innerHTML = pairs.map((_, i) => `<i class="${i === page ? 'active' : ''}"></i>`).join('');
+    menu.classList.remove('moving');
+    lineup.inert = false;
+  }
+  function shift(direction) {
+    if (menu.classList.contains('moving') || picked) return;
+    page = index(page + direction);
+    if (!stadium || calm.matches) {
+      stadium?.snap(page);
+      show();
+      return;
+    }
+    lineup.inert = true;
+    menu.classList.add('moving');
+    stadium.glide(page, show);
+  }
+  $('previousPair').onclick = () => shift(-1);
+  $('nextPair').onclick = () => shift(1);
+  document.addEventListener('keydown', e => {
+    if (picked) { if (e.key === 'Escape') closeSetup(); return; }
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      shift(e.key === 'ArrowRight' ? 1 : -1);
+    }
+  });
+  show();
+  function fallback() {
+    stadium = null;
+    show();
+    $('workoutGround')?.remove();
+    menu.classList.remove('ready'); menu.classList.add('staticPreview');
+  }
+  workoutGround(pairs, calm, fallback).then(view => {
+    view.snap(page);
+    stadium = view;
+    menu.classList.add('ready');
+  }).catch(fallback);
+  const panel = $('workoutSetup'), player = $('pickedPlayer'), language = $('pickedLanguage');
+  const reps = $('pickedCount'), proceed = $('openWorkout');
+  const config = fetch('/api/config').then(r => r.ok ? r.json() : null).catch(() => null);
+  function updateLink() {
+    if (!picked) return;
+    const url = new URL(picked.href);
+    url.searchParams.set(page ? 'who' : 'player', player.value);
+    if (!reps.parentElement.hidden) url.searchParams.set('reps', reps.value);
+    if (!language.parentElement.hidden) url.searchParams.set('lang', language.value);
+    proceed.href = url.href;
+  }
+  const voice = new Audio(), sample = $('sampleVoice');
+  const native = { hi: 'हिन्दी', en: 'English', bn: 'বাংলা', gu: 'ગુજરાતી', kn: 'ಕನ್ನಡ',
+    mr: 'मराठी', pa: 'ਪੰਜਾਬੀ', ta: 'தமிழ்', te: 'తెలుగు' };
+  function stopSample() {
+    voice.pause();
+    sample.textContent = '▶';
+    sample.setAttribute('aria-label', 'Play voice sample');
+    $('sampleError').textContent = '';
+  }
+  voice.onended = stopSample;
+  sample.onclick = async () => {
+    if (!voice.paused) return stopSample();
+    const code = language.value.split('-')[0];
+    voice.src = '/static/voices/' + code + '.mp3';
+    $('sampleError').textContent = '';
+    sample.textContent = 'Ⅱ';
+    sample.setAttribute('aria-label', 'Pause voice sample');
+    try { await voice.play(); }
+    catch (error) {
+      if (error.name === 'AbortError') return;
+      stopSample();
+      $('sampleError').textContent = 'Sample unavailable';
+    }
+  };
+  window.addEventListener('pagehide', stopSample);
+  const preview = $('setupCamera'), previewBox = $('previewBox');
+  let previewRequest = 0;
+  function stopPreview() {
+    previewRequest++;
+    preview.srcObject?.getTracks().forEach(track => track.stop());
+    preview.srcObject = null;
+    preview.hidden = previewBox.hidden = true;
+  }
+  $('closePreview').onclick = stopPreview;
+  window.addEventListener('pagehide', stopPreview);
+  $('pitchChoices').addEventListener('click', async event => {
+    // Me can already be selected when the setup opens.
+    if (event.target.value !== 'me' || demoMode || page || preview.srcObject) return;
+    const request = ++previewRequest;
+    previewBox.hidden = false;
+    $('previewStatus').textContent = 'Waiting for camera permission…';
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      if (request !== previewRequest) return stream.getTracks().forEach(track => track.stop());
+      preview.srcObject = stream;
+      stream.getVideoTracks()[0].onended = () => {
+        if (request === previewRequest) stopPreview();
+      };
+      await preview.play();
+      if (request !== previewRequest) return;
+      $('previewStatus').textContent = '';
+      preview.hidden = false;
+    } catch {
+      if (request !== previewRequest) return;
+      stopPreview();
+      previewBox.hidden = false;
+      $('previewStatus').textContent = 'Camera unavailable. Check permission and tap Me to retry.';
+    }
+  });
+  panel.addEventListener('change', e => {
+    if (e.target.name === 'pitchChoice') {
+      if (e.target.value !== 'me') stopPreview();
+      player.value = e.target.value;
+      stadium?.setPlayer(player.value);
+    }
+    if (e.target.name === 'repChoice') reps.value = e.target.value;
+    if (e.target === language) stopSample();
+    $('cameraTips').hidden = player.value !== 'me' || $('meLabel').textContent === 'Demo';
+    updateLink();
+  });
+  function closeSetup() {
+    if (!picked) return;
+    stopSample();
+    stopPreview();
+    panel.hidden = true;
+    menu.classList.remove('focused');
+    stadium?.select(null);
+    picked.focus({ preventScroll: true });
+    picked = null;
+  }
+  $('backToPairs').onclick = closeSetup;
+  lineup.addEventListener('click', async event => {
+    const link = event.target.closest('a.workout');
+    if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey ||
+        event.altKey || event.shiftKey || !stadium || picked) return;
+    event.preventDefault();
+    const side = [...lineup.children].indexOf(link);
+    const [move, who, title] = pairs[page][side];
+    picked = link;
+    stadium.select(page * 2 + side);
+    menu.classList.add('focused');
+    $('pickedTitle').textContent = title;
+    player.replaceChildren(new Option('3D man', 'man'), new Option('3D woman', 'woman'));
+    if (!page) player.prepend(new Option(move === 'squat' && demoMode ? 'Demo' : 'Me, on camera', 'me'));
+    player.value = page ? who : 'me';
+    const number = page * 2 + side;
+    $('pickedIndex').textContent = '0' + (number + 1) + ' / 06';
+    $('pickedMuscles').textContent = ['Thighs & glutes', 'Chest, shoulders & arms', 'Legs & balance',
+      'Full body & cardio', 'Back & arms', 'Calves & cardio'][number];
+    $('meLabel').textContent = move === 'squat' && demoMode ? 'Demo' : 'Me';
+    for (const radio of $('pitchChoices').querySelectorAll('input')) {
+      radio.parentElement.hidden = !!page && radio.value === 'me';
+      radio.checked = radio.value === player.value;
+    }
+    $('cameraTips').open = false;
+    $('cameraTips').hidden = !!page || (move === 'squat' && demoMode);
+    $('framingTip').textContent = move === 'squat' ? 'Stand side-on with your whole body in view, including your feet.' :
+      'Place the camera side-on. Keep your hands and feet in view and start with straight arms.';
+    language.parentElement.hidden = reps.parentElement.hidden = true;
+    proceed.textContent = page ? 'Open 3D preview →' : 'Enter the Arena →';
+    updateLink();
+    panel.hidden = false;
+    panel.scrollTop = 0;
+    $('backToPairs').focus({ preventScroll: true });
+    if (page) return;
+    const options = await config;
+    if (!options || picked !== link) return;
+    reps.replaceChildren(...options.targets.map(n => new Option(n, n)));
+    $('repChoices').replaceChildren(...options.targets.map(n => {
+      const label = document.createElement('label'), input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'repChoice';
+      input.value = n;
+      input.checked = String(n) === reps.value;
+      label.append(input, String(n));
+      return label;
+    }));
+    reps.parentElement.hidden = false;
+    if (move === 'squat') {
+      language.replaceChildren(...Object.entries(options.languages).map(([code, name]) => {
+        const local = native[code.split('-')[0]];
+        return new Option(local && local !== 'English' ? local + ' · ' + name : name, code);
+      }));
+      language.parentElement.hidden = false;
+    }
+    updateLink();
+  });
+}
+
+async function workoutGround(pairs, calm, fallback) {
+  const [T, { makeGround, makeRenderer }, { makeAthlete }] = await Promise.all([
+    import('three'), import('./ground.js'), import('./person.js'),
+  ]);
+  const canvas = document.createElement('canvas');
+  canvas.id = 'workoutGround';
+  canvas.setAttribute('aria-hidden', 'true');
+  const mobile = matchMedia('(pointer: coarse), (max-width: 700px)').matches;
+  const renderer = makeRenderer(canvas, { antialias: !mobile });
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 1, 0.08, 400);
+  const ground = makeGround(renderer, scene, { crowd: mobile ? 2 : 4, blades: mobile ? 12000 : 42000, box: false });
+  if (mobile) ground.sun.shadow.mapSize.set(1024, 1024);
+  const athletes = await Promise.all(pairs.flat().map(async ([move, who, , turn]) => {
+    const athlete = await makeAthlete(who, { hair: mobile ? 0.22 : 0.45, detail: mobile ? 0.45 : 0.65 });
+    athlete.group.rotation.y = turn;
+    athlete.still(move, 0.32);
+    scene.add(athlete.group);
+    return athlete;
+  }));
+  const focus = new T.Vector3(), menu = $('workouts');
+  let page = 0, glide = null, cheer = null, previous = 0, frame;
+  let selected = null, zoom = 0, zoomFrom = 0, zoomStart = 0, closing = false;
+  let yaw = 0, pitch = 0, targetYaw = 0, targetPitch = 0, drag;
+  // Borrow a rig from a different pair while the setup panel is open.
+  // The original keeps time, including pauses and alternating lunge legs.
+  let alternate = null;
+  function setPlayer(who) {
+    if (alternate) {
+      const { rig, move, t } = alternate;
+      rig.still(move, t, rig.done);
+      rig.group.visible = false;
+      alternate = null;
+    }
+    if (selected !== null && who !== 'me' && who !== athletes[selected].who) {
+      const rig = athletes.find((a, i) => a.who === who && Math.floor(i / 2) !== page);
+      alternate = { rig, move: rig.move, t: rig.t };
+    }
+    if (calm.matches) draw(performance.now());
+  }
+  const reset = $('resetOrbit');
+  const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
+  function front() {
+    targetYaw = yaw - wrap(yaw);
+    targetPitch = 0;
+    if (calm.matches) draw(performance.now());
+  }
+  reset.onclick = front;
+  menu.onpointerdown = e => {
+    if (e.button || !e.isPrimary || glide || selected !== null || e.target.closest('a,button,select,label')) return;
+    menu.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    menu.classList.add('orbiting');
+  };
+  menu.onpointermove = e => {
+    if (drag?.id !== e.pointerId) return;
+    targetYaw -= (e.clientX - drag.x) * Math.PI / Math.min(innerWidth * 0.7, 550);
+    targetPitch = T.MathUtils.clamp(targetPitch + (e.clientY - drag.y) * 0.005, -0.065, 0.85);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    if (calm.matches) draw(performance.now());
+  };
+  menu.onlostpointercapture = () => {
+    drag = null;
+    menu.classList.remove('orbiting');
+  };
+  function draw(now) {
+    const dt = Math.min(0.07, (now - previous) / 1000);
+    previous = now;
+    const t = glide ? T.MathUtils.clamp((now - glide.start) / glide.duration, 0, 1) : 0;
+    const pan = glide ? (glide.to - page) * T.MathUtils.smootherstep(t, 0, 1) : 0;
+    const damping = calm.matches ? 1 : 1 - Math.exp(-dt * 14);
+    yaw += (targetYaw - yaw) * damping;
+    pitch += (targetPitch - pitch) * damping;
+    menu.classList.toggle('reverseView', Math.cos(yaw) < 0);
+    reset.textContent = Math.abs(wrap(yaw)) + Math.abs(pitch) > 0.025 ? '↺ Reset view' : '↔ Drag to rotate';
+    const narrow = innerWidth <= 700 || innerWidth <= innerHeight;
+    const height = Math.max(4.48, (narrow ? 4.02 : 5.1) / camera.aspect);
+    const width = height * camera.aspect, step = Math.min(14, width * 1.04);
+    const x = (page - 1 + pan) * step;
+    const z = -13;
+    const progress = calm.matches ? 1 : T.MathUtils.clamp((now - zoomStart) / 1050, 0, 1);
+    if (selected !== null) {
+      zoom = T.MathUtils.lerp(zoomFrom, closing ? 0 : 1, T.MathUtils.smootherstep(progress, 0, 1));
+      if (closing && progress === 1) selected = null;
+    }
+    for (const [i, athlete] of athletes.entries()) {
+      const slot = Math.floor(i / 2);
+      athlete.group.visible = slot === page || (glide !== null && Math.abs(slot - page - pan) < 1.05);
+      if (!athlete.group.visible) continue;
+      const side = i % 2 ? 1 : -1;
+      athlete.group.position.set((slot - 1) * step + side * width * (narrow ? 0.25 : 0.2), 0, z);
+      if (selected !== null && selected !== i && zoom > 0.45) {
+        athlete.group.visible = false;
+        continue;
+      }
+      // Face forward during the close-up without restarting the rep.
+      const turn = pairs[slot][i % 2][3];
+      athlete.group.rotation.y = i === selected ? turn * (1 - zoom) : turn;
+      if (!calm.matches) athlete.update(dt);
+    }
+    if (alternate) {
+      const original = athletes[selected], { rig } = alternate;
+      original.group.visible = false;
+      rig.group.visible = true;
+      rig.group.position.copy(original.group.position);
+      rig.group.rotation.copy(original.group.rotation);
+      rig.still(original.move, original.t, original.done);
+    }
+    const p = cheer === null ? 0 : T.MathUtils.clamp((now - cheer) / 1050, 0, 1);
+    if (p === 1) cheer = null;
+    const y = height * (narrow ? 0.13 : 0.20);
+    const distance = height / (2 * Math.tan(camera.fov * Math.PI / 360));
+    const radius = distance * (1 + 0.12 * Math.sin(Math.PI * t)) + Math.abs(Math.sin(yaw)) * width * 0.19;
+    const flat = radius * Math.cos(pitch);
+    const subject = selected === null ? null : athletes[selected];
+    const cx = T.MathUtils.lerp(x, subject?.group.position.x ?? x, zoom);
+    const cy = T.MathUtils.lerp(y, selected === 1 ? 0.4 : selected === 4 ? 1.3 : selected === 3 || selected === 5 ? 1.18 : 1, zoom);
+    const portrait = innerWidth <= 700 || innerWidth <= innerHeight;
+    const closeHeight = Math.max(selected === 4 ? 3.55 : 2.95, (portrait ? 2.28 : 4.25) / camera.aspect);
+    const range = T.MathUtils.lerp(flat, distance * closeHeight / height, zoom);
+    camera.position.set(cx + Math.sin(yaw) * flat, cy + Math.sin(pitch) * radius + zoom * 0.4,
+      z + Math.cos(yaw) * range);
+    camera.lookAt(cx, cy, z);
+    if (zoom) camera.setViewOffset(innerWidth, innerHeight, portrait ? 0 : innerWidth * 0.23 * zoom,
+      portrait ? innerHeight * 0.225 * zoom : 0, innerWidth, innerHeight);
+    else if (camera.view?.enabled) camera.clearViewOffset();
+    focus.set(cx, 0.85, z);
+    ground.look(focus, camera.position);
+    ground.crowd.uniforms.wave.value = cheer === null ? 0 : Math.PI - 0.85 + p * 1.7;
+    ground.tick(calm.matches ? 3 : now / 1000, camera, canvas.height);
+    renderer.render(scene, camera);
+    if (glide && t >= 1) {
+      const { to, done } = glide;
+      page = to;
+      glide = null;
+      done();
+    }
+  }
+  function tick(now) {
+    if (calm.matches || renderer.getContext().isContextLost()) return;
+    if (glide || drag || (selected !== null && zoom !== 1) || cheer !== null || Math.abs(targetYaw - yaw) + Math.abs(targetPitch - pitch) > 0.001 || now - previous >= 32) draw(now);
+    frame = requestAnimationFrame(tick);
+  }
+  function resize() {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1 : 1.35));
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    draw(performance.now());
+  }
+  function restart() {
+    if (calm.matches && glide) glide.start = -glide.duration;
+    cancelAnimationFrame(frame);
+    resize();
+    frame = requestAnimationFrame(tick);
+  }
+  canvas.addEventListener('webglcontextlost', () => {
+    cancelAnimationFrame(frame);
+    window.removeEventListener('resize', resize);
+    calm.removeEventListener('change', restart);
+    fallback();
+  });
+  window.addEventListener('resize', resize);
+  calm.addEventListener('change', restart);
+  document.body.prepend(canvas);
+  restart();
+  return {
+    snap(next) { page = next; glide = null; cheer = null; draw(performance.now()); },
+    glide(to, done) {
+      front();
+      glide = { start: performance.now(), duration: Math.abs(to - page) > 1 ? 1650 : 1250, to, done };
+    },
+    setPlayer,
+    select(id) {
+      if (alternate) setPlayer('me');
+      closing = id === null;
+      zoomFrom = zoom;
+      zoomStart = performance.now();
+      if (!closing) {
+        selected = id;
+        cheer = zoomStart;
+      }
+      front();
+    },
+  };
 }

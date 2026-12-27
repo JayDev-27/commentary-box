@@ -1,4 +1,4 @@
-import { SquatCounter, kneeAngle, kneeAngles } from './reps.js';
+import { simulatorCounter, PushupCounter, pushupFrame, SquatCounter, kneeAngle, kneeAngles } from './reps.js';
 import { loadPose } from './pose.js';
 import * as ui from './ui.js';
 import * as report from './report.js';
@@ -12,11 +12,22 @@ const IDLE_MS = 7000;
 const NUDGE_GAP_MS = 10000; // never nag more often than this
 const SPEECH_MS = 8000; // longest recording
 const VOICE_MS = 20000; // longest recording of the player's voice; it normally stops itself
-const BEST_KEY = 'commentary-box-best';
+const { pushup } = ui;
+const Counter = pushup ? PushupCounter : SquatCounter;
+const BEST_KEY = pushup ? 'commentary-box-pushup-best' : 'commentary-box-best';
 // ?demo=1 plays a pretend set: no camera, no API key, no sound.
-const DEMO = new URLSearchParams(location.search).has('demo');
+const DEMO = !pushup && new URLSearchParams(location.search).has('demo');
 
 const speaker = new AudioContext();
+const output = speaker.createGain();
+output.connect(speaker.destination);
+ui.controls.mute.addEventListener('click', () => {
+  const muted = output.gain.value !== 0;
+  if (muted && pushup) silence();
+  output.gain.value = muted ? 0 : 1;
+  ui.controls.mute.setAttribute('aria-pressed', String(muted));
+  ui.controls.mute.title = muted ? 'Unmute commentary' : 'Mute commentary';
+});
 let playing; // the clip being heard now
 let game; // the set in progress, or null
 let recorder;
@@ -41,6 +52,7 @@ async function api(path, options) {
 }
 
 function silence() {
+  if (pushup) window.speechSynthesis?.cancel();
   playing?.stop();
   playing = undefined;
   ui.setTalkingHeads(false);
@@ -58,10 +70,17 @@ function call(id) {
 function say(id, text, clip) {
   ui.showLine(text, id);
   silence();
+  if (pushup && output.gain.value && window.speechSynthesis) {
+    const speech = new SpeechSynthesisUtterance(text);
+    speech.lang = 'en-IN';
+    speech.onstart = () => ui.setTalkingHeads(true);
+    speech.onend = speech.onerror = () => ui.setTalkingHeads(false);
+    window.speechSynthesis.speak(speech);
+  }
   if (!clip) return;
   playing = speaker.createBufferSource();
   playing.buffer = clip;
-  playing.connect(speaker.destination);
+  playing.connect(output);
   const clipPlaying = playing;
   clipPlaying.finished = new Promise(done => clipPlaying.addEventListener('ended', () => { clipPlaying.over = true; done(); }));
   playing.start();
@@ -95,6 +114,17 @@ async function askForSet(set) {
 }
 
 async function loadCues(target) {
+  if (pushup) {
+    const cues = [
+      { id: 'start', text: 'Straight arms first. Lower, then press up.' },
+      { id: 'idle', text: 'Ready for the next push-up?' },
+      { id: 'shallow', text: 'Lower your chest closer to the floor. That one didn’t count.' },
+    ];
+    for (let n = 1; n <= target; n++) {
+      cues.push({ id: 'rep_' + n, text: n === target ? 'Set complete!' : n === 1 ? 'First push-up!' : n + ' push-ups!' });
+    }
+    return cues;
+  }
   if (DEMO) return (await import('./demo.js')).demoCues(target);
   const { cues } = await askForSet({ language: language.value, target, best: getBest() });
   return Promise.all(cues.map(async cue => ({ ...cue, clip: await decode(cue.audio) })));
@@ -102,7 +132,7 @@ async function loadCues(target) {
 
 async function openCamera(session) {
   const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } })
-    .catch(() => { throw new Error('Allow the camera so we can count your squats.'); });
+    .catch(() => { throw new Error('Allow the camera so we can count your reps.'); });
   if (game !== session) return stream.getTracks().forEach(t => t.stop());
   session.stream = stream;
   ui.camera.srcObject = stream;
@@ -120,7 +150,7 @@ function beep(go) {
     volume.gain.linearRampToValueAtTime(loud, now + 0.008);
     volume.gain.setValueAtTime(loud, now + length * 0.6);
     volume.gain.exponentialRampToValueAtTime(0.0001, now + length);
-    tone.connect(volume).connect(speaker.destination);
+    tone.connect(volume).connect(output);
     tone.start(now);
     tone.stop(now + length);
   }
@@ -140,8 +170,9 @@ async function countdown(session) {
 
 async function openSimulator() {
   const who = player.value;
-  simulator ??= import('./simulator.js')
-    .then(({ createSimulator }) => createSimulator(ui.simulator))
+  simulator ??= (pushup
+    ? import('./demo.js').then(m => m.createPushupSimulator(ui.simulator))
+    : import('./simulator.js').then(m => m.createSimulator(ui.simulator)))
     .catch(error => { simulator = undefined; throw error; });
   const sim = await simulator;
   await sim.show(who);
@@ -175,7 +206,7 @@ async function choosePlayer() {
 
 function setSimulation() {
   simulator?.then(sim => {
-    sim.options.seconds = Number(speed.max) + Number(speed.min) - Number(speed.value); // right is faster
+    sim.options.seconds = game?.paused ? Infinity : Number(speed.max) + Number(speed.min) - Number(speed.value); // right is faster
     sim.options.depth = depth.value === 'mixed' ? 'mixed' : Number(depth.value);
   }).catch(() => {});
 }
@@ -183,7 +214,7 @@ function setSimulation() {
 async function start() {
   callIn.hangUp();
   const target = Number(count.value);
-  const session = game = { target, cues: new Map(), counter: new SquatCounter(), reps: 0, lastNudge: 0, simulated: simulated() };
+  const session = game = { target, cues: new Map(), counter: new Counter(), reps: 0, lastNudge: 0, simulated: simulated() };
   interview = null;
   report.hide();
   umpire.hide();
@@ -200,25 +231,31 @@ async function start() {
     speaker.resume();
     const [cues, pose, sim] = await Promise.all([
       loadCues(target),
-      DEMO ? null : loadPose().catch(() => { throw new Error('Could not load the squat counter. Check your internet.'); }),
-      DEMO ? null : session.simulated ? openSimulator() : openCamera(session),
+      DEMO || session.simulated ? null : loadPose().catch(() => { throw new Error('Could not load the rep counter. Check your internet.'); }),
+      session.simulated ? openSimulator() : DEMO ? null : openCamera(session),
     ]);
     if (game !== session) return;
     session.cues = new Map(cues.map(cue => [cue.id, cue]));
     ui.setState('playing');
-    if (!DEMO) {
+    if (sim || !DEMO) {
       session.sim = sim;
+      // Keep the visual pose overlay optional for simulated sets.
+      if (sim) loadPose().then(detector => {
+        if (game === session) session.overlay = detector;
+      }).catch(() => {});
       sim?.open();
       setSimulation();
       watch(session, pose);
     }
     if (!await countdown(session)) return;
     session.lastMove = performance.now();
-    session.counter = new SquatCounter(); // forget any warm-up squats
+    session.counter = sim ? simulatorCounter(pushup) : new Counter();
     session.live = true;
+    ui.controls.pause.disabled = false;
+    ui.showPause(false);
     sim?.begin();
     call('start');
-    if (DEMO) session.timer = setInterval(() => onRep(performance.now()), 1800);
+    if (DEMO && !sim) session.timer = setInterval(() => { if (!session.paused) onRep(performance.now()); }, 1800);
   } catch (error) {
     if (game !== session) return;
     stop('idle');
@@ -232,15 +269,35 @@ function watch(session, pose) {
   const step = () => {
     if (game !== session) return;
     const now = performance.now();
+    if (session.paused) return requestAnimationFrame(step);
     const frame = session.sim ? now : ui.camera.currentTime;
     if (frame !== lastFrame) {
       lastFrame = frame;
-      const seen = pose.detectForVideo(picture, now);
-      const angle = kneeAngle(seen.worldLandmarks[0]);
-      ui.drawPose(seen.landmarks[0], kneeAngles(seen.worldLandmarks[0]), picture);
-      if (session.sim && angle !== null) ui.showReading(`Knee: AI sees ${Math.round(angle)}°, really ${Math.round(session.sim.knee)}°`);
-      ui.showHint(angle === null ? 'Step back so I can see your legs.' : '');
-      const event = session.live ? session.counter.update(angle, now) : null;
+      let angle, clearance;
+      if (session.sim) {
+        if (pushup) clearance = session.sim.clearance;
+        angle = pushup ? session.sim.elbow : session.sim.knee;
+        if (session.overlay) {
+          try {
+            const seen = session.overlay.detectForVideo(picture, now);
+            const world = seen.worldLandmarks[0];
+            ui.drawPose(seen.landmarks[0], pushup ? pushupFrame(world).angles : kneeAngles(world), picture);
+          } catch {
+            session.overlay = null;
+            ui.drawPose();
+          }
+        }
+        ui.showReading(`${pushup ? 'Elbow' : 'Knee'}: ${Math.round(angle)}°`);
+      } else {
+        const seen = pose.detectForVideo(picture, now);
+        const world = seen.worldLandmarks[0];
+        const reading = pushup ? pushupFrame(world) : null;
+        clearance = reading?.clearance;
+        angle = pushup ? reading.angle : kneeAngle(world);
+        ui.drawPose(seen.landmarks[0], pushup ? reading.angles : kneeAngles(world), picture);
+        ui.showHint(pushup ? reading.hint : angle === null ? 'Step back so I can see your legs.' : '');
+      }
+      const event = session.live ? session.counter.update(angle, now, clearance) : null;
       if (event === 'rep') onRep(now);
       if (event === 'shallow') {
         session.lastMove = now;
@@ -273,13 +330,17 @@ function onRep(now) {
   const spoken = language.value;
   const { squats } = game.counter;
   stop('done', false);
+  if (pushup) {
+    ui.showHint(`${target} push-ups completed${sim ? ' in simulation' : ''}.`);
+    return;
+  }
   if (mine) {
     report.offer({ language: spoken, target, best: oldBest });
     diary.add(target, spoken);
     coach.finished(target);
   }
   umpire.offer(spoken, squats);
-  if (sim) return ui.showReading(`The AI counted ${target} full squats.`);
+  if (sim) return ui.showReading(`Simulation complete: ${target} full squats.`);
   const question = cues.get('interview');
   const lastLine = playing;
   if (!question || !lastLine) return;
@@ -298,6 +359,7 @@ function inviteAnswer(problem = '') {
 }
 
 function stop(state, quiet = true) {
+  ui.controls.pause.disabled = true;
   clearInterval(game?.timer);
   game?.sim?.halt();
   ui.showCountdown();
@@ -518,6 +580,23 @@ player.addEventListener('change', choosePlayer);
 speed.addEventListener('input', setSimulation);
 depth.addEventListener('change', setSimulation);
 
+ui.controls.stop.addEventListener('click', () => {
+  if (game) stop('idle');
+});
+ui.controls.pause.addEventListener('click', () => {
+  if (!game?.live) return;
+  game.paused = !game.paused;
+  if (game.paused) {
+    if (pushup && !game.sim) game.counter.resetMotion();
+    silence();
+    ui.showCountdown();
+  } else {
+    game.lastMove = performance.now();
+  }
+  if (game.sim) setSimulation();
+  ui.showPause(game.paused);
+});
+
 form.addEventListener('submit', event => {
   event.preventDefault();
   if (game) stop('idle'); else start();
@@ -531,18 +610,22 @@ talk.addEventListener('click', () => {
 
 const config = await api('/api/config');
 ui.setup(config);
-umpire.setup(fetchReview, speakReview);
-if (config.calls) callIn.setup(aboutPlayer, clearTheLine);
-diary.setup(takeNote);
-if (!DEMO) {
-  myVoice.setup(takeVoice, config.languages);
-  coach.setup(askCoach, ({ message, audio }, current) => speakNext('coach', message, audio, current), playToday);
+if (pushup) {
+  if (new URLSearchParams(location.search).has('demo') && !simulated()) player.value = 'man';
+} else {
+  umpire.setup(fetchReview, speakReview);
+  if (config.calls) callIn.setup(aboutPlayer, clearTheLine);
+  diary.setup(takeNote);
+  if (!DEMO) {
+    myVoice.setup(takeVoice, config.languages);
+    coach.setup(askCoach, ({ message, audio }, current) => speakNext('coach', message, audio, current), playToday);
+  }
+  report.setup(config.friend_languages);
 }
-report.setup(config.friend_languages);
 ui.setReps(0, count.value);
 ui.showBest(getBest());
 ui.setState('idle');
 if (simulated()) choosePlayer(); // the browser remembered it after a reload
 count.addEventListener('change', () => ui.setReps(0, count.value));
 if (DEMO) ui.showHint('Demo: pretend squats and sample lines.');
-else if (!config.key_set) ui.showHint('No API key yet. Add SARVAM_API_KEY to .env and restart, or open /?demo=1.');
+else if (!pushup && !config.key_set) ui.showHint('No API key yet. Add SARVAM_API_KEY to .env and restart, or open /?demo=1.');
