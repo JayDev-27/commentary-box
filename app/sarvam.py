@@ -1,6 +1,7 @@
 """Everything that talks to Sarvam.
 
 build_set:    Sarvam 105B writes a set's commentary, Bulbul voices it.
+makes_sense:  Prism reads whatever was written first, and gibberish is written again.
 read_command: Saaras hears a spoken command, Sarvam Prism decides what it means.
 interview:    all four. Saaras hears the athlete's answer after the set, Prism
               judges the mood, 105B replies in character and Bulbul says it.
@@ -17,6 +18,7 @@ import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
+from sarvamai.core.api_error import ApiError
 
 # Language code: (name for the writer, Bulbul v4 Flash voice).
 # Hindi and English have real sports voices. Listen before changing the others.
@@ -38,6 +40,7 @@ FRIEND_LANGUAGES = {
     "od-IN": "Odia",
 }
 TARGETS = (10, 15, 20)
+TRIES = 3  # how often to ask again for lines we cannot use
 MIN_TARGET, MAX_TARGET = 5, 30  # a workout plan may ask for any number between these
 PLAN_SECONDS = 60  # longest wait for Document AI
 PLAN_FIELDS = {
@@ -93,13 +96,13 @@ def plan_cues(target, best):
     cues = {
         "start": (None, "The athlete walks out and is about to begin. Welcome them."),
         "shallow": (None, "That squat was not deep enough. Tease them kindly to go lower."),
-        "idle": (None, "The athlete has stopped for a breather. Coax them back."),
+        "idle": (None, "The athlete is resting between squats. Tell them to come back when ready."),
         "rep_1": (1, "First squat done. Off the mark!"),
     }
     for rep, event in (
-        (target // 2, f"Halfway: {target // 2} of {target} done."),
-        (target * 3 // 4, f"{target * 3 // 4} of {target} done, the chase is on, pressure building."),
-        (target - 1, "Just one squat left. Last-ball tension."),
+        (target // 2, f"Halfway there! {target // 2} squats done."),
+        (target * 3 // 4, f"{target * 3 // 4} squats done, the chase is on, pressure building."),
+        (target - 1, "Only 1 squat left. Last-ball tension."),
     ):
         cues[f"rep_{rep}"] = (rep, event)
     cues[f"rep_{target}"] = (
@@ -126,15 +129,49 @@ def mostly_latin(text):
     return sum(c.isascii() for c in letters) * 4 > len(letters) * 3
 
 
-def write(client, system, prompt, keys, **options):
-    """Have a model (Sarvam 105B unless told otherwise) write one line for each key, with one retry.
+def mixes_scripts(text):
+    """Whether two Indian alphabets appear together, such as an Odia letter in a Punjabi word."""
+    letters = (c for c in text if unicodedata.category(c)[0] in "LM")
+    return len({unicodedata.name(c, "?").split()[0] for c in letters if not c.isascii()} - {"LATIN"}) > 1
 
-    Now and then it rambles past the token limit, which cuts off the JSON.
+
+def makes_sense(client, text, language):
+    """Whether this is real language. Now and then 105B writes Punjabi letters that spell nothing.
+
+    Real commentary scored 0.64 or more in all nine languages, gibberish 0.05.
     """
     try:
-        return write_once(client, system, prompt, keys, **options)
-    except BadScript:
-        return write_once(client, system, prompt, keys, **options)
+        real = client.decisions.create(
+            model="sarvam-prism",
+            state=text,
+            questions={
+                "real": {
+                    "type": "noul",
+                    "instructions": f"Is this real {LANGUAGES[language][0]} that a native speaker would "
+                    "understand? English words mixed in are fine. Answer no if the words are made up "
+                    "or make no sense.",
+                },
+            },
+        ).answers["real"].noul
+    except (ApiError, httpx.TransportError):
+        return True  # a missing check must not cost the player their commentary
+    return real >= 0.4
+
+
+def write(client, language, system, prompt, keys, **options):
+    """Have a model (Sarvam 105B unless told otherwise) write one line for each key.
+
+    Tries again if it rambles past the token limit, which cuts off the JSON, or writes gibberish.
+    """
+    for _ in range(TRIES):
+        try:
+            lines = write_once(client, system, prompt, keys, **options)
+        except BadScript:
+            continue
+        text = "\n".join(lines.values())
+        if not mixes_scripts(text) and makes_sense(client, text, language):
+            return lines
+    raise BadScript()
 
 
 def write_once(client, system, prompt, keys, model="sarvam-105b-conversations", **options):
@@ -181,7 +218,7 @@ def write_script(client, language, cues):
         f"advice except to go lower when a squat is shallow. {RULES}"
     )
     moments = "\n".join(f"{key}: {event}" for key, (_, event) in cues.items())
-    return write(client, system, moments, cues)
+    return write(client, language, system, moments, cues)
 
 
 def speak(client, text, language):
@@ -276,7 +313,7 @@ def interview(client, language, reps, question, *recording):
         f"At most 25 words, and ask nothing back. {MOODS[mood][1]} Give no exercise advice. {RULES}"
     )
     prompt = f"You asked: {question}\nThey answered: {text}"
-    reply = write(client, system, prompt, ["reply"])["reply"]
+    reply = write(client, language, system, prompt, ["reply"])["reply"]
     return {"heard": text, "mood": mood, "text": reply, "audio": speak(client, reply, language)}
 
 
@@ -306,7 +343,7 @@ def match_report(client, language, friend, target, best):
     facts = f"I finished {target} squats."
     if target > best > 0:
         facts += f" That is my new personal record. My old one was {best}."
-    lines = write(client, system, facts, ["headline", "report"])
+    lines = write(client, language, system, facts, ["headline", "report"])
     with ThreadPoolExecutor(max_workers=2) as pool:
         headline, report = pool.map(
             lambda key: translate(client, lines[key], language, friend), lines
@@ -399,7 +436,7 @@ def review(client, language, squats):
         + ("" if language == "en-IN" else " Never write it in English letters.")
     )
     for _ in range(3):
-        lines = write(client, system, what_stands_out(squats), ["verdict", "tip"], **UMPIRE)
+        lines = write(client, language, system, what_stands_out(squats), ["verdict", "tip"], **UMPIRE)
         # It sometimes writes Hindi in English letters, which Bulbul would misread.
         if language == "en-IN" or not any(map(mostly_latin, lines.values())):
             break

@@ -64,7 +64,7 @@ Nothing about our own look is final: logo, colours, layout and wording can all c
 - Try good light, bad light, a messy room and someone walking behind you.
 - Use every background option during a real set.
 - Try a laptop, an Android phone and an iPhone, in Chrome and Safari.
-- Listen to all nine languages. Punjabi sometimes comes out as nonsense.
+- Listen to all nine languages. Punjabi used to come out as nonsense now and then: Prism now checks each script first, so report any you still hear.
 - Make a live call with headphones and record a diary note.
 - Report each bug as an issue: screenshot, device, and what you did.
 

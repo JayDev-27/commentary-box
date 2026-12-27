@@ -7,13 +7,14 @@ from fastapi.testclient import TestClient
 from sarvamai.core.api_error import ApiError
 
 from app import limits, main
-from app.sarvam import MAX_TARGET, MIN_TARGET, plan_cues, what_stands_out
+from app.sarvam import MAX_TARGET, MIN_TARGET, mixes_scripts, plan_cues, what_stands_out
 
 
 class FakeSarvam:
     def __init__(self, transcript="पंद्रह स्क्वाट", language="hi-IN", target="15", mood="tired", script=None, error=None, plan=None, job="completed", note="Felt good."):
         self.stt = self.chat_call = None
         self.spoken = []
+        self.sense, self.checked = [], []  # what Prism will say about each script, then what it was asked
         self.speech_to_text = NS(transcribe=self._stt)
         self.decisions = NS(create=self._decide)
         self.chat = NS(completions_v2=self._chat)
@@ -38,6 +39,12 @@ class FakeSarvam:
         return self._heard
 
     def _decide(self, **kw):
+        if "real" in kw["questions"]:
+            self.checked.append(kw)
+            score = self.sense.pop(0) if self.sense else 0.95
+            if isinstance(score, Exception):
+                raise score
+            return NS(answers={"real": NS(noul=score)})
         if "mood" in kw["questions"]:
             return NS(answers={"mood": NS(choice=self._mood)})
         return NS(answers={"start": NS(noul=0.9), "target": NS(choice=self._target)})
@@ -103,6 +110,40 @@ def test_set_pairs_every_line_with_its_own_audio(api):
 def test_cues_never_collide(target):
     reps = [rep for rep, _ in plan_cues(target, 0).values() if rep]
     assert len(reps) == 5 and reps == sorted(set(reps)) and reps[-1] == target
+
+
+def test_gibberish_is_written_again_before_it_is_voiced(api):
+    fake = FakeSarvam()
+    fake.sense = [0.05, 0.05, 0.95]
+    assert ask(api(fake), language="pa-IN").status_code == 200
+    assert len(fake.checked) == 3 and "Punjabi" in str(fake.checked[0]["questions"])
+    assert len(fake.spoken) == 9  # one set of lines, not three
+
+
+def test_only_gibberish_is_reported_and_never_voiced(api):
+    fake = FakeSarvam()
+    fake.sense = [0.05] * 3
+    assert ask(api(fake)).status_code == 502
+    assert not fake.spoken
+
+
+@pytest.mark.parametrize("error", [ApiError(status_code=500, body="down"), httpx.ConnectTimeout("slow")])
+def test_a_broken_check_does_not_stop_the_set(api, error):
+    fake = FakeSarvam()
+    fake.sense = [error]
+    assert ask(api(fake)).status_code == 200
+
+
+@pytest.mark.parametrize("text,mixed", [
+    ("ਪନ୍ଦର ਸਕੁਐਟ", True), ("ਪੰਦਰਾਂ squats, 15!", False), ("आख़िरी गेंद!", False), ("Café squats", False),
+])
+def test_a_line_keeps_to_one_indian_alphabet(text, mixed):
+    assert mixes_scripts(text) is mixed
+
+
+def test_cues_never_say_one_number_of_another():
+    # The writer turned "5 of 10" into "five of five".
+    assert not any(" of 1" in event for _, event in plan_cues(10, 0).values())
 
 
 @pytest.mark.parametrize("best,record", [(0, False), (8, True), (10, False)])

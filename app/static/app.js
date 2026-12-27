@@ -168,6 +168,8 @@ async function start() {
   ui.setTalking(false);
   ui.setState('loading');
   ui.setReps(0, target);
+  // On a phone the menus are below the match, so bring it back into view.
+  scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   ui.showLine('');
   ui.showHint('');
   try {
