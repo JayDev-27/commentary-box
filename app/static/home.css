@@ -25,6 +25,8 @@ main{position:relative;z-index:1}
 .step{min-height:100svh;display:flex;align-items:center;padding:0 var(--edge)}
 .step.tall{min-height:130svh}
 #moves .step{min-height:85svh}
+#journey{transition:opacity .45s}
+#journey.aside{opacity:0;pointer-events:none;transition-duration:.18s}
 #stack article{min-height:52svh} /* eleven of these */
 .step>div{width:min(430px,100%);display:grid;gap:18px;justify-items:start}
 .step.right>div{margin-left:auto}

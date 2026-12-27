@@ -152,6 +152,9 @@ async function film() {
 
   const now = { at: new T.Vector3(), to: new T.Vector3(), fov: 46, wide: 0.4, side: 0, mist: 0, lift: 0 };
   const list = k => [...k.at, ...k.to, k.fov, k.wide, k.side ?? 0, k.mist ?? 0, k.lift ?? 0];
+  // Opened at a section, say "How it works" from another page: start there.
+  const section = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+  if (section) section.scrollIntoView();
   let scroll = scrollY, spot = 0, near = stops[0], ring = 0;
   function fly(y) {
     let i = stops.findLastIndex(s => s.y <= y + 0.5);
@@ -180,6 +183,45 @@ async function film() {
     stops.forEach((s, i) => { if (s.name === name) best = Math.max(best, 1 - Math.abs(spot - i) / reach); });
     return clamp01(best);
   };
+
+  // A jump down the page is one flight to the new place, not a rush past everything between.
+  const FLIGHT = 1.5, C = new T.Vector3(), A = new T.Vector3();
+  let flight = null;
+  const boxed = p => p.y > 10 && p.z > 48;
+  function leap() {
+    if (Math.abs(scrollY - scroll) < innerHeight * 3) return;
+    flight = { t: 0, at: now.at.clone(), to: now.to.clone(), fov: now.fov, wide: now.wide, side: now.side, mist: now.mist, lift: now.lift };
+    scroll = scrollY;
+  }
+  function soar(dt) {
+    if (!flight) return;
+    flight.t += Math.min(dt, 0.05) / FLIGHT;
+    if (flight.t >= 1) { flight = null; return; }
+    const k = smooth(0, 1, flight.t), end = A.copy(now.at);
+    // In and out of the commentary box through its open front, not its roof
+    C.addVectors(flight.at, end).multiplyScalar(0.5);
+    if (boxed(flight.at) !== boxed(end)) C.set(0, 14, 34);
+    now.at.copy(flight.at).multiplyScalar((1 - k) ** 2).addScaledVector(C, 2 * k * (1 - k)).addScaledVector(end, k * k);
+    now.to.lerpVectors(flight.to, now.to, k);
+    for (const n of ['fov', 'wide', 'side', 'lift']) now[n] = mix(flight[n], now[n], k);
+    now.mist = Math.max(flight.mist * (1 - smooth(0, 0.3, flight.t)), now.mist * smooth(0.6, 1, flight.t));
+  }
+  // Home and "How it works" are both on this page. The words step aside while the camera flies.
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href="/"], a[href="/#stack"]');
+    if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const hash = link.hash, words = $('#journey');
+    const arrive = () => {
+      if (location.hash !== hash) history.pushState(null, '', hash || '/');
+      if (hash) $(hash).scrollIntoView(); else scrollTo(0, 0);
+    };
+    const away = Math.abs((hash ? $(hash).getBoundingClientRect().top : -scrollY));
+    if (calm || away < innerHeight * 3) { arrive(); return; }
+    words.classList.add('aside');
+    setTimeout(arrive, 200);
+    setTimeout(() => words.classList.remove('aside'), 1150);
+  });
 
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { pointer.x = e.clientX / innerWidth - 0.5; pointer.y = e.clientY / innerHeight - 0.5; } }, { passive: true });
@@ -237,6 +279,7 @@ async function film() {
 
   // ---------- The crowd as letters and petals ----------
 
+  const flower = mandalaPoints(STACK.length, { most: 44000 }); // worked out now, so the first flight there does not stutter
   let shape = '', wave = -9, picked = 0, chosen = false, turnAt = 0;
   async function spell(index) {
     const [code, , word, family] = VOICES[index];
@@ -252,7 +295,7 @@ async function film() {
   let spelling = false;
   function shapes(dt, time) {
     const voices = amount('voices', 0.8), petals = Math.max(amount('above', 0.75), amount('ring', 1));
-    if (petals > voices && shape !== 'petals') { ground.crowd.form(mandalaPoints(STACK.length, { most: 44000 })); if (!shape) crowd.swap.value = 1; shape = 'petals'; }
+    if (petals > voices && shape !== 'petals') { ground.crowd.form(flower); if (!shape) crowd.swap.value = 1; shape = 'petals'; }
     if (voices > petals && shape !== 'word' && !spelling) { spelling = true; shape = shape === 'petals' ? 'free' : shape; spell(picked).finally(() => { spelling = false; }); }
     const wanted = Math.max(smooth(0.05, 0.75, voices), smooth(0.05, 0.6, petals));
     crowd.leave.value += (wanted - crowd.leave.value) * (1 - Math.exp(-dt * 4));
@@ -305,8 +348,10 @@ async function film() {
   const footer = $('.foot');
   function frame(dt) {
     time += dt;
+    if (!calm) leap();
     scroll = calm ? near.y ?? 0 : scroll + (scrollY - scroll) * (1 - Math.exp(-dt * 8));
     fly(calm ? scrollY : scroll);
+    soar(dt);
     if (calm) { now.at.set(...near.key.at); now.to.set(...near.key.to); Object.assign(now, { fov: near.key.fov, wide: near.key.wide, side: near.key.side ?? 0, lift: near.key.lift ?? 0 }); }
     aim(dt);
     const inBox = camera.position.y > 10 && camera.position.z > 48;

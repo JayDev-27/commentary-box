@@ -1,7 +1,7 @@
 // The nav and footer that every page shares.
 import { glass } from './glass.js';
 
-const PAGES = [['/', 'Home'], ['/movements', 'Movements'], ['/#stack', 'How it works']];
+const PAGES = [['/', 'Home'], ['/#stack', 'How it works'], ['/movements', 'Movements']];
 const REPO = 'https://github.com/JayDev-27/commentary-box';
 export const MARK = `<svg viewBox="0 0 27 33" aria-hidden="true"><path fill="currentColor" d="M0 33V14.6C0 12.7.9 11.9 2 11.2 1.6 8.7 3 6.6 5.3 6 5.700 3.900 7.700 2.700 9.800 3.100 11 2.200 12.500 1.700 13.500 0c1 1.700 2.500 2.200 3.700 3.100 2.100-.4 4.100.8 4.500 2.900 2.300.6 3.700 2.700 3.300 5.200 1.100.7 2 1.500 2 3.400V33Z"/><circle cx="13.500" cy="17.500" r="6" fill="#e2712a"/><path d="M0 25h27" stroke="#fbfbfe" stroke-width="2.200"/></svg>`;
 
@@ -32,7 +32,7 @@ document.addEventListener('keydown', event => {
 // On the home page, "How it works" lights up while you are reading it.
 const stack = here === '/' && document.querySelector('#stack');
 if (stack) {
-  const [home, , how] = nav.querySelectorAll('li a');
+  const [home, how] = nav.querySelectorAll('li a');
   new IntersectionObserver(([entry]) => {
     const [on, off] = entry.isIntersecting ? [how, home] : [home, how];
     on.setAttribute('aria-current', 'true');
