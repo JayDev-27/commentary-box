@@ -25,7 +25,7 @@ main{position:relative;z-index:1}
 .step{min-height:100svh;display:flex;align-items:center;padding:0 var(--edge)}
 .step.tall{min-height:130svh}
 #moves .step{min-height:85svh}
-#stack article{min-height:64svh} /* nine of these */
+#stack article{min-height:52svh} /* eleven of these */
 .step>div{width:min(430px,100%);display:grid;gap:18px;justify-items:start}
 .step.right>div{margin-left:auto}
 .step.wide{justify-content:center;align-items:flex-end;padding-bottom:9svh}
@@ -53,7 +53,7 @@ main{position:relative;z-index:1}
 @media (max-aspect-ratio:1/1){
   .step,.step.wide{align-items:flex-end;padding-bottom:7svh}
   #moves .step{min-height:95svh}
-  #stack article{min-height:82svh}
+  #stack article{min-height:67svh}
   .step.last{background:linear-gradient(#17122c00 calc(100% - 46svh),#17122c calc(100% - 31svh))}
   .step>div{gap:12px;width:100%;max-width:560px}
   .step h2{font-size:clamp(33px,9.4vw,60px)}

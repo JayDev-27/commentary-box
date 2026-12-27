@@ -8,10 +8,11 @@ from types import SimpleNamespace as NS
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from sarvam_managed_agents import APIConnectionError, NotFoundError, RateLimitError
 from sarvamai.core.api_error import ApiError
 from starlette.websockets import WebSocketDisconnect
 
-from app import limits, main
+from app import coach, limits, main
 from app.sarvam import MAX_TARGET, MIN_TARGET, mixes_scripts, plan_cues, what_stands_out
 
 
@@ -82,7 +83,7 @@ class FakeSarvam:
 @pytest.fixture(autouse=True)
 def fresh_day(monkeypatch):
     limits.local.clear()
-    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS", "DAILY_INTERVIEWS", "DAILY_REPORTS", "DAILY_PLANS", "DAILY_NOTES", "DAILY_REVIEWS", "DAILY_VOICES", "DAILY_READINGS", "DAILY_CALLS", "SARVAM_VOICE_AGENTS_KEY"):
+    for name in ("REDIS_URL", "DAILY_SETS", "DAILY_COMMANDS", "DAILY_INTERVIEWS", "DAILY_REPORTS", "DAILY_PLANS", "DAILY_NOTES", "DAILY_REVIEWS", "DAILY_VOICES", "DAILY_READINGS", "DAILY_WEEKS", "DAILY_CALLS", "SARVAM_VOICE_AGENTS_KEY"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -260,7 +261,7 @@ def test_a_reading_that_cannot_be_followed_just_closes(api, monkeypatch):
 
 
 def test_readings_have_a_daily_limit_and_a_known_language(api, monkeypatch):
-    monkeypatch.setenv("DAILY_READINGS", "0")
+    monkeypatch.setenv("DAILY_READINGS", "DAILY_WEEKS", "0")
     fake = FakeLive()
     client = live(api, monkeypatch, fake)
     with client.websocket_connect("/api/listen?language=hi-IN") as page:
@@ -653,3 +654,165 @@ def test_pages():
         assert 'id="walk"' in browser.get("/movements").text
         for url in ("/arena", "/?demo=1"):
             assert 'id="controls"' in browser.get(url).text
+
+
+# ---------- The team coach ----------
+
+
+REST = {"squats": 0, "sets": 0, "note": "आराम का दिन"}
+DAY = {"squats": 10, "sets": 2, "note": "आसान शुरुआत"}
+GOOD = {"message": "चलो शुरू करें", "days": [DAY, REST, DAY, DAY, REST, DAY, REST]}
+
+
+class FakeAgents:
+    """Cowork's agents: gives the prepared answers in order, repeating the last."""
+
+    def __init__(self, *answers, status="completed", owner="coach-id", error=None):
+        self.answers, self.asked, self.applied, self.sessions = list(answers) or [GOOD], [], 0, []
+        self.status, self.owner, self.error = status, owner, error
+        self.agents = NS(apply=self._apply, sessions=NS(create=self._create, get=self._get))
+
+    def _apply(self, spec):
+        self.applied += 1
+        if self.error:
+            raise self.error
+        return NS(agent=NS(id="coach-id"))
+
+    def _session(self):
+        return NS(id="01SESSIONID0", target_agent_id=self.owner, turns=NS(create=self._turn, get=self._read))
+
+    def _create(self, **kw):
+        self.sessions.append(kw)
+        return self._session()
+
+    def _get(self, session_id):
+        if session_id != "01SESSIONID0":
+            raise NotFoundError("gone")
+        return self._session()
+
+    def _turn(self, input, max_wait):
+        self.asked.append(input)
+        return NS(status=self.status, id="turn", error=None)
+
+    def _read(self, turn_id):
+        return NS(structured_output=self.answers.pop(0) if len(self.answers) > 1 else self.answers[0])
+
+
+@pytest.fixture
+def team(api, monkeypatch):
+    def _team(agents, sarvam=None):
+        monkeypatch.setattr(coach, "ready", None)
+        monkeypatch.setattr(main, "get_agents", lambda: agents)
+        return api(sarvam or FakeSarvam())
+
+    return _team
+
+
+def plan_a_week(client, **changes):
+    return client.post("/api/week", json={"language": "hi-IN", "goal": "30 a day", "best": 10, "weekday": "Sunday", **changes})
+
+
+def change_it(client, **changes):
+    return client.post("/api/week/change", json={"language": "hi-IN", "session": "01SESSIONID0", "change": "rest on Friday", "best": 10, "weekday": "Monday", "day": 2, **changes})
+
+
+def test_a_week_is_planned_and_spoken(team):
+    agents = FakeAgents()
+    plan = plan_a_week(team(agents)).json()
+    assert plan["days"] == GOOD["days"]
+    assert plan["audio"] == "audio:" + GOOD["message"]
+    assert plan["session"] == "01SESSIONID0" and plan["language"] == "hi-IN"
+    assert "30 a day" in agents.asked[0] and "Sunday" in agents.asked[0]
+
+
+def test_the_coach_never_learns_who_owns_the_key(team):
+    agents = FakeAgents()
+    client = team(agents)
+    plan_a_week(client)
+    plan_a_week(client)
+    players = [session["end_user_id"] for session in agents.sessions]
+    assert all(players) and players[0] != players[1]
+
+
+def test_the_agent_is_set_up_once(team):
+    agents = FakeAgents()
+    client = team(agents)
+    plan_a_week(client)
+    plan_a_week(client)
+    assert agents.applied == 1
+
+
+@pytest.mark.parametrize("days, says", [
+    ([DAY] * 7, "rest days"),
+    ([DAY, DAY, DAY, DAY, REST, REST, DAY], "in a row"),
+    ([{**DAY, "squats": 12}, REST, DAY, REST, DAY, REST, REST], "first training day"),
+    ([{**DAY, "sets": 3}, REST, DAY, REST, DAY, REST, REST], "2 sets"),
+    ([DAY, REST, {**DAY, "squats": 16}, REST, DAY, REST, REST], "more than 15"),
+    ([DAY, REST, {**DAY, "squats": 3}, REST, DAY, REST, REST], "fewer than 5"),
+    ([DAY, REST, {**DAY, "sets": 0}, REST, DAY, REST, REST], "both squats and sets"),
+    ([{**DAY, "note": "Easy start"}, REST, DAY, REST, DAY, REST, REST], "Hindi"),
+])
+def test_a_bad_plan_goes_back_to_the_coach(team, days, says):
+    agents = FakeAgents({"message": "चलो", "days": days}, GOOD)
+    assert plan_a_week(team(agents)).json()["days"] == GOOD["days"]
+    assert says in agents.asked[1]
+
+
+def test_a_plan_that_stays_bad_is_never_shown(team):
+    agents = FakeAgents({"message": "चलो", "days": [DAY] * 7})
+    assert plan_a_week(team(agents)).status_code == 502
+    assert len(agents.asked) == 3
+
+
+def test_gibberish_goes_back_to_the_coach(team):
+    agents, sarvam = FakeAgents(), FakeSarvam()
+    sarvam.sense = [0.05, 0.9]
+    assert plan_a_week(team(agents, sarvam)).status_code == 200
+    assert "not real Hindi" in agents.asked[1]
+
+
+def test_a_week_of_rest_is_allowed(team):
+    # The coach plans one for a player in pain.
+    agents = FakeAgents({"message": "पहले डॉक्टर से मिलें", "days": [REST] * 7})
+    assert plan_a_week(team(agents), goal="my knee hurts").status_code == 200
+
+
+def test_the_next_week_knows_how_this_one_went(team):
+    agents = FakeAgents()
+    plan_a_week(team(agents), last_week=[{"squats": 10, "sets": 2, "done": 1}, {"squats": 0, "sets": 0, "done": 0}])
+    assert "Day 1: 1 of 2 sets of 10 squats done" in agents.asked[0]
+    assert "Day 2: rest" in agents.asked[0]
+
+
+def test_a_plan_can_be_changed(team):
+    agents = FakeAgents()
+    assert change_it(team(agents)).json()["days"] == GOOD["days"]
+    assert "rest on Friday" in agents.asked[0] and "day 2" in agents.asked[0]
+    assert not agents.sessions  # the same conversation, not a new one
+
+
+def test_only_our_own_plans_can_be_changed(team):
+    assert change_it(team(FakeAgents(owner="another-agent"))).status_code == 404
+    assert change_it(team(FakeAgents()), session="01SOMEONEELSE").status_code == 404
+    assert change_it(team(FakeAgents()), session="../agents").status_code == 422
+
+
+def test_coach_trouble_is_explained(team):
+    assert plan_a_week(team(FakeAgents(status="failed"))).status_code == 502
+    assert plan_a_week(team(FakeAgents({"message": "x", "days": []}))).status_code == 502
+    assert plan_a_week(team(FakeAgents({"message": "x", "days": []}, GOOD))).status_code == 200  # asked again
+    assert plan_a_week(team(FakeAgents(error=RateLimitError("busy", status=429)))).status_code == 502
+    assert plan_a_week(team(FakeAgents(error=APIConnectionError("no answer")))).status_code == 504
+
+
+def test_weeks_have_a_daily_limit(team, monkeypatch):
+    monkeypatch.setenv("DAILY_WEEKS", "1")
+    client = team(FakeAgents())
+    assert plan_a_week(client).status_code == 200
+    assert plan_a_week(client).status_code == 429
+
+
+def test_goals_are_checked(team):
+    client = team(FakeAgents())
+    assert plan_a_week(client, goal="x").status_code == 422
+    assert plan_a_week(client, goal="x" * 201).status_code == 422

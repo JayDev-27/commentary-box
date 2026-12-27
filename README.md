@@ -2,7 +2,7 @@
 
 # Commentary Box
 
-**Do squats in front of your webcam and a cricket-style commentator calls them live, in your language.**
+**Keep a New Year fitness resolution: a coach plans your week of squats, your webcam counts them, and a cricket-style commentator calls every one live, in your language.**
 
 [Try it](https://commentary-box-uvpy.onrender.com) · [Arena](https://commentary-box-uvpy.onrender.com/arena) · [Movements](https://commentary-box-uvpy.onrender.com/movements) · [Report a bug](https://github.com/JayDev-27/commentary-box/issues/new/choose)
 
@@ -14,11 +14,19 @@
 
 </div>
 
-Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), 25 to 30 December 2026. Track: Hit the Gym. The first visit can take a minute while the server wakes.
+Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), 25 to 30 December 2026. Track: Hit the Gym. If the server was asleep, the first visit can take a minute.
 
 **Contents:** [What it does](#what-it-does) · [Built with Sarvam AI](#built-with-sarvam-ai) · [Privacy](#privacy) · [Setup](#setup) · [Put it online](#put-it-online) · [Tests](#tests) · [Project layout](#project-layout) · [Contributors](#contributors) · [Licence](#licence)
 
+## Why
+
+"I will exercise this year" is easy to say and dull to do alone at home. Most fitness apps count, and few make you want to come back, least of all in Hindi, Tamil or Punjabi. Commentary Box gives you a small plan you can keep and a crowd for every set. You need a browser and a bit of floor: no gym, watch or account.
+
 ## What it does
+
+**The team coach.** Say what you want from the new year in your own words. You get seven days of squats that start from your best set, build up gently and include rest days, in your language. Ask for changes ("I can't train on Friday"), and at the end of the week the next plan starts from how this one went. Mention pain, illness or pregnancy and it plans rest and tells you to see a doctor first.
+
+**A set.**
 
 1. Pick a language and a target of 10, 15 or 20 squats, say it ("fifteen squats, let's go"), or show a photo of your workout plan.
 2. Sarvam writes and voices the whole set's commentary before you start, so no line arrives late.
@@ -39,6 +47,7 @@ The site has three pages. **Home** is a 3D film you scroll through, from the com
 
 | Step | Sarvam product | Model |
 | -- | -- | -- |
+| Plan your week, and change it when you ask | Cowork agent, run from code with Managed Agents | agent `commentary-box-coach`, on `deepseekv4.1-flash-1017` |
 | Hear a spoken command and its language | Saaras | `saaras:v4` |
 | Decide the target and whether to start | Sarvam Prism | `sarvam-prism` |
 | Write the commentary | Sarvam 105B | `sarvam-105b-conversations` |
@@ -56,7 +65,7 @@ Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Marathi, Punjabi, 
 
 ## Privacy
 
-Your video stays on your device. These are sent to Sarvam: what you say after tapping a talk button or during a call, how many squats you did when you call, a workout plan you choose to upload, your reading, live, and a few seconds of it with each set if you choose to be your own commentator, and the depth and time of each squat when you ask the third umpire.
+Your video stays on your device. These are sent to Sarvam: your goal, the changes you ask for, your best set and how your week went if you use the coach (Sarvam keeps that conversation, without your name, so you can change the plan later), what you say after tapping a talk button or during a call, how many squats you did when you call, a workout plan you choose to upload, your reading, live, and a few seconds of it with each set if you choose to be your own commentator, and the depth and time of each squat when you ask the third umpire.
 
 Your voice recording stays in the page's memory until you reload or remove it. We do not store it, and we do not save it as a voice at Sarvam.
 
@@ -74,6 +83,8 @@ cp .env.example .env
 
 Paste your key into `.env`, never into `.env.example`, which is public. The live call is optional and needs [its own key](https://indus.sarvam.ai/samvaad/settings/api-key) in `SARVAM_VOICE_AGENTS_KEY`, plus your own agent in place of `VOICE_AGENT` in [app/sarvam.py](app/sarvam.py). Without the key, the button is hidden.
 
+The coach needs no setting up: the first plan creates its agent in your Sarvam workspace, from the instructions in [app/coach.py](app/coach.py).
+
 Then start the app and open http://localhost:8000:
 
 ```bash
@@ -86,7 +97,7 @@ No key or camera? Open http://localhost:8000/arena?demo=1 for a pretend set with
 
 [render.yaml](render.yaml) sets up a free [Render](https://render.com) web service and a small store for the daily count. In Render, choose New, then Blueprint, pick this repository and paste a Sarvam key when asked.
 
-Every visitor shares one daily limit, which resets at midnight IST: 50 sets, 100 spoken commands, 50 interviews, 50 match reports, 30 workout plans, 100 diary notes, 50 umpire reviews, 20 sets in your own voice, 60 voice recordings followed live and 10 live calls. Change it with `DAILY_SETS`, `DAILY_COMMANDS`, `DAILY_INTERVIEWS`, `DAILY_REPORTS`, `DAILY_PLANS`, `DAILY_NOTES`, `DAILY_REVIEWS`, `DAILY_VOICES`, `DAILY_READINGS` and `DAILY_CALLS`. A free server sleeps after 15 idle minutes, so the first visit after that takes about a minute.
+Every visitor shares one daily limit, which resets at midnight IST: 50 sets, 100 spoken commands, 50 interviews, 50 match reports, 30 workout plans, 100 diary notes, 50 umpire reviews, 20 sets in your own voice, 60 voice recordings followed live, 60 plans or changes from the coach and 10 live calls. Change it with `DAILY_SETS`, `DAILY_COMMANDS`, `DAILY_INTERVIEWS`, `DAILY_REPORTS`, `DAILY_PLANS`, `DAILY_NOTES`, `DAILY_REVIEWS`, `DAILY_VOICES`, `DAILY_READINGS`, `DAILY_WEEKS` and `DAILY_CALLS`. A free server sleeps after 15 idle minutes and takes about a minute to wake. During the hackathon [awake.yml](.github/workflows/awake.yml) visits ours every few minutes to prevent that; in a copy of this repository it does nothing.
 
 ## Tests
 
@@ -122,6 +133,7 @@ GitHub runs both on every push to `main`.
 | -- | -- |
 | [app/main.py](app/main.py) | The server and its routes |
 | [app/sarvam.py](app/sarvam.py) | Every call to Sarvam |
+| [app/coach.py](app/coach.py) | The team coach: its instructions, and the checks on every plan |
 | [app/limits.py](app/limits.py) | The daily limits |
 | [app/static/](app/static) | The pages, the 3D and the counting, in plain JavaScript with no build step |
 | [tests/](tests) | Tests for the server, the squat counter and following a reading |

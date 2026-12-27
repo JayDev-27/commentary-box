@@ -24,11 +24,13 @@ const LINEUP = [ // who does what, and what to say about it
   ['run', 'woman', 'Running', 'Legs, lungs, heart', 'Tall through the hips, quick light steps.'],
 ];
 const STACK = [
+  ['Cowork', 'Plans your week', 'Say what you want from the new year. An agent plans seven days of squats, and changes them when you ask.'],
   ['Document AI', 'Reads your plan', 'Show it a photo of your workout plan and it finds how many squats you owe.'],
   ['Saaras', 'Hears you', 'Say “fifteen squats, let’s go” in your language. No form to fill in.'],
   ['Prism', 'Decides', 'Turns what you said into a target. Afterwards it hears whether you are proud, tired or hurt.'],
   ['Sarvam 105B', 'Writes the call', 'The whole set is written before you start, so no line ever arrives late.'],
   ['Bulbul', 'Says it out loud', 'Voices every line, with real sports voices in Hindi and English.'],
+  ['Content Studio', 'Borrows your voice', 'Read one line aloud and your own voice calls the set, in any of nine languages.'],
   ['Token Factory', 'Umpires', 'An open model rules on your set from the depth and time of each squat.'],
   ['Sarvam Translate', 'Tells a friend', 'Puts your match report in a friend’s language. There are eleven to pick from.'],
   ['Dictate', 'Keeps the diary', 'Say how it went and it becomes a tidy note, kept on your device.'],

@@ -14,9 +14,12 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from sarvam_managed_agents import APIError as AgentError
+from sarvam_managed_agents import APIConnectionError, SarvamManagedAgents
 from sarvamai import AsyncSarvamAI, SarvamAI
 from sarvamai.core.api_error import ApiError
 
+from app.coach import NoSuchPlan, change_week, plan_week
 from app.limits import take
 from app.sarvam import (
     FRIEND_LANGUAGES,
@@ -71,11 +74,45 @@ class ReviewRequest(BaseModel):
     squats: List[Squat] = Field(min_length=1, max_length=60)
 
 
-def get_client(kind=SarvamAI):
+class DayDone(BaseModel):
+    squats: int = Field(ge=0, le=MAX_TARGET)
+    sets: int = Field(ge=0, le=3)
+    done: int = Field(ge=0, le=20)
+
+
+Weekday = Literal["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+
+class WeekRequest(BaseModel):
+    language: Literal[tuple(LANGUAGES)]
+    goal: str = Field(min_length=3, max_length=200)
+    best: int = Field(0, ge=0, le=1000)
+    weekday: Weekday
+    last_week: List[DayDone] = Field([], max_length=7)
+
+
+class ChangeRequest(BaseModel):
+    language: Literal[tuple(LANGUAGES)]
+    session: str = Field(pattern=r"^[0-9A-Za-z-]{10,64}$")
+    change: str = Field(min_length=3, max_length=200)
+    day: int = Field(1, ge=1, le=7)
+    weekday: Weekday
+    best: int = Field(0, ge=0, le=1000)
+
+
+def api_key():
     key = os.environ.get("SARVAM_API_KEY", "").strip()
     if not key:
         raise HTTPException(503, "SARVAM_API_KEY is not set. Add it to .env.")
-    return kind(api_subscription_key=key, timeout=15)  # most replies take 2 to 5 seconds
+    return key
+
+
+def get_client(kind=SarvamAI):
+    return kind(api_subscription_key=api_key(), timeout=15)  # most replies take 2 to 5 seconds
+
+
+def get_agents():
+    return SarvamManagedAgents(api_key=api_key(), timeout=15)
 
 
 def voice_key():
@@ -105,10 +142,13 @@ def call(kind, work, *args):
     except NoSquats:
         raise HTTPException(422, "I couldn't find any squats in that plan. Try a clearer photo.")
     except TimeoutError:
-        raise HTTPException(504, "Reading the plan took too long. Try again.")
+        raise HTTPException(504, "That took too long. Try again.")
+    except NoSuchPlan:
+        raise HTTPException(404, "The coach no longer has that plan. Ask for a new one.")
     except BadScript:
-        raise HTTPException(502, "The commentator lost his notes. Try again.")
-    except httpx.TransportError as error:
+        who = "The coach" if kind == "weeks" else "The commentator"
+        raise HTTPException(502, f"{who} lost the notes. Try again.")
+    except (httpx.TransportError, APIConnectionError) as error:
         log.warning("Sarvam did not answer: %r", error)
         raise HTTPException(504, "The commentator didn't answer. Try again.")
     except ApiError as error:
@@ -118,6 +158,9 @@ def call(kind, work, *args):
         if error.status_code == 402:
             raise HTTPException(503, "The commentator is out of credits.")
         raise HTTPException(502, f"Sarvam API error ({error.status_code}).")
+    except AgentError as error:
+        log.warning("Cowork agent error: %r", error)
+        raise HTTPException(502, "The coach is unavailable. Try again soon.")
 
 
 @app.middleware("http")
@@ -288,6 +331,17 @@ def plan(plan: UploadFile = File(...), language: Literal[tuple(LANGUAGES)] = For
 @app.post("/api/note")
 def note(audio: UploadFile = File(...), language: Literal[tuple(LANGUAGES)] = Form(...)):
     return call("notes", diary_note, language, *recording(audio))
+
+
+@app.post("/api/week")
+def week(request: WeekRequest):
+    last_week = [day.model_dump() for day in request.last_week]
+    return call("weeks", plan_week, get_agents(), request.language, request.goal, request.best, request.weekday, last_week)
+
+
+@app.post("/api/week/change")
+def week_change(request: ChangeRequest):
+    return call("weeks", change_week, get_agents(), request.language, request.session, request.change, request.best, request.day, request.weekday)
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

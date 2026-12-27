@@ -14,7 +14,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 KEEP_SECONDS = 2 * 24 * 60 * 60
 # What each counted action may do per day. A set costs about 65 paise, one in the
 # player's own voice up to 4 rupees, and a live call up to 11 rupees.
-DEFAULTS = {"sets": 50, "commands": 100, "interviews": 50, "reports": 50, "plans": 30, "notes": 100, "reviews": 50, "voices": 20, "readings": 60, "calls": 10}
+DEFAULTS = {"sets": 50, "commands": 100, "interviews": 50, "reports": 50, "plans": 30, "notes": 100, "reviews": 50, "voices": 20, "readings": 60, "weeks": 60, "calls": 10}
 
 local = Counter()
 

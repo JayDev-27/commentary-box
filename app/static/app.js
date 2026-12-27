@@ -6,6 +6,7 @@ import * as diary from './diary.js';
 import * as umpire from './umpire.js';
 import * as callIn from './call.js';
 import * as myVoice from './myvoice.js';
+import * as coach from './coach.js';
 
 const IDLE_MS = 7000;
 const NUDGE_GAP_MS = 10000; // never nag more often than this
@@ -275,6 +276,7 @@ function onRep(now) {
   if (mine) {
     report.offer({ language: spoken, target, best: oldBest });
     diary.add(target, spoken);
+    coach.finished(target);
   }
   umpire.offer(spoken, squats);
   if (sim) return ui.showReading(`The AI counted ${target} full squats.`);
@@ -363,15 +365,17 @@ function fetchReview({ language: spoken, squats }) {
   });
 }
 
-// The umpire waits for the commentator, and stays quiet if the player is talking or has moved on.
-async function speakReview({ verdict, tip, audio }, current) {
+// The umpire and the coach wait for the commentator, and stay quiet if the player is talking or has moved on.
+const speakReview = ({ verdict, tip, audio }, current) => speakNext('umpire', `${verdict} ${tip}`, audio, current);
+
+async function speakNext(id, text, audio, current) {
   const clip = await decode(audio);
   while (playing && !playing.over) {
     await playing.finished;
     await new Promise(done => setTimeout(done, 100)); // the interview question may follow at once
   }
   if (!current() || game || callIn.active() || recorder?.state === 'recording') return;
-  say('umpire', `${verdict} ${tip}`, clip);
+  say(id, text, clip);
 }
 
 // What a live call starts with: the language, and how the last set went.
@@ -438,6 +442,29 @@ async function takeVoice(button) {
   } finally {
     if (!game) { ui.showHint(''); ui.setTalking(false); }
   }
+}
+
+// A week from the coach, or a change to the one they made.
+function askCoach(path, body) {
+  speaker.resume();
+  return api(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      language: language.value,
+      best: getBest(),
+      weekday: new Date().toLocaleDateString('en-US', { weekday: 'long' }),
+      ...body,
+    }),
+  });
+}
+
+// Set the arena up for today's squats. The player still presses Start, so they can get in place.
+function playToday(squats) {
+  if (game) return;
+  pickCount(squats);
+  ui.showHint(`Today's set is ${squats} squats. Press Start set when you are in place.`);
+  scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
 // Phone photos are huge; Document AI only needs to read the writing.
@@ -507,7 +534,10 @@ ui.setup(config);
 umpire.setup(fetchReview, speakReview);
 if (config.calls) callIn.setup(aboutPlayer, clearTheLine);
 diary.setup(takeNote);
-if (!DEMO) myVoice.setup(takeVoice, config.languages);
+if (!DEMO) {
+  myVoice.setup(takeVoice, config.languages);
+  coach.setup(askCoach, ({ message, audio }, current) => speakNext('coach', message, audio, current), playToday);
+}
 report.setup(config.friend_languages);
 ui.setReps(0, count.value);
 ui.showBest(getBest());
