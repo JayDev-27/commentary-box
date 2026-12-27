@@ -150,10 +150,8 @@ main{max-width:1780px;padding-top:86px}
 #arenaTools{position:fixed;right:var(--edge);top:17px;z-index:22}
 #arenaTools button,#matchTools button{display:grid;place-items:center;cursor:pointer;color:var(--ink);background:#fffaf3f5;border:0;border-radius:50%;padding:0;width:46px;height:46px;min-height:0;font:700 23px system-ui}
 #arenaTools svg,#wave svg{width:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-@media(min-width:960px){
- .nav ul{position:absolute;left:50%;transform:translateX(-50%)}
- .nav .brand{background:none;backdrop-filter:none;font-size:clamp(22px,2vw,34px)}
-}
+/* Leave room beside the bar for the sound and full screen buttons */
+.nav{right:calc(var(--edge) + 114px)}
 #ground{grid-template-columns:1fr;justify-items:center;gap:16px}
 #rail{width:min(100%,570px);padding:clamp(20px,3vw,42px);border-radius:32px;background:#fbfbfbee;box-shadow:0 22px 60px #16172b22;gap:16px;backdrop-filter:blur(18px)}
 .setTitle{text-align:center}
@@ -209,7 +207,6 @@ body:has(#stage:is([data-state=playing],[data-state=loading])) main{padding-bott
 #balls li.in{background:#ffa96a}
 #stage[data-state=done] #picture{height:32svh;min-height:160px}
 @media(max-width:959px){
- .nav{right:calc(var(--edge) + 110px)}
  #arenaTools{gap:5px}
  #arenaTools button{width:38px;height:38px}
  #wave{display:none}
@@ -424,7 +421,7 @@ body.choosing .nav{right:var(--edge)}
 
 #workouts.focused{cursor:default;background:linear-gradient(90deg,transparent 40%,#12142c33)}
 #workouts.focused > :not(#workoutSetup){display:none}
-#workoutSetup{position:absolute;right:6.5%;top:52%;transform:translateY(-50%);width:min(40%,460px);max-height:90dvh;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;padding:clamp(20px,3.6vh,36px) clamp(22px,2.35vw,38px);border:1px solid #fffc;border-radius:28px;background:linear-gradient(120deg,#fff6e9,#faf0e2);box-shadow:0 20px 55px #16172b42,0 3px 6px #35160d29;text-align:left;font:600 17px/1.2 var(--sans);color:var(--ink)}
+#workoutSetup{position:absolute;right:6.5%;top:calc(50% + 34px);transform:translateY(-50%);width:min(40%,460px);max-height:calc(100dvh - 92px);overflow:auto;touch-action:pan-y;overscroll-behavior:contain;padding:clamp(20px,3.6vh,36px) clamp(22px,2.35vw,38px);border:1px solid #fffc;border-radius:28px;background:linear-gradient(120deg,#fff6e9,#faf0e2);box-shadow:0 20px 55px #16172b42,0 3px 6px #35160d29;text-align:left;font:600 17px/1.2 var(--sans);color:var(--ink)}
 #workoutSetup:not([hidden]){display:grid;gap:clamp(10px,1.85vh,19px)}
 #workoutSetup:before,#workoutSetup:after{content:"";pointer-events:none;position:absolute;top:0;left:0;width:17%;aspect-ratio:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cpath d='M0 78Q0 65 12 62Q10 45 26 42Q25 26 41 26Q45 10 62 12Q65 1 78 0' stroke='%23eaa664' opacity='.5' stroke-width='3' fill='none'/%3E%3C/svg%3E") center/contain no-repeat}
 #workoutSetup:after{left:auto;right:0;transform:scaleX(-1)}
@@ -469,7 +466,7 @@ body.choosing .nav{right:var(--edge)}
  #workoutSetup:not([hidden]){animation:openSetup .55s .4s both}
  @keyframes openSetup{from{opacity:0;translate:30px 0}to{opacity:1;translate:0 0}}
 }
-@media(max-width:960px){#workoutSetup{top:55%;max-height:80dvh;right:3%;width:45%;padding:20px}}
+@media(max-width:960px){#workoutSetup{right:3%;width:45%;padding:20px}}
 @media(max-width:700px),(max-aspect-ratio:1/1){
  #workoutSetup{top:auto;bottom:1%;left:3%;width:94%;transform:none;padding:12px 18px;max-height:52dvh;border-radius:22px;font-size:15px}
  #workoutSetup:not([hidden]){gap:8px}

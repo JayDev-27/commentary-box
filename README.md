@@ -37,11 +37,11 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 7. Ask the third umpire: see how deep and how quick every squat was, and hear a ruling and one tip.
 8. Call the commentator: a live conversation of up to 3 minutes about your training. Interrupt any time and switch language as you talk. It knows how your last set went.
 
-**No camera?** In the [Arena](https://commentary-box-uvpy.onrender.com/arena), choose the 3D man or the 3D woman. They squat on our ground and the same AI watches the picture and counts. You can change the speed and depth, walk around the athlete, and compare the knee angle the AI sees with the real one.
+**No camera?** In the [Arena](https://commentary-box-uvpy.onrender.com/arena), choose the 3D man or the 3D woman. They do the set on our ground, and their own joint angles are counted by the same rules as yours. You can change the speed and depth, and walk around the athlete.
 
 <img src="docs/knee.jpg" width="840" alt="A 3D athlete standing side-on while the site measures the angle of the knee">
 
-The site has three pages. **Home** is a 3D film you scroll through, from the commentary box down to the pitch. **Movements** lets you walk round a man and a woman doing seven exercises. **Arena** is where you do a set. Only squats are counted today.
+The site has three pages. **Home** is a 3D film you scroll through, from the commentary box down to the pitch. **Movements** lets you walk round a man and a woman doing seven exercises. **Arena** is where you do a set: squats, called live by Sarvam, or push-ups, counted by your elbows, your body line and how low your chest gets. Push-up lines are short, in English, and use your browser's own voice for now.
 
 ## Built with Sarvam AI
 

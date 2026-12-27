@@ -54,7 +54,7 @@ export async function openBox(canvas) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== Math.round(w * 1.5) || canvas.height !== Math.round(h * 1.5)) {
       renderer.setPixelRatio(1.5); renderer.setSize(w, h, false);
-      camera.aspect = w / h; camera.fov = 2 * Math.atan(0.24 / camera.aspect) * 180 / Math.PI; camera.updateProjectionMatrix();
+      camera.aspect = w / h; camera.fov = 2 * Math.atan(0.24 / Math.min(camera.aspect, 1.9)) * 180 / Math.PI; camera.updateProjectionMatrix();
     }
     man.set(commentator('man', { clock, seed: 0, partner: -1 }), dt);
     woman.set(commentator('woman', { clock: clock * 0.6, seed: 2.3, partner: 1 }), dt);
