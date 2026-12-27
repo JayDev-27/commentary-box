@@ -9,6 +9,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--haze);scroll-padding-top:90px}
+#stack{scroll-margin-top:-90px}
 body{margin:0;color:var(--ink);font:400 18px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
 h1,h2,h3,p,ol,ul,dl,dd,figure{margin:0;padding:0}
 ol,ul{list-style:none}
@@ -25,16 +26,33 @@ a{color:inherit}
 .pill.light:hover:enabled,a.pill.light:hover{background:#fff;color:var(--indigo)}
 .pill:disabled{opacity:.5;cursor:default}
 
-/* Nav */
-.nav{position:fixed;inset:14px var(--edge) auto;z-index:20;display:flex;align-items:center;gap:6px;pointer-events:none;view-transition-name:nav}
-.nav>*{pointer-events:auto;transition:translate .35s,visibility .35s}
-.nav.away>*{translate:0 -80px;visibility:hidden}
-.brand{display:flex;align-items:center;gap:11px;margin-right:auto;min-height:50px;padding:0 20px 0 14px;margin-left:-14px;border-radius:99px;background:#ffffffd4;backdrop-filter:blur(14px);font:400 23px/1 var(--serif);letter-spacing:-.015em;text-decoration:none}
+/* Nav: a bar of liquid glass (glass.js bends the light). A lens glides to the link you tap. */
+.nav{--spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1.004 83.8%,1);
+  position:fixed;inset:11px var(--edge) auto;z-index:20;display:flex;align-items:center;gap:8px;max-width:1240px;height:56px;margin:auto;padding:0 6px 0 18px;transition:translate .35s,visibility .35s}
+.nav.away{translate:0 -90px;visibility:hidden}
+.nav a{text-decoration:none;white-space:nowrap}
+.nav>*{position:relative}
+.nav .sheet{position:absolute;inset:0;border-radius:20px;background:linear-gradient(#ffffffa6,#ffffff80);backdrop-filter:blur(16px) saturate(1.8) brightness(1.06);box-shadow:0 14px 34px -16px #16172b66,0 1px 3px #16172b14}
+/* The rim, brightest where the pointer is */
+.nav .sheet::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:radial-gradient(180px 90px at var(--at,20%) 0,#fff,#fff0),linear-gradient(170deg,#fffffff2,#ffffff40 38%,#ffffff26 62%,#ffffffcc);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.optics{position:absolute;width:0;height:0}
+.brand{display:flex;align-items:center;gap:11px;margin-right:auto;font:400 23px/1 var(--serif);letter-spacing:-.015em}
 .brand svg{width:27px;height:33px;flex:none}
-.nav ul{display:flex;padding:4px;border-radius:99px;background:#ffffffd4;backdrop-filter:blur(14px)}
-.nav li a{display:flex;align-items:center;min-height:42px;padding:3px 18px 0;border-radius:99px;font-weight:500;font-size:17px;text-decoration:none;transition:background .2s}
-.nav li a:hover{background:var(--haze)}
-.nav li a[aria-current]{background:var(--ink);color:#fff}
+.brand span{padding-top:3px}
+.nav ul{display:flex;margin-right:6px;touch-action:none;user-select:none}
+.nav li a:hover{color:var(--indigo)}
+.nav li a{transition:color .2s;display:flex;align-items:center;height:44px;padding:1px 17px 0;border-radius:99px;color:var(--ink);font-weight:500;font-size:17px;-webkit-touch-callout:none}
+.lens{position:absolute;left:0;top:0;border-radius:99px;pointer-events:none;opacity:0;background:linear-gradient(#ffffff1f,#ffffff05);backdrop-filter:brightness(1.13) saturate(1.2);box-shadow:inset 0 1px 1px #fff,inset 0 -1px 1px #ffffffa6,inset 0 0 9px #ffffff8c,0 5px 14px -5px #16172b52,0 0 0 .5px #16172b12;will-change:transform,width}
+.lens.ready{transition:opacity .25s}
+.lens.on{opacity:1}
+.go{display:flex;align-items:center;height:44px;padding:3px 22px 0;border-radius:15px;background:linear-gradient(#2a2c4d,var(--ink) 60%);box-shadow:inset 0 1px .5px #ffffff59,inset 0 -1px .5px #ffffff1f,0 6px 14px -7px #16172b99;color:#fff;font-weight:500;font-size:17px;transition:scale .55s var(--spring),background .2s}
+.go b{font-weight:inherit}
+.go:hover{background:var(--indigo);scale:1.035}
+.go:active{scale:.96}
+.menu{display:none;width:48px;height:48px;padding:0;border:0;border-radius:13px;background:none;color:inherit;cursor:pointer}
+.menu i{position:absolute;left:14px;width:20px;height:2px;border-radius:2px;background:currentColor;transition:translate .5s var(--spring),rotate .5s var(--spring)}
+.menu i:first-child{top:19px}.menu i:last-child{top:27px}
+.open .menu i:first-child{translate:0 4px;rotate:45deg}.open .menu i:last-child{translate:0 -4px;rotate:-45deg}
 
 /* Footer: a painted ground with our name setting behind the hills */
 .foot{position:relative;z-index:3;height:min(70svh,42vw);min-height:440px;overflow:hidden;background:var(--dawn);color:var(--ink)}
@@ -49,13 +67,25 @@ a{color:inherit}
 .foot .bar a:hover{text-decoration-color:currentColor}
 .foot h2{position:absolute;opacity:0;pointer-events:none}
 
+@media (max-width:920px){
+  .brand{font-size:20px;gap:9px}
+  .nav li a{padding:1px 14px 0}
+  .go{padding:3px 18px 0}
+}
 @media (max-width:700px){
   body{font-size:17px}
-  .nav{inset:8px 12px auto}
-  .brand{font-size:16.5px;gap:7px;margin-left:0;padding:0 13px 0 11px;white-space:nowrap}
+  .nav{inset:8px 10px auto;height:54px;gap:2px;padding:0 3px 0 13px}
+  .brand{font-size:18px;gap:8px}
   .brand svg{width:22px;height:27px}
-  .nav li a{padding:3px 11px 0;font-size:15.5px}
-  .nav li:first-child{display:none}
+  .go{height:42px;padding:3px 15px 0;font-size:16px}
+  .go span{display:none}
+  .go b{display:block}
+  .go b::first-letter{text-transform:uppercase}
+  .menu{display:block}
+  .nav ul{position:absolute;inset:calc(100% + 6px) 0 auto;display:grid;margin:0;padding:8px;border-radius:24px;background:#fbfbfeeb;backdrop-filter:blur(20px);isolation:isolate;box-shadow:inset 0 1px 1px #fff,0 18px 40px -16px #16172b73;transform-origin:100% 0;scale:.86;opacity:0;visibility:hidden;transition:opacity .18s,scale .3s,visibility .18s}
+  .nav.open ul{scale:1;opacity:1;visibility:visible;transition:opacity .18s,scale .6s var(--spring),visibility 0s}
+  .nav li a{height:52px;padding:3px 18px 0;font-size:19px}
+  .lens{z-index:-1;background:linear-gradient(#e4e8fb,#dfe4fb)}
   .foot{height:62svh}
   .foot .bar{font-size:15px;gap:4px 18px}
   .foot .bar p{width:100%}

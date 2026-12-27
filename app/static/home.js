@@ -5,6 +5,7 @@ import { SUN, makeGround, makeRenderer, mandalaPoints, takeSeat, wordPoints } fr
 import { commentator } from './moves.js';
 import { makeAthlete, makePerson } from './person.js';
 import { makeFinish } from './finish.js';
+import { goLive } from './monitors.js';
 
 const $ = s => document.querySelector(s);
 const clamp01 = x => Math.max(0, Math.min(1, x));
@@ -133,7 +134,14 @@ async function film() {
     return athlete;
   };
   const seated = Promise.all([seat('man', -1), seat('woman', 1)]);
+  let monitors = null;
   seated.then(async () => {
+    // The set they are calling, live on their two screens
+    const [man, woman] = await Promise.all(['man', 'woman'].map(who => makeAthlete(who, { hair: phone ? 0.35 : 0.6, detail: 0.6 })));
+    monitors = goLive(renderer, scene, ground, [
+      { athlete: man, face: ground.screens.left, turn: 0.85, count: 6 },
+      { athlete: woman, face: ground.screens.right, turn: -0.85, count: 8 },
+    ]);
     const squatter = await place('squatter', 'woman', 'squat', WOMAN, Math.PI / 2);
     squatter.speed = 0.72;
     const turns = { pushup: Math.PI / 2, skip: 0.5, pullup: -0.25, jack: 0.12, lunge: Math.PI / 2 - 0.25, run: Math.PI / 2 - 0.3 };
@@ -308,6 +316,7 @@ async function film() {
       person.group.visible = inBox;
       if (inBox) person.set(commentator(who, { clock: calm ? 3 : time * (speaking === who ? 1.5 : speaking ? 0.35 : 0.8), seed, partner }), dt);
     }
+    if (inBox) monitors?.(dt, calm);
     for (const name of ['squatter', ...LINEUP.map(l => l[0])]) {
       const athlete = people[name];
       if (!athlete) continue;

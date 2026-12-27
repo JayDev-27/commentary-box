@@ -134,7 +134,7 @@ function painted(w, h, draw) {
   return t;
 }
 
-const SANS = '"Anek Latin", system-ui, sans-serif';
+export const SANS = '"Anek Latin", system-ui, sans-serif';
 const BOARDS = [ // the models the app runs on, in our own lettering
   ['Saaras', 'hears you', '#ffffff', '#16172b'], ['Sarvam 105B', 'writes the call', '#3b35b8', '#ffffff'], ['Bulbul', 'says it out loud', '#ffffff', '#16172b'],
   ['Prism', 'decides', '#e2712a', '#ffffff'], ['Voice Agents', 'take your call', '#ffffff', '#16172b'], ['Document AI', 'reads your plan', '#16172b', '#ffffff'],
@@ -451,14 +451,18 @@ function makeBox(scene) {
   desk.absarc(0, 3.2, 3.42, Math.PI * 1.5 + 0.62, Math.PI * 1.5 - 0.62, true);
   const top = new T.Mesh(new T.ExtrudeGeometry(desk, { depth: 0.05, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 3, curveSegments: 40 }), new T.MeshPhysicalMaterial({ map: walnut(), roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.5 }));
   top.rotation.x = Math.PI / 2;
-  const skirt = new T.Mesh(new T.ExtrudeGeometry(desk, { depth: 0.7, bevelEnabled: false, curveSegments: 40 }), wood);
+  // The front of the desk is a panel under its far edge, which leaves room for their legs.
+  const panel = new T.Shape();
+  panel.absarc(0, 3.2, 4.2, Math.PI * 1.5 - 0.62, Math.PI * 1.5 + 0.62, false);
+  panel.absarc(0, 3.2, 3.84, Math.PI * 1.5 + 0.62, Math.PI * 1.5 - 0.62, true);
+  const skirt = new T.Mesh(new T.ExtrudeGeometry(panel, { depth: 0.7, bevelEnabled: false, curveSegments: 40 }), wood);
   skirt.rotation.x = Math.PI / 2; skirt.scale.set(0.99, 0.99, 1);
   const deskAt = new T.Group();
   deskAt.add(top, skirt); skirt.position.y = -0.06;
   deskAt.position.set(0, floor + 0.76, front + 1.05 + 1.0);
   deskAt.scale.z = 1;
   top.castShadow = top.receiveShadow = true;
-  const brass = new T.Mesh(new T.ExtrudeGeometry(desk, { depth: 0.018, bevelEnabled: false, curveSegments: 40 }), new T.MeshStandardMaterial({ color: 0xd8a05c, metalness: 0.9, roughness: 0.3 }));
+  const brass = new T.Mesh(new T.ExtrudeGeometry(panel, { depth: 0.018, bevelEnabled: false, curveSegments: 40 }), new T.MeshStandardMaterial({ color: 0xd8a05c, metalness: 0.9, roughness: 0.3 }));
   brass.rotation.x = Math.PI / 2; brass.position.y = -0.16; brass.scale.set(0.9925, 0.9925, 1);
   deskAt.add(brass);
   // Screens showing the score, and desk microphones
@@ -474,6 +478,7 @@ function makeBox(scene) {
     const screen = new T.Group();
     const face = new T.Mesh(new T.PlaneGeometry(0.62, 0.385), new T.MeshBasicMaterial({ map: score, color: 0xd8d8d8, fog: false })), shell = new T.Mesh(new T.BoxGeometry(0.65, 0.415, 0.03), dark);
     face.position.z = 0.017; screen.add(shell, face);
+    (box.userData.screens ??= {})[e < 0 ? 'left' : 'right'] = face; // as the commentators see them
     const foot = new T.Mesh(new T.CylinderGeometry(0.02, 0.03, 0.2, 12), metal); foot.position.y = -0.25; screen.add(foot);
     screen.position.set(e * 1.86, floor + 1.09, front + 1.72); screen.rotation.set(-0.12, -e * 0.5, 0);
     box.add(screen);
@@ -486,12 +491,15 @@ function makeBox(scene) {
     box.add(mic);
     // A chair
     const chair = new T.Group();
-    const seat = new T.Mesh(new T.CapsuleGeometry(0.2, 0.1, 6, 20), dark); seat.scale.set(1.15, 0.22, 1); seat.rotation.y = Math.PI / 2; seat.position.y = 0.44;
+    const seat = new T.Mesh(new T.CapsuleGeometry(0.2, 0.1, 6, 20), dark); seat.scale.set(1.15, 0.32, 1); seat.rotation.y = Math.PI / 2; seat.position.y = 0.39;
     const rest = new T.Shape(); rest.absarc(0, 0, 0.27, 0, Math.PI, false); rest.lineTo(-0.24, -0.16); rest.lineTo(0.24, -0.16);
     const cushion = new T.Mesh(new T.ExtrudeGeometry(rest, { depth: 0.035, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 4, curveSegments: 24 }), dark);
     cushion.position.set(0, 0.72, 0.235); cushion.rotation.x = 0.1; cushion.scale.set(0.86, 0.72, 1);
-    const stem = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.4, 12), metal); stem.position.y = 0.22;
-    chair.add(seat, cushion, stem);
+    const stem = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.42, 16), metal); stem.position.y = 0.14;
+    const base = new T.Mesh(new T.LatheGeometry([[0.215, 0], [0.21, 0.01], [0.06, 0.022], [0.035, 0.04], [0, 0.045]].map(p => new T.Vector2(...p)), 40), metal); base.position.y = -0.08;
+    const spine = new T.Mesh(new T.CapsuleGeometry(0.02, 0.26, 4, 12), dark); spine.position.set(0, 0.52, 0.262); spine.rotation.x = 0.1; spine.scale.x = 1.7;
+    chair.add(seat, cushion, stem, base, spine);
+    chair.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
     chair.position.set(e * 0.86, floor + 0.08, BOX.seat);
     box.add(chair);
   }
@@ -590,11 +598,11 @@ export function makeGround(renderer, scene, { crowd = 4, blades = 110000, box = 
   makeArcade(scene, TOP);
   const people = makeCrowd(scene, crowd);
   const lawn = makeField(scene, blades);
-  if (box) makeBox(scene);
+  const screens = box ? makeBox(scene).userData.screens : null;
 
   const focus = new T.Vector3();
   const ground = {
-    crowd: people, sun, bounce, focus,
+    crowd: people, sun, bounce, focus, screens,
     // Where to keep the shadows sharp and the grass tall.
     look(at, from) {
       focus.copy(at);
