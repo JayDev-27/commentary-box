@@ -1,6 +1,6 @@
 // Run with: node tests/reps.test.mjs
 // On a Mac without Node, see the README.
-import { SquatCounter, angleAt, kneeAngle } from '../app/static/reps.js';
+import { simulatorCounter, PushupCounter, pushupFrame, SquatCounter, angleAt, kneeAngle } from '../app/static/reps.js';
 
 let failed = 0;
 const say = globalThis.console?.log ?? globalThis.print;
@@ -18,11 +18,11 @@ function perform(angles, msPerMove = 700, counter = new SquatCounter()) {
   for (let i = 1; i < angles.length; i++) {
     for (let t = 0; t < msPerMove; t += frame) {
       const angle = angles[i - 1] + (angles[i] - angles[i - 1]) * (t / msPerMove);
-      const event = counter.update(angle, (now += frame));
+      const event = counter.update(angle, (now += frame), .45);
       if (event) events.push(event);
     }
     for (let k = 0; k < 6; k++) {
-      const event = counter.update(angles[i], (now += frame));
+      const event = counter.update(angles[i], (now += frame), .45);
       if (event) events.push(event);
     }
   }
@@ -55,6 +55,88 @@ const body = [];
 check('hidden leg is ignored', Math.round(kneeAngle(body)), 180);
 check('no legs visible', kneeAngle([]), null);
 check('no landmarks', kneeAngle(undefined), null);
+
+// A high plank and bent elbows, using MediaPipe's downward-positive y axis.
+function plank(degrees, side = 0) {
+  const points = [];
+  const half = degrees * Math.PI / 360;
+  const y = -.6 * Math.sin(half);
+  const arm = [p(0, y), p(.3 * Math.cos(half), y / 2), p(0, 0)];
+  const leg = [p(.55, y * .6), p(.95, y * .3), p(1.35, 0)];
+  [11,13,15,23,25,27].forEach((index, i) => { points[index + side] = [...arm, ...leg][i]; });
+  return points;
+}
+for (const side of [0,1]) {
+  const angles = [175,85,175,120,175,90,175].map(a => pushupFrame(plank(a, side)).angle);
+  check('push-ups on side ' + side, perform(angles,700,new PushupCounter()),
+    { events: ['rep','shallow','rep'], count: 2 });
+}
+check('no push-up from bottom start', perform([80,175],700,new PushupCounter()).count, 0);
+check('no push-up without extension', perform([175,80,145],700,new PushupCounter()).count, 0);
+check('no push-up from a quick flick', perform([175,80,175],100,new PushupCounter()).count, 0);
+const hidden = plank(175);
+hidden[15].visibility = .1;
+check('hidden wrist',pushupFrame(hidden).angle,null);
+const upright = plank(175);
+upright[27] = p(0,1);
+check('standing arm bends ignored', pushupFrame(upright).angle,null);
+const sag = plank(90);
+sag[23] = p(.55,.25);
+check('bent plank ignored',pushupFrame(sag).angle,null);
+check('no push-up landmarks',pushupFrame().angle,null);
+const pushLost = new PushupCounter();
+for (let i=0; i<30; i++) pushLost.update(i < 5 ? 175 : 80, i*40, .45);
+pushLost.update(null,1800);
+for (let i=0; i<10; i++) pushLost.update(175, 1900+i*40, .45);
+check('tracking loss discards the unfinished push-up',pushLost.count,0);
+
+for (const pushup of [false, true]) {
+  const simulated = simulatorCounter(pushup);
+  const events = [];
+  let stamp = 0;
+  for (const bottom of [70, 118, 70]) {
+    for (const angle of [174, 165, 145, 130, bottom, bottom, bottom, 130, 145, 165, 174, NaN]) {
+      const event = simulated.update(angle, stamp += 100, .45);
+      if (event) events.push(event);
+    }
+  }
+  check('3D ' + (pushup ? 'push-ups' : 'squats') + ' recover from invalid frames',
+    [events, simulated.count], [['rep', 'shallow', 'rep'], 2]);
+}
+
+// Identical elbow bends, different heights: a vertical forearm brings
+// the shoulder down while a diagonal forearm can leave the torso high.
+function lowPlank(side) {
+  const points = plank(90, side);
+  points[11+side] = p(0,-.3);
+  points[13+side] = p(.3,-.3);
+  points[15+side] = p(.3,0);
+  points[23+side] = p(.55,-.18);
+  points[25+side] = p(.95,-.09);
+  return points;
+}
+for (const side of [0,1]) {
+  const top = pushupFrame(plank(175, side));
+  const high = pushupFrame(plank(90, side));
+  const low = pushupFrame(lowPlank(side));
+  check('chest clearance distinguishes equal bends ' + side,
+    [Math.round(high.angle),Math.round(low.angle),high.clearance > .5,low.clearance <= .5],
+    [90,90,true,true]);
+  for (const simulated of [false,true]) {
+    const counter = new PushupCounter(simulated);
+    const events = [];
+    let now = 0;
+    for (const sample of [top,high,top,low,top,{...low,clearance:null},top,
+                          {...top,clearance:.3},high,top]) {
+      for (let i=0; i<12; i++) {
+        const event = counter.update(sample.angle, now += 75, sample.clearance);
+        if (event) events.push(event);
+      }
+    }
+    check('same-frame chest and elbow depth, side ' + side + ', sim ' + simulated,
+      events,['shallow','rep','shallow','shallow']);
+  }
+}
 
 if (failed) throw new Error(`${failed} failed`);
 say('all passed');

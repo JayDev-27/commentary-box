@@ -38,7 +38,10 @@ export function kneeAngle(landmarks) {
 }
 
 export class SquatCounter {
-  constructor() {
+  constructor(up = UP, down = DOWN, smoothing = SMOOTHING) {
+    this.smoothing = smoothing;
+    this.up = up;
+    this.down = down;
     this.count = 0;
     this.smooth = null;
     this.standing = false; // true once we have seen the person upright
@@ -49,19 +52,21 @@ export class SquatCounter {
   }
 
   // Feed one frame. Returns 'rep', 'shallow' or null.
-  update(angle, now) {
-    if (angle === null) return null;
+  update(angle, now, depthOK = true) {
+    if (!Number.isFinite(angle)) return null;
     this.smooth = this.smooth === null
       ? angle
-      : this.smooth + SMOOTHING * (angle - this.smooth);
+      : this.smooth + this.smoothing * (angle - this.smooth);
 
-    if (this.smooth < UP) {
+    if (this.smooth < this.up) {
       if (this.standing) {
         this.standing = false;
         this.tracking = true;
+        this.reachedDepth = false;
         this.leftStandingAt = now;
         this.lowest = this.smooth;
       }
+      if (this.tracking && depthOK && this.smooth <= this.down) this.reachedDepth = true;
       this.lowest = Math.min(this.lowest, this.smooth);
       return null;
     }
@@ -71,10 +76,108 @@ export class SquatCounter {
     this.tracking = false;
     if (!moved || now - this.leftStandingAt < MIN_REP_MS) return null;
     if (this.lowest > PARTIAL) return null;
-    const counted = this.lowest <= DOWN;
+    const counted = this.reachedDepth;
     this.squats.push({ angle: this.lowest, seconds: (now - this.leftStandingAt) / 1000, counted });
     if (!counted) return 'shallow';
     this.count += 1;
     return 'rep';
   }
+}
+
+// A side-on high plank keeps the shoulders, hips and ankles roughly in line.
+// Measure each visible side independently so an occluded arm cannot dilute depth.
+export const ARMS = [[11, 13, 15], [12, 14, 16]];
+export const PUSH_DEPTH = 100;
+const visible = p => p && (p.visibility ?? 1) >= MIN_VISIBILITY &&
+  [p.x, p.y, p.z].every(Number.isFinite);
+
+// Signed upper-torso clearance above the wrist-to-ankle support line.
+// Both landmarks sit above the physical floor. Use arm lengths, not absolute
+// metres, and project along the support line to compensate for camera pitch.
+export const MAX_CHEST_HEIGHT = 0.5;
+const distance = (a,b) => Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z);
+function chestHeight(shoulder, elbow, wrist, hip, ankle, up) {
+  const arm = distance(shoulder, elbow) + distance(elbow, wrist);
+  const dx = ankle.x - wrist.x, dz = ankle.z - wrist.z;
+  const span = dx*dx + dz*dz;
+  if (span < .16 || arm < .1) return null;
+  const chest = axis => shoulder[axis] * .75 + hip[axis] * .25;
+  const t = ((chest('x') - wrist.x)*dx + (chest('z') - wrist.z)*dz) / span;
+  const floor = wrist.y + t * (ankle.y - wrist.y);
+  const height = up * (chest('y') - floor) / arm;
+  return Number.isFinite(height) && height >= 0 ? height : null;
+}
+
+export function pushupFrame(points) {
+  const heights = [];
+  const angles = [null, null];
+  let hint = 'Turn side-on. Keep your shoulders, hands and feet in view.';
+  for (const side of [0, 1]) {
+    const joints = [...ARMS[side], ...LEGS[side]].map(i => points?.[i]);
+    if (!joints.every(visible)) continue;
+    const [shoulder, elbow, wrist, hip, knee, ankle] = joints;
+    const span = Math.hypot(shoulder.x - ankle.x, shoulder.z - ankle.z);
+    if (span < 0.55 || Math.abs(shoulder.y - ankle.y) > span * 0.65 ||
+        wrist.y < shoulder.y + 0.04 || Math.abs(wrist.y - ankle.y) > 0.24) {
+      hint = 'Start in a high plank with your hands on the floor.';
+      continue;
+    }
+    if (angleAt(shoulder, hip, ankle) < 150 || angleAt(hip, knee, ankle) < 145) {
+      hint = 'Keep your hips in line and legs straight.';
+      continue;
+    }
+    const height = chestHeight(shoulder, elbow, wrist, hip, ankle, -1);
+    const bend = angleAt(shoulder, elbow, wrist);
+    if (height === null || bend === null) continue;
+    heights.push(height);
+    angles[side] = bend;
+  }
+  const valid = angles.filter(a => a !== null);
+  const angle = valid.length ? valid.reduce((a,b) => a+b, 0) / valid.length : null;
+  const clearance = heights.length ? Math.max(...heights) : null;
+  if (valid.length) hint = angle <= PUSH_DEPTH && clearance > MAX_CHEST_HEIGHT
+    ? 'Lower your chest closer to the floor.' : '';
+  return { angles, angle, clearance, hint };
+}
+
+export class PushupCounter extends SquatCounter {
+  constructor(simulated = false) {
+    super(155, PUSH_DEPTH, simulated ? 1 : SMOOTHING);
+    this.simulated = simulated;
+  }
+
+  resetMotion() {
+    this.standing = this.tracking = false;
+    this.smooth = this.lastSeen = null;
+    this.lowest = 180;
+  }
+
+  update(angle, now, clearance) {
+    if (!this.simulated && this.lastSeen != null && now - this.lastSeen > 350) this.resetMotion();
+    if (!Number.isFinite(angle)) return null;
+    this.lastSeen = now;
+    const low = Number.isFinite(clearance) && clearance >= 0 && clearance <= MAX_CHEST_HEIGHT;
+    return super.update(angle, now, low && angle <= PUSH_DEPTH);
+  }
+}
+
+// Rendered joints are exact. Smoothing those samples can hide the bottom
+// of a fast rep on a slow display. Keep the same depth and extension rules.
+export function simulatorCounter(pushup) {
+  return pushup ? new PushupCounter(true) : new SquatCounter(UP, DOWN, 1);
+}
+
+export function rigElbowAngle({ bones }) {
+  const angles = ['L', 'R'].map(side => angleAt(
+    bones['upperArm' + side].at, bones['forearm' + side].at, bones['hand' + side].at
+  ));
+  return (angles[0] + angles[1]) / 2;
+}
+
+export function rigChestHeight({ bones, joints }) {
+  const heights = ['L','R'].map((side, i) => chestHeight(
+    bones['upperArm' + side].at, bones['forearm' + side].at, bones['hand' + side].at,
+    joints.knees[i].hip, joints.knees[i].ankle, 1
+  ));
+  return heights.includes(null) ? null : Math.max(...heights);
 }
