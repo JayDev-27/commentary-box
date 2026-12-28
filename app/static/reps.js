@@ -98,6 +98,7 @@ const RIG = { up: 155, depth: 100, chest: 0.5 }; // for the athlete's own joints
 export const EXERCISES = {
   squats: { one: 'squat', many: 'squats', joint: 'knees', down: DOWN },
   pushups: { one: 'push-up', many: 'push-ups', joint: 'elbows', down: PUSH_DEPTH },
+  jacks: { one: 'jumping jack', many: 'jumping jacks', joint: 'arms', down: 30 },
   lunges: { one: 'lunge', many: 'lunges', joint: 'knees', down: 110 },
 };
 const visible = p => p && (p.visibility ?? 1) >= MIN_VISIBILITY &&
@@ -282,4 +283,102 @@ export class LungeCounter {
     } else this.bottom = null;
     return null;
   }
+}
+
+// Image coordinates preserve jumps. MediaPipe world coordinates are hip-centred
+// and would remove the very translation we want to measure.
+export const JACK_ARMS = [[23,11,13],[24,12,14]];
+export function jackFrame(points, aspect = 1) {
+  const missing = {valid:false, angles:[null,null], hint:'Face the camera. Show both hands and feet.'};
+  const ids = [0,11,12,13,14,15,16,23,24,27,28];
+  if (!ids.every(i => visible(points?.[i]))) return missing;
+  const xy = i => ({x:points[i].x * aspect, y:points[i].y, z:0});
+  const width = Math.abs(xy(11).x - xy(12).x);
+  if (width < .01) return missing;
+  const angles = JACK_ARMS.map(chain => angleAt(...chain.map(xy)));
+  const elbows = ARMS.map(chain => angleAt(...chain.map(xy)));
+  if (![...angles,...elbows].every(Number.isFinite)) return missing;
+  const gap = (a,b) => distance(xy(a),xy(b))/width;
+  const feet = Math.abs(xy(27).x-xy(28).x)/width;
+  const hip = (xy(23).y+xy(24).y)/2;
+  const sign = Math.sign(xy(11).x-xy(12).x);
+  const extended = Math.min(...elbows) >= 145 && Math.abs(angles[0]-angles[1]) <= 30;
+  const sides = [0,1];
+  const tips = sides.map(s => [17+s,19+s,21+s].filter(i => visible(points[i])));
+  const overhead = sides.every(s => xy(15+s).y < xy(0).y-.15*width &&
+    (!tips[s].length || tips[s].some(i => xy(i).y < xy(0).y)));
+  const closeHands = overhead && gap(15,16) <= .75;
+  const open = extended && closeHands && Math.min(...angles) >= 150 && feet >= 1.5;
+  const sweep = extended && sides.every(s => angles[s] > 47 && angles[s] < 136 &&
+    (xy(15+s).x-xy(11+s).x)*sign*(s ? -1 : 1) > .55*width);
+  const closed = feet <= .8 && sides.every(s => angles[s] <= 30 &&
+    xy(15+s).y >= xy(23+s).y-.18*width && Math.abs(xy(15+s).x-xy(23+s).x) <= width);
+  let hint = '';
+  if (!extended && !closed) hint = 'Keep both arms straight and move them together.';
+  else if (Math.min(...angles) >= 150 && !closeHands) hint = 'Bring both hands closer together overhead.';
+  else if (closeHands && feet < 1.5) hint = 'Spread your feet as your hands meet.';
+  return {valid:true, angles, width, hip, ankles:[xy(27),xy(28)], feet, extended, sweep, closed, open, closeHands, hint};
+}
+
+export class JackCounter {
+  constructor() {
+    this.count = 0;
+    this.squats = [];
+    this.resetMotion();
+  }
+  resetMotion() {
+    this.base = this.start = this.lastSeen = null;
+    this.out = this.air = this.peak = this.back = this.returnAir = this.invalid = false;
+    this.highest = 0;
+  }
+  update(f, now) {
+    if (this.lastSeen !== null && now-this.lastSeen > 350) this.resetMotion();
+    if (!f?.valid) return null;
+    this.lastSeen = now;
+    if (f.closed) {
+      const attempted = this.start !== null && now-this.start >= 400 && this.highest > 60;
+      const counted = this.peak && this.back && this.returnAir && !this.invalid;
+      // Store degrees remaining to overhead for the shared replay chart.
+      if (attempted) this.squats.push({angle:180-this.highest, seconds:(now-this.start)/1000, counted});
+      this.resetMotion();
+      this.base = f;
+      this.lastSeen = now;
+      if (!attempted) return null;
+      if (!counted) return 'shallow';
+      this.count++;
+      return 'rep';
+    }
+    if (!this.base) return null;
+    this.start ??= now;
+    const b = this.base;
+    const airborne = b.hip-f.hip > .035*b.width &&
+      f.ankles.every((pt,i) => b.ankles[i].y-pt.y > .05*b.width);
+    this.highest = Math.max(this.highest, Math.min(...f.angles));
+    if (!f.extended) this.invalid = true;
+    if (!this.peak) {
+      if (f.sweep) this.out = true;
+      if (airborne && f.sweep) this.air = true;
+      const apart = f.ankles.every((pt,i) => (pt.x-b.ankles[i].x) *
+        Math.sign(f.ankles[i].x-f.ankles[1-i].x) > .18*b.width);
+      if (this.out && this.air && f.open && apart) this.peak = f;
+    } else {
+      if (f.sweep) this.back = true;
+      if (airborne && f.sweep && f.feet < this.peak.feet) this.returnAir = true;
+    }
+    return null;
+  }
+}
+
+export function rigJackFrame({bones, joints}) {
+  const points = [];
+  const put = (id,v) => { points[id] = {x:v.x,y:-v.y,z:v.z}; };
+  put(0,bones.head.at);
+  for (const [s,side] of ['L','R'].entries()) {
+    put(11+s,bones['upperArm'+side].at);
+    put(13+s,bones['forearm'+side].at);
+    put(15+s,bones['hand'+side].at);
+    put(23+s,joints.knees[s].hip);
+    put(27+s,joints.knees[s].ankle);
+  }
+  return jackFrame(points);
 }

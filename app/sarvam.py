@@ -17,6 +17,8 @@ review:       a Token Factory model rules on the set from its measurements.
 import asyncio
 import base64
 import json
+import random
+from pathlib import Path
 import re
 import time
 import unicodedata
@@ -59,11 +61,11 @@ FRIEND_LANGUAGES = {
     "od-IN": "Odia",
 }
 TARGETS = (10, 15, 20)
-EXERCISES = {"squats": ("squat", "squats"), "pushups": ("push-up", "push-ups"), "lunges": ("lunge", "lunges")}  # one, many
+EXERCISES = {"jacks": ("jumping jack", "jumping jacks"), "squats": ("squat", "squats"), "pushups": ("push-up", "push-ups"), "lunges": ("lunge", "lunges")}  # one, many
 TRIES = 3  # how often to ask again for lines we cannot use
 MIN_TARGET, MAX_TARGET = 5, 30  # a workout plan may ask for any number between these
 PLAN_SECONDS = 60  # longest wait for Document AI
-IN_A_PLAN = {"lunges": "lunges, लंज, லஞ்ச்", "squats": "squats, स्क्वाट, ஸ்குவாட்", "pushups": "push-ups, press-ups, पुश-अप, புஷ்-அப்"}
+IN_A_PLAN = {"jacks": "jumping jacks, जंपिंग जैक्स, ஜம்பிங் ஜாக்ஸ்", "lunges": "lunges, लंज, லஞ்ச்", "squats": "squats, स्क्वाट, ஸ்குவாட்", "pushups": "push-ups, press-ups, पुश-अप, புஷ்-அப்"}
 
 
 def plan_fields(exercise):
@@ -142,6 +144,9 @@ def plan_cues(target, best, exercise="squats"):
         None,
         "The set is over. Ask the athlete: so, how did that feel?",
     )
+    if exercise == "jacks":
+        cues["start"] = (None, "Welcome the athlete. Jump wide with both hands overhead, then jump closed.")
+        cues["shallow"] = (None, "Incomplete jumping jack. Encourage both arms overhead and feet wide together.")
     if exercise == "lunges":
         cues["start"] = (None, "Welcome the athlete. Each completed lunge counts once, either leg.")
     return cues
@@ -254,12 +259,14 @@ def write_once(client, system, prompt, keys, model="sarvam-105b-conversations", 
 
 def write_script(client, language, cues, exercise):
     one, many = EXERCISES[exercise]
+    correction = ("coordinate overhead hands and wide feet on incomplete jumps" if exercise == "jacks"
+                  else f"go lower when a {one} is shallow")
     system = (
         "You are a thrilling, funny cricket commentator calling someone's "
         f"{many} live. Write in natural spoken {written_in(language)}; common "
         "cricket words may stay in English. Write one line for each moment, at "
         "most 8 words, building excitement from first to last. Give no exercise "
-        f"advice except to go lower when a {one} is shallow. {RULES} {spelled(exercise, language)}"
+        f"advice except to {correction}. {RULES} {spelled(exercise, language)}"
         # Naming the speaker of each line made Telugu ramble in 6 tries of 8; this never did.
         "The lines are read by two different people, so never mention yourself. Write "
         "only the words that are spoken, with no name or label before them."
@@ -347,6 +354,23 @@ async def follow(client, language, sound, show):
             sending.cancel()
 
 
+def recorded_jacks(target):
+    folder = Path(__file__).parent / "static" / "jacks"
+    stages = {"start": "start", "first": "rep_1", "halfway": f"rep_{(target + 1) // 2}",
+              "last": f"rep_{target - 1}", "finish": f"rep_{target}"}
+    try:
+        tracks = json.loads((folder / "hi.json").read_text(encoding="utf-8"))
+        variant = random.choice([1, 2])
+        tracks = [t for t in tracks if t.get("variant", 1) == variant]
+        return {
+            stages[t.get("stage", t["name"])]: (t["text"], t["by"], base64.b64encode(
+                (folder / (t["name"] + ".mp3")).read_bytes()).decode("ascii"))
+            for t in tracks
+        }
+    except (OSError, ValueError, KeyError):
+        return {}  # Generate the full set as usual if assets are missing.
+
+
 def build_set(client, language, target, best, clip=None, exercise="squats"):
     """Write and voice a whole set up front, so no line is late during it.
 
@@ -354,14 +378,22 @@ def build_set(client, language, target, best, clip=None, exercise="squats"):
     stays with the usual commentator: nobody interviews themselves.
     """
     cues = plan_cues(target, best, exercise)
-    lines = write_script(client, language, cues, exercise)
+    saved = recorded_jacks(target) if exercise == "jacks" and language == "hi-IN" and not clip else {}
+    if saved and target % 2:
+        cues.pop(f"rep_{target // 2}", None)
+        halfway = (target + 1) // 2
+        cues[f"rep_{halfway}"] = (halfway, f"Halfway through the {EXERCISES[exercise][1]}.")
+    remaining = {key: cue for key, cue in cues.items() if key not in saved}
+    lines = write_script(client, language, remaining, exercise)
     by = {
         key: "me" if clip and key != "interview" else "woman" if key in hers(cues) else "man"
         for key in cues
     }
+    for key, (text, speaker, _) in saved.items():
+        lines[key], by[key] = text, speaker
     with ThreadPoolExecutor(max_workers=6 if clip else 4) as pool:
         clips = list(pool.map(
-            lambda key: speak_as(client, lines[key], language, clip)
+            lambda key: saved[key][2] if key in saved else speak_as(client, lines[key], language, clip)
             if by[key] == "me" else speak(client, lines[key], language, by[key]),
             cues,
         ))
@@ -532,6 +564,8 @@ def what_stands_out(squats, exercise="squats"):
     many = EXERCISES[exercise][1]
     full = [squat for squat in squats if squat["counted"]]
     shallow = len(squats) - len(full)
+    if exercise == "jacks" and shallow:
+        return "Some jumping jacks were incomplete. Coordinate wide feet with hands overhead and return together."
     if shallow >= 2 and shallow * 5 >= len(squats):
         return f"Several {many} were too shallow to count. Suggest going a little lower."
     third = len(full) // 3

@@ -1,6 +1,6 @@
 // Run with: node tests/reps.test.mjs
 // On a Mac without Node, see the README.
-import { LungeCounter, lungeFrame, simulatorCounter, PushupCounter, pushupFrame, SquatCounter, angleAt, kneeAngle } from '../app/static/reps.js';
+import { JackCounter, jackFrame, LungeCounter, lungeFrame, simulatorCounter, PushupCounter, pushupFrame, SquatCounter, angleAt, kneeAngle } from '../app/static/reps.js';
 
 let failed = 0;
 const say = globalThis.console?.log ?? globalThis.print;
@@ -208,6 +208,46 @@ check('mixing up the legs for a moment keeps the rep',lunges.count,4);
 const half = stride(0,true).map(pt => pt && { ...pt });
 for (const i of [23,24]) half[i].y -= .12; // hips still high
 check('high hips are not a full lunge',lungeFrame(half).deep,false);
+
+// Front-facing landmarks in shoulder-width units.
+function jackPoints(stage) {
+  const points = [];
+  const lift = stage === 1 ? .15 : 0;
+  const put = (i,x,y) => { points[i] = {x,y:y-lift,z:0}; };
+  put(0,0,-.5);
+  for (const i of [0,1]) {
+    const side = i ? -1 : 1;
+    put(11+i,side*.5,0);
+    put(13+i,side*[.5,1.2,.45][stage],[.7,0,-.7][stage]);
+    put(15+i,side*[.5,1.9,.25][stage],[1.4,0,-1.4][stage]);
+    put(23+i,side*.45,1.2);
+    put(27+i,side*[.25,.6,1][stage],3);
+  }
+  return points;
+}
+const [ready, swing, high] = [0,1,2].map(stage => jackFrame(jackPoints(stage)));
+function jackScore(frames, interval = 170) {
+  const counter = new JackCounter();
+  frames.forEach((frame,i) => counter.update(frame,i*interval));
+  return counter.count;
+}
+const cycle = [ready,swing,high,swing,ready];
+check('full jack counts once on return',jackScore([...cycle,ready]),1);
+check('jack must close',jackScore(cycle.slice(0,-1)),0);
+check('jack requires both sweeps',jackScore([ready,swing,high,high,ready]),0);
+check('jack rejects stepping',jackScore([ready,{...swing,ankles:ready.ankles},high,swing,ready]),0);
+check('jack rejects a missing return hop',jackScore([ready,swing,high,{...swing,hip:ready.hip},ready]),0);
+check('jack rejects tracking gaps',jackScore(cycle,360),0);
+check('jack rejects implausibly fast motion',jackScore(cycle,80),0);
+const wideHands = jackPoints(2);
+wideHands[15].x = .6;
+check('hands must converge overhead',jackFrame(wideHands).open,false);
+const bentArm = jackPoints(1);
+bentArm[15].y += 1;
+check('bent elbow invalidates jack',jackScore([ready,jackFrame(bentArm),swing,high,swing,ready]),0);
+const hiddenHand = jackPoints(2);
+hiddenHand[16].visibility = 0;
+check('both wrists must be visible',jackFrame(hiddenHand).valid,false);
 
 if (failed) throw new Error(`${failed} failed`);
 say('all passed');

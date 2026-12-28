@@ -2,10 +2,11 @@
 // Restyle freely: keep these function names and app.js keeps working.
 
 import { cardTools, exerciseOf } from './extras.js';
-import { DOWN, PARTIAL, ARMS, PUSH_DEPTH } from './reps.js';
+import { DOWN, PARTIAL, JACK_ARMS, ARMS, PUSH_DEPTH } from './reps.js';
 
 const $ = id => document.getElementById(id);
 
+export const jack = document.body.classList.contains('jack');
 export const lunge = document.body.classList.contains('lunge');
 export const pushup = document.body.classList.contains('pushup');
 export const controls = {
@@ -104,7 +105,7 @@ export function arenaTools(options) {
 let arenaView;
 function openArenaView() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const [move, turn, me] = lunge ? ['lunge', 1.25, 'man'] : pushup ? ['pushup', -1.45, 'man'] : ['squat', 1.25, 'woman'];
+  const [move, turn, me] = jack ? ['jack', 0, 'woman'] : lunge ? ['lunge', 1.25, 'man'] : pushup ? ['pushup', -1.45, 'man'] : ['squat', 1.25, 'woman'];
   const who = ['woman', 'man'];
   const lost = () => { $('workoutGround')?.remove(); arenaView = Promise.resolve(null); }; // the photo stays
   arenaView = workoutGround([who.map(name => [move, name, '', turn])], calm, lost).then(view => ({
@@ -121,6 +122,11 @@ if (!document.body.classList.contains('choosing')) openArenaView();
 export function setup({ languages, targets }) {
   controls.language.replaceChildren(...languageOptions(languages));
   controls.count.replaceChildren(...targets.map(n => new Option(n, n)));
+  if (jack) {
+    document.querySelectorAll('[data-exercise]').forEach(el => el.textContent = 'Jumping jacks');
+    $('muscles').textContent = 'Full body & cardio';
+    $('note').textContent = 'Face the camera with hands and feet visible. Jump out, bring both hands together overhead, then jump back with hands by your thighs.';
+  }
   if (lunge) {
     document.querySelectorAll('[data-exercise]').forEach(el => el.textContent = 'Lunges');
     $('muscles').textContent = 'Legs & balance';
@@ -245,13 +251,13 @@ export function showReading(text) {
 // Ember as soon as it is deep enough to count, white until then.
 const depthColor = angle => (angle <= (pushup ? PUSH_DEPTH : DOWN) ? '#ff8a3c' : angle <= PARTIAL ? '#ffd0a3' : '#ffffff');
 const LIMBS = [[11, 13, 15], [12, 14, 16], [11, 23], [12, 24], [11, 12], [23, 24], [27, 31], [28, 32]];
-const JOINTS = pushup ? ARMS : [[23, 25, 27], [24, 26, 28]]; // hip, knee, ankle
+const JOINTS = jack ? JACK_ARMS : pushup ? ARMS : [[23, 25, 27], [24, 26, 28]]; // hip, knee, ankle
 const TRAIL = 14; // frames of knee movement to show
 let trails = [[], []];
 
 // Called every frame with 33 body points (x and y from 0 to 1) and the [left, right]
 // knee angles, or with nothing to clear. The camera picture is mirrored; the simulator is not.
-export function drawPose(points, angles = [null, null], picture = camera) {
+export function drawPose(points, angles = [null, null], picture = camera, reading) {
   if (!demoMode && picture === camera && $('stage').dataset.state === 'playing') {
     const framed = points && angles.some(angle => angle !== null);
     const label = framed ? 'In frame' : 'Find your frame';
@@ -289,7 +295,8 @@ export function drawPose(points, angles = [null, null], picture = camera) {
 
   // The leg nearer the camera is drawn last, and only it is labelled when they overlap.
   const [left, right] = JOINTS.map(chain => chain[1]);
-  if (pushup) for (const leg of [[23,25,27],[24,26,28]]) line(leg.map(at), 'rgba(255,255,255,.7)', 2.5);
+  if (jack && reading?.closeHands) line([at(15), at(16)], '#42e596', 5);
+  if (jack || pushup) for (const leg of [[23,25,27],[24,26,28]]) line(leg.map(at), 'rgba(255,255,255,.7)', 2.5);
   const order = points[left].z > points[right].z ? [0, 1] : [1, 0];
   const apart = Math.hypot(at(left)[0] - at(right)[0], at(left)[1] - at(right)[1]) > 110 * u;
   for (const side of order) {
@@ -297,7 +304,7 @@ export function drawPose(points, angles = [null, null], picture = camera) {
     const trail = trails[side];
     if (angle === null) { trail.length = 0; continue; }
     const [hip, knee, ankle] = JOINTS[side].map(at);
-    const color = depthColor(angle);
+    const color = jack ? (reading?.open ? '#ff8a3c' : '#fff') : depthColor(angle);
     trail.push(knee);
     if (trail.length > TRAIL) trail.shift();
     trail.forEach((p, n) => { g.globalAlpha = 0.5 * n / TRAIL; dot(p, 2 + 5 * n / TRAIL, color); });
@@ -370,7 +377,7 @@ export function chooseWorkout() {
   let page = 0, stadium, picked;
   const index = n => (n + pairs.length) % pairs.length;
   function destination(move, who) {
-    if (!['squat','pushup','lunge'].includes(move)) return '/movements?move=' + move + '&who=' + who;
+    if (!['squat','pushup','lunge','jack'].includes(move)) return '/movements?move=' + move + '&who=' + who;
     const set = new URL(location.href);
     set.searchParams.set('workout', move);
     if (move !== 'squat') set.pathname = '/arena';
@@ -380,7 +387,7 @@ export function chooseWorkout() {
     lineup.innerHTML = pairs[page].map(([move, who, title]) => `
       <a class="workout" href="${destination(move, who)}">
         <img src="/static/people/${move}.webp" alt="">
-        <strong>${title}</strong><span>${['squat','pushup','lunge'].includes(move) ? 'Start set' : '3D preview'} →</span>
+        <strong>${title}</strong><span>${['squat','pushup','lunge','jack'].includes(move) ? 'Start set' : '3D preview'} →</span>
       </a>`).join('');
     $('pairIndex').innerHTML = pairs.map((_, i) => `<i class="${i === page ? 'active' : ''}"></i>`).join('');
     menu.classList.remove('moving');
@@ -428,6 +435,7 @@ export function chooseWorkout() {
   const reps = $('pickedCount'), proceed = $('openWorkout');
   const config = fetch('/api/config').then(r => r.ok ? r.json() : null).catch(() => null);
   let tools; // the coach, your voice and the rest, opened inside the card
+  const pickedExercise = () => ({jack:'jacks', lunge:'lunges'})[pickedMove()] ?? exerciseOf(pickedMove());
   const pickedMove = () => new URL(picked.href).searchParams.get('workout');
   const repChoice = (n, checked) => choice('repChoice', n, checked);
   // A plan may ask for a number that is not one of the usual choices.
@@ -444,17 +452,17 @@ export function chooseWorkout() {
     if (demoMode || !options) return;
     tools = cardTools(panel, {
       ids: ['coach', 'my-voice-box', ...options.calls ? ['call-box'] : [], 'diary', 'plan'], setTarget, opening: () => { stopSample(); stopPreview(); },
-      now: () => picked && { exercise: (pickedMove() === 'lunge' ? 'lunges' : exerciseOf(pickedMove())), language: language.value },
+      now: () => picked && { exercise: pickedExercise(), language: language.value },
     });
   });
   // The coach's set for today, which may be the other exercise.
   addEventListener('todays-set', async ({ detail: day }) => {
     tools.close();
-    if (pickedMove() === 'lunge') {
+    if (['jack','lunge'].includes(pickedMove())) {
       location.assign('/arena?workout=' + (day.exercise === 'pushups' ? 'pushup' : 'squat') + '&reps=' + day.reps);
       return;
     }
-    const other = (pickedMove() === 'lunge' ? 'lunges' : exerciseOf(pickedMove())) !== day.exercise;
+    const other = pickedExercise() !== day.exercise;
     if (other) {
       const spoken = language.value;
       closeSetup();
@@ -557,7 +565,7 @@ export function chooseWorkout() {
     }
     $('cameraTips').open = false;
     $('cameraTips').hidden = previewOnly || demoMode;
-    $('framingTip').textContent = move === 'lunge' ? 'Show both feet. Step out and return to standing. Each leg counts once.' : move === 'squat' ? 'Stand side-on with your whole body in view, including your feet.' :
+    $('framingTip').textContent = move === 'jack' ? 'Face forward. Keep feet and raised hands in frame.' : move === 'lunge' ? 'Show both feet. Step out and return to standing. Each leg counts once.' : move === 'squat' ? 'Stand side-on with your whole body in view, including your feet.' :
       'Place the camera side-on. Keep your hands and feet in view and start with straight arms.';
     language.parentElement.hidden = reps.parentElement.hidden = true;
     $('setupTools').hidden = true;

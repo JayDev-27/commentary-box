@@ -1,0 +1,62 @@
+[
+  {
+    "name": "start",
+    "by": "man",
+    "text": "जंपिंग जैक्स शुरू! हाथ ऊपर, पैर बाहर!"
+  },
+  {
+    "name": "first",
+    "by": "woman",
+    "text": "पहला जंपिंग जैक पूरा!"
+  },
+  {
+    "name": "halfway",
+    "by": "man",
+    "text": "आधे जंपिंग जैक्स पूरे!"
+  },
+  {
+    "name": "last",
+    "by": "woman",
+    "text": "बस एक जंपिंग जैक और!"
+  },
+  {
+    "name": "finish",
+    "by": "man",
+    "text": "सारे जंपिंग जैक्स पूरे! शानदार जीत!"
+  },
+  {
+    "name": "start-2",
+    "by": "man",
+    "text": "जंपिंग जैक्स की बारी! दोनों हाथ ऊपर!",
+    "variant": 2,
+    "stage": "start"
+  },
+  {
+    "name": "first-2",
+    "by": "woman",
+    "text": "वाह! पहले ही जैक में बढ़िया तालमेल!",
+    "variant": 2,
+    "stage": "first"
+  },
+  {
+    "name": "halfway-2",
+    "by": "man",
+    "text": "आधा सफ़र पार! जैक्स की लय बनाए रखो!",
+    "variant": 2,
+    "stage": "halfway"
+  },
+  {
+    "name": "last-2",
+    "by": "woman",
+    "text": "आख़िरी जैक! हाथ ऊपर मिलाओ!",
+    "variant": 2,
+    "stage": "last"
+  },
+  {
+    "name": "finish-2",
+    "by": "man",
+    "text": "जंपिंग जैक्स पूरे! तालियों की गड़गड़ाहट सुनिए!",
+    "variant": 2,
+    "stage": "finish"
+  }
+]
