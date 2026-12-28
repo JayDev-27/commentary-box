@@ -141,6 +141,14 @@ def test_cues_never_collide(target):
     assert len(reps) == 5 and reps == sorted(set(reps)) and reps[-1] == target
 
 
+@pytest.mark.parametrize("target", range(MIN_TARGET, MAX_TARGET + 1))
+def test_jumping_jacks_are_quick_so_lines_are_further_apart(target):
+    reps = [rep for rep, _ in plan_cues(target, 0, "jacks").values() if rep]
+    assert reps == sorted(set(reps)) and reps[-1] == target
+    if target >= 10:
+        assert all(later - rep >= 2 for rep, later in zip(reps, reps[1:]))
+
+
 def voice(seconds=7.7, rate=24000):
     file = io.BytesIO()
     with wave.open(file, "wb") as sound:
@@ -804,6 +812,12 @@ def test_a_week_of_rest_is_allowed(team):
     assert plan_a_week(team(agents), goal="my knee hurts").status_code == 200
 
 
+def test_the_coach_hears_only_about_exercises_it_plans(team):
+    agents = FakeAgents()
+    plan_a_week(team(agents))
+    assert "push-ups" in agents.asked[0] and "lunges" not in agents.asked[0] and "jacks" not in agents.asked[0]
+
+
 def test_the_next_week_knows_how_this_one_went(team):
     agents = FakeAgents()
     plan_a_week(team(agents), last_week=[{"exercise": "pushups", "reps": 10, "sets": 2, "done": 1}, {"exercise": "rest", "reps": 0, "sets": 0, "done": 0}])
@@ -858,14 +872,15 @@ def test_push_ups_get_their_own_commentary(api):
     assert len(asked) == 3 and all("push-ups" in text and "squat" not in text for text in asked)
 
 
-def test_every_line_of_a_hindi_lunge_set_is_written_and_voiced_live(api):
+@pytest.mark.parametrize("exercise,many", [("lunges", "lunges"), ("jacks", "jumping jacks")])
+def test_every_line_of_a_hindi_set_is_written_and_voiced_live(api, exercise, many):
     fake = FakeSarvam()
     asked = []
     write = fake.chat.completions_v2
     fake.chat = NS(completions_v2=lambda **kw: asked.append(str(kw["messages"])) or write(**kw))
-    response = ask(api(fake), exercise="lunges", language="hi-IN", best=8)
+    response = ask(api(fake), exercise=exercise, language="hi-IN", best=8)
     assert response.status_code == 200
-    assert "lunges" in asked[0] and "squat" not in asked[0]
+    assert many in asked[0] and "squat" not in asked[0]
     for cue in response.json()["cues"]:
         assert f"{cue['id']}:" in asked[0]
     assert "personal record" in asked[0]

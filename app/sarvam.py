@@ -8,7 +8,7 @@ read_command: Saaras hears a spoken command, Sarvam Prism decides what it means.
 interview:    all four. Saaras hears the athlete's answer after the set, Prism
               judges the mood, 105B replies in character and Bulbul says it.
 match_report: 105B writes up the set, Sarvam Translate puts it in a friend's language.
-read_plan:    Document AI finds the squats, push-ups or lunges in a photo of a workout plan.
+read_plan:    Document AI finds the squats, push-ups, lunges or jumping jacks in a photo of a workout plan.
 diary_note:   Dictate turns a spoken note after the set into a tidy diary entry.
 call_link:    a Voice Agent takes a live call; this gets the link for one.
 review:       a Token Factory model rules on the set from its measurements.
@@ -17,8 +17,6 @@ review:       a Token Factory model rules on the set from its measurements.
 import asyncio
 import base64
 import json
-import random
-from pathlib import Path
 import re
 import time
 import unicodedata
@@ -61,11 +59,21 @@ FRIEND_LANGUAGES = {
     "od-IN": "Odia",
 }
 TARGETS = (10, 15, 20)
-EXERCISES = {"jacks": ("jumping jack", "jumping jacks"), "squats": ("squat", "squats"), "pushups": ("push-up", "push-ups"), "lunges": ("lunge", "lunges")}  # one, many
+EXERCISES = {  # one, many
+    "squats": ("squat", "squats"),
+    "pushups": ("push-up", "push-ups"),
+    "lunges": ("lunge", "lunges"),
+    "jacks": ("jumping jack", "jumping jacks"),
+}
 TRIES = 3  # how often to ask again for lines we cannot use
 MIN_TARGET, MAX_TARGET = 5, 30  # a workout plan may ask for any number between these
 PLAN_SECONDS = 60  # longest wait for Document AI
-IN_A_PLAN = {"jacks": "jumping jacks, जंपिंग जैक्स, ஜம்பிங் ஜாக்ஸ்", "lunges": "lunges, लंज, லஞ்ச்", "squats": "squats, स्क्वाट, ஸ்குவாட்", "pushups": "push-ups, press-ups, पुश-अप, புஷ்-அப்"}
+IN_A_PLAN = {
+    "squats": "squats, स्क्वाट, ஸ்குவாட்",
+    "pushups": "push-ups, press-ups, पुश-अप, புஷ்-அப்",
+    "lunges": "lunges, लंज, லஞ்ச்",
+    "jacks": "jumping jacks, star jumps, जंपिंग जैक्स, ஜம்பிங் ஜாக்ஸ்",
+}
 
 
 def plan_fields(exercise):
@@ -127,13 +135,20 @@ def plan_cues(target, best, exercise="squats"):
         "start": (None, "The athlete walks out and is about to begin. Welcome them."),
         "shallow": (None, f"That {one} was not deep enough. Tease them kindly to go lower."),
         "idle": (None, f"The athlete is resting between {many}. Tell them to come back when ready."),
-        "rep_1": (1, f"First {one} done. Off the mark!"),
     }
-    for rep, event in (
+    moments = [
+        (1, f"First {one} done. Off the mark!"),
         (target // 2, f"Halfway there! {target // 2} {many} done."),
         (target * 3 // 4, f"{target * 3 // 4} {many} done, the chase is on, pressure building."),
         (target - 1, f"Only 1 {one} left. Last-ball tension."),
-    ):
+    ]
+    if exercise == "jacks" and target >= 10:  # one a second: leave time to finish each line
+        moments = [
+            (2, f"The first {many} done. Off the mark!"),
+            moments[1],
+            (target - 3, f"Only 3 {many} left. Last-over tension."),
+        ]
+    for rep, event in moments:
         cues[f"rep_{rep}"] = (rep, event)
     cues[f"rep_{target}"] = (
         target,
@@ -354,23 +369,6 @@ async def follow(client, language, sound, show):
             sending.cancel()
 
 
-def recorded_jacks(target):
-    folder = Path(__file__).parent / "static" / "jacks"
-    stages = {"start": "start", "first": "rep_1", "halfway": f"rep_{(target + 1) // 2}",
-              "last": f"rep_{target - 1}", "finish": f"rep_{target}"}
-    try:
-        tracks = json.loads((folder / "hi.json").read_text(encoding="utf-8"))
-        variant = random.choice([1, 2])
-        tracks = [t for t in tracks if t.get("variant", 1) == variant]
-        return {
-            stages[t.get("stage", t["name"])]: (t["text"], t["by"], base64.b64encode(
-                (folder / (t["name"] + ".mp3")).read_bytes()).decode("ascii"))
-            for t in tracks
-        }
-    except (OSError, ValueError, KeyError):
-        return {}  # Generate the full set as usual if assets are missing.
-
-
 def build_set(client, language, target, best, clip=None, exercise="squats"):
     """Write and voice a whole set up front, so no line is late during it.
 
@@ -378,22 +376,14 @@ def build_set(client, language, target, best, clip=None, exercise="squats"):
     stays with the usual commentator: nobody interviews themselves.
     """
     cues = plan_cues(target, best, exercise)
-    saved = recorded_jacks(target) if exercise == "jacks" and language == "hi-IN" and not clip else {}
-    if saved and target % 2:
-        cues.pop(f"rep_{target // 2}", None)
-        halfway = (target + 1) // 2
-        cues[f"rep_{halfway}"] = (halfway, f"Halfway through the {EXERCISES[exercise][1]}.")
-    remaining = {key: cue for key, cue in cues.items() if key not in saved}
-    lines = write_script(client, language, remaining, exercise)
+    lines = write_script(client, language, cues, exercise)
     by = {
         key: "me" if clip and key != "interview" else "woman" if key in hers(cues) else "man"
         for key in cues
     }
-    for key, (text, speaker, _) in saved.items():
-        lines[key], by[key] = text, speaker
     with ThreadPoolExecutor(max_workers=6 if clip else 4) as pool:
         clips = list(pool.map(
-            lambda key: saved[key][2] if key in saved else speak_as(client, lines[key], language, clip)
+            lambda key: speak_as(client, lines[key], language, clip)
             if by[key] == "me" else speak(client, lines[key], language, by[key]),
             cues,
         ))
@@ -512,7 +502,7 @@ def match_report(client, language, friend, target, best, exercise="squats"):
 
 
 def read_plan(client, language, exercise, *upload):
-    """Find the squats, push-ups or lunges in a photo or PDF of a workout plan."""
+    """Find the squats, push-ups, lunges or jumping jacks in a photo or PDF of a workout plan."""
     data, filename, content_type = upload
     job = client.doc_ai.extract(
         file=[(filename, data, content_type)],

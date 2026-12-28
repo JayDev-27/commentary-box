@@ -1,4 +1,5 @@
-import { JackCounter, jackFrame, LungeCounter, lungeFrame, simulatorCounter, EXERCISES, PushupCounter, pushupFrame, SquatCounter, kneeAngle, kneeAngles } from './reps.js';
+import { simulatorCounter, EXERCISES, exerciseOf } from './reps.js';
+import { COUNTING, rigPoints } from './counting.js';
 import { loadPose } from './pose.js';
 import * as ui from './ui.js';
 import * as report from './report.js';
@@ -13,12 +14,12 @@ const IDLE_MS = 7000;
 const NUDGE_GAP_MS = 10000; // never nag more often than this
 const SPEECH_MS = 8000; // longest recording
 const VOICE_MS = 20000; // longest recording of the player's voice; it normally stops itself
-const { pushup, lunge, jack } = ui;
-const exercise = jack ? 'jacks' : lunge ? 'lunges' : pushup ? 'pushups' : 'squats';
+const exercise = exerciseOf(ui.move);
 const { many } = EXERCISES[exercise];
-const Counter = jack ? JackCounter : lunge ? LungeCounter : pushup ? PushupCounter : SquatCounter;
-const BEST_KEYS = { jacks: "commentary-box-jack-best", lunges: 'commentary-box-lunge-best', squats: 'commentary-box-best', pushups: 'commentary-box-pushup-best' };
-const BEST_KEY = BEST_KEYS[exercise];
+const { Counter, read, feed } = COUNTING[exercise];
+const squat = exercise === 'squats', pushup = exercise === 'pushups';
+const bestKey = name => (name === 'squats' ? 'commentary-box-best' : `commentary-box-${EXERCISES[name].move}-best`);
+const BEST_KEY = bestKey(exercise);
 // ?demo=1 plays a pretend set: no camera, no API key, no sound.
 // The workout picker opens some of our sections inside its card, and no set is played there.
 const PICKING = document.body.classList.contains('choosing');
@@ -117,7 +118,7 @@ async function askForSet(set) {
 async function loadCues(target) {
   if (DEMO) {
     const demo = await import('./demo.js');
-    if ((lunge || jack) && language.value === 'hi-IN') {
+    if (language.value === 'hi-IN') {
       const tracks = await hindiDemo;
       if (tracks) return demo.recordedCues(tracks, target);
     }
@@ -167,9 +168,9 @@ async function countdown(session) {
 
 async function openSimulator() {
   const who = player.value;
-  simulator ??= (pushup || lunge || jack
-    ? import('./demo.js').then(m => m.createPushupSimulator(ui.simulator, jack ? 'jack' : lunge ? 'lunge' : 'pushup'))
-    : import('./simulator.js').then(m => m.createSimulator(ui.simulator)))
+  simulator ??= (squat
+    ? import('./simulator.js').then(m => m.createSimulator(ui.simulator))
+    : import('./demo.js').then(m => m.createDrillSimulator(ui.simulator, ui.move)))
     .catch(error => { simulator = undefined; throw error; });
   const sim = await simulator;
   await sim.show(who);
@@ -243,7 +244,7 @@ async function start() {
     }
     if (!await countdown(session)) return;
     session.lastMove = performance.now();
-    session.counter = sim && !session.pose && !lunge && !jack ? simulatorCounter(pushup) : new Counter();
+    session.counter = sim && !session.pose && (squat || pushup) ? simulatorCounter(pushup) : new Counter();
     session.live = true;
     ui.controls.pause.disabled = false;
     ui.showPause(false);
@@ -264,8 +265,16 @@ function look(session, picture, now) {
   } catch (error) {
     if (!session.sim) throw error;
     session.pose = null;
-    if (!lunge && !jack) session.counter = simulatorCounter(pushup);
+    if (squat || pushup) session.counter = simulatorCounter(pushup);
   }
+}
+
+// What the AI reads from the picture of a 3D athlete, next to the truth.
+function compare(seen, real) {
+  const bend = ({ angles }) => Math[exercise === 'jacks' ? 'max' : 'min'](...angles.filter(Number.isFinite));
+  const joint = { pushups: 'Elbow', jacks: 'Arm' }[exercise] ?? 'Knee', truth = `${Math.round(bend(real))}°`;
+  if (!seen) return `${joint}: ${truth}`;
+  return Number.isFinite(bend(seen)) ? `${joint}: AI sees ${Math.round(bend(seen))}°, really ${truth}` : '';
 }
 
 function watch(session) {
@@ -280,40 +289,19 @@ function watch(session) {
       lastFrame = frame;
       const seen = look(session, picture, now);
       const world = seen?.worldLandmarks[0];
-      const reading = jack ? (session.sim ? session.sim.jackFrame :
-        jackFrame(seen?.landmarks[0], picture.videoWidth / picture.videoHeight)) :
-        lunge ? lungeFrame(world) : pushup ? pushupFrame(world) : { angle: kneeAngle(world), angles: kneeAngles(world) };
-      let { angle, clearance } = reading;
-      ui.drawPose(seen?.landmarks[0], reading.angles, picture, reading);
-      if (jack) {
-        angle = reading;
-        ui.showHint(reading.hint);
-        if (session.sim) ui.showReading(reading.open ? 'Hands together overhead' : 'Arms ' + reading.angles.map(a => Math.round(a) + '°').join(' / '));
-      } else if (lunge) {
-        const { sim } = session;
-        angle = seen || !sim ? reading : sim.lungeFrame; // no detector: count from the athlete's own joints
-        if (!sim) ui.showHint(reading.hint);
-        else {
-          const real = Math.round(Math.min(...sim.lungeFrame.angles)), bent = Math.min(...angle.angles.filter(Number.isFinite));
-          if (!seen) ui.showReading(`Knee: ${real}°`);
-          else if (Number.isFinite(bent)) ui.showReading(`Knee: AI sees ${Math.round(bent)}°, really ${real}°`);
-        }
-      } else if (session.sim) {
-        const real = Math.round(pushup ? session.sim.elbow : session.sim.knee), joint = pushup ? 'Elbow' : 'Knee';
-        if (seen) {
-          if (angle !== null) ui.showReading(`${joint}: AI sees ${Math.round(angle)}°, really ${real}°`);
-        } else { // no detector here, so count from the athlete's own joints
-          angle = real;
-          clearance = session.sim.clearance;
-          ui.showReading(`${joint}: ${real}°`);
-        }
-      } else {
-        ui.showHint(pushup ? reading.hint : angle === null ? 'Step back so I can see your legs.' : '');
-      }
+      const { sim } = session, aspect = (picture.videoWidth || picture.width) / (picture.videoHeight || picture.height);
+      let reading = read(seen?.landmarks[0], world, aspect);
+      ui.drawPose(seen?.landmarks[0], reading.angles, picture);
+      if (sim) {
+        // The athlete's own joints: to compare with, and to count from if there is no detector.
+        const joints = rigPoints(sim.pose), real = read(joints, joints, 1);
+        ui.showReading(compare(seen && reading, real));
+        if (!seen) reading = pushup || squat ? { ...real, angle: pushup ? sim.elbow : sim.knee, clearance: sim.clearance } : real;
+      } else ui.showHint(reading.hint ?? (reading.angle === null ? 'Step back so I can see your legs.' : ''));
       // The athlete slows down with the picture on a slow computer, so its clock does too.
       time += session.sim ? Math.min(100, now - before) : now - before;
       before = now;
-      const event = session.live ? session.counter.update(angle, time, clearance) : null;
+      const event = session.live ? feed(session.counter, reading, time) : null;
       if (event === 'rep') onRep(now);
       if (event === 'shallow') {
         session.lastMove = now;
@@ -352,7 +340,7 @@ function onRep(now) {
     coach.finished(target, exercise);
   }
   umpire.offer(spoken, squats, exercise);
-  if (sim) return ui.showReading(pose && !jack ? `The AI counted ${target} full ${many}.` : `Simulation complete: ${target} full ${many}.`);
+  if (sim) return ui.showReading(pose ? `The AI counted ${target} full ${many}.` : `Simulation complete: ${target} full ${many}.`);
   const question = cues.get('interview');
   const lastLine = playing;
   if (!question || !lastLine) return;
@@ -535,7 +523,7 @@ function askCoach(path, body) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       language: language.value,
-      best: { squats: getBest(BEST_KEYS.squats), pushups: getBest(BEST_KEYS.pushups) },
+      best: { squats: getBest(bestKey('squats')), pushups: getBest(bestKey('pushups')) },
       weekday: new Date().toLocaleDateString('en-US', { weekday: 'long' }),
       ...body,
     }),
@@ -546,7 +534,7 @@ function askCoach(path, body) {
 function playToday(day) {
   if (game) return;
   if (PICKING) return void dispatchEvent(new CustomEvent('todays-set', { detail: day }));
-  if (day.exercise !== exercise) return location.assign(`/arena?workout=${day.exercise === 'pushups' ? 'pushup' : 'squat'}&reps=${day.reps}`);
+  if (day.exercise !== exercise) return location.assign(`/arena?workout=${EXERCISES[day.exercise].move}&reps=${day.reps}`);
   tools.close();
   pickCount(day.reps);
   ui.showHint(`Today's set is ${day.reps} ${many}. Press Start set when you are in place.`);
@@ -618,7 +606,7 @@ ui.controls.pause.addEventListener('click', () => {
   if (!game?.live) return;
   game.paused = !game.paused;
   if (game.paused) {
-    if ((pushup || lunge || jack) && !game.sim) game.counter.resetMotion();
+    if (!squat && !game.sim) game.counter.resetMotion();
     silence();
     ui.showCountdown();
   } else {
@@ -641,11 +629,11 @@ talk.addEventListener('click', () => {
 
 const config = await api('/api/config');
 ui.setup(config);
-const hindiDemo = (lunge || jack) && DEMO
+const hindiDemo = DEMO && ['lunges', 'jacks'].includes(exercise)
   ? import('./demo.js').then(m => m.loadRecordedClips(speaker, exercise)).catch(() => null)
   : null;
 if (hindiDemo) speed.value = '1.9'; // 3.5 seconds per rep leaves room for the final call
-if ((pushup || lunge || jack) && DEMO && !simulated()) player.value = 'man';
+if (!squat && DEMO && !simulated()) player.value = 'man';
 umpire.setup(fetchReview, speakReview);
 if (config.calls) callIn.setup(aboutPlayer, clearTheLine);
 diary.setup(takeNote);

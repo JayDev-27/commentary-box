@@ -227,17 +227,18 @@ function pullup(J, { bend, breath = 0, sway = 0, who }) {
   };
 }
 
-function jack(J, { t }) {
-  const open = 0.5 - 0.5 * Math.cos(2 * Math.PI * t), hop = 0.075 * Math.sin(2 * Math.PI * t) ** 2;
+function jack(J, { t, depth = 1 }) {
+  const open = (0.5 - 0.5 * Math.cos(2 * Math.PI * t)) * depth, hop = 0.075 * Math.sin(2 * Math.PI * t) ** 2;
   const soft = 0.02 + 0.03 * Math.cos(2 * Math.PI * t) ** 2; // knees give on landing
   const a = rad(mix(9, 166, open)), b = a + rad(mix(6, 10, open));
   const out = 0.27 * open, leg = J.hip[1] - J.ankle[1];
   const y = J.ankle[1] + Math.sqrt(leg * leg - out * out) - soft + hop;
   const tip = 0.55 * smoothstep(0.01, 0.06, hop);
+  const meet = smoothstep(0.62, 1, open); // the hands come together overhead
   return {
     root: V(0, y, J.hip[2] - 0.01), pelvis: turn(0.05), chest: turn(0.06), head: turn(-0.02),
     feet: both(e => ({ ...onToes(ankle(J, e, out, hop), tip), knee: V(e * 0.35, 0, 1) })),
-    hands: both(e => ({ dirs: [V(e * Math.sin(a), -Math.cos(a), 0.06), V(e * Math.sin(b), -Math.cos(b), 0.1)], elbow: V(0, 0, -1) })),
+    hands: both(e => ({ dirs: [V(e * mix(Math.sin(a), 0.02, meet), -Math.cos(a), 0.06), V(e * mix(Math.sin(b), -0.3, meet), -Math.cos(b), 0.1)], elbow: V(0, 0, -1) })),
   };
 }
 

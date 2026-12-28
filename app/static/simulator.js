@@ -22,6 +22,7 @@ export async function createSimulator(canvas) {
     canvas,
     options: { seconds: USUAL, depth: 1 }, // depth 1 is all the way, 'mixed' alternates with cutting short
     get knee() { return person?.knee ?? 174; }, // the real angle, to compare with what the AI sees
+    get pose() { return person.pose; },
     get done() { return person?.done ?? 0; },
     async show(who) {
       people[who] ??= makeAthlete(who).catch(error => { delete people[who]; throw error; });

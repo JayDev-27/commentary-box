@@ -94,13 +94,31 @@ export const ARMS = [[11, 13, 15], [12, 14, 16]];
 export const PUSH_DEPTH = 110;
 export const MAX_CHEST_HEIGHT = 0.72;
 const RIG = { up: 155, depth: 100, chest: 0.5 }; // for the athlete's own joints, which are exact
-// What to call each exercise, and the bend that is deep enough.
+// Every exercise we count. move is its name in moves.js and in the address of the page.
+// down is the bend that is deep enough.
 export const EXERCISES = {
-  squats: { one: 'squat', many: 'squats', joint: 'knees', down: DOWN },
-  pushups: { one: 'push-up', many: 'push-ups', joint: 'elbows', down: PUSH_DEPTH },
-  jacks: { one: 'jumping jack', many: 'jumping jacks', joint: 'arms', down: 30 },
-  lunges: { one: 'lunge', many: 'lunges', joint: 'knees', down: 110 },
+  squats: {
+    move: 'squat', one: 'squat', many: 'squats', title: 'Squats', works: 'Thighs & glutes',
+    joint: 'knees bent to', down: DOWN, missed: 'too shallow to count',
+    tip: 'Stand side-on, with your whole body in view.',
+  },
+  pushups: {
+    move: 'pushup', one: 'push-up', many: 'push-ups', title: 'Push-ups', works: 'Chest, shoulders & arms',
+    joint: 'elbows bent to', down: PUSH_DEPTH, missed: 'too shallow to count',
+    tip: 'Place the camera side-on. Keep your hands and feet visible. Start with straight arms.',
+  },
+  lunges: {
+    move: 'lunge', one: 'lunge', many: 'lunges', title: 'Lunges', works: 'Legs & balance',
+    joint: 'knees bent to', down: 110, missed: 'too shallow to count',
+    tip: 'Show both feet from a slight side angle. Step out, lower and return to standing. Each leg counts as one rep.',
+  },
+  jacks: {
+    move: 'jack', one: 'jumping jack', many: 'jumping jacks', title: 'Jumping jacks', works: 'Full body & cardio',
+    joint: 'arms, from overhead,', down: 30, missed: 'not wide enough to count',
+    tip: 'Face the camera with hands and feet visible. Jump out, bring both hands together overhead, then jump back with hands by your thighs.',
+  },
 };
+export const exerciseOf = move => Object.keys(EXERCISES).find(name => EXERCISES[name].move === move);
 const visible = p => p && (p.visibility ?? 1) >= MIN_VISIBILITY &&
   [p.x, p.y, p.z].every(Number.isFinite);
 
@@ -228,14 +246,6 @@ export function lungeFrame(points) {
   return { valid:true, angles, front, upright, split, deep, hint:'' };
 }
 
-export function rigLungeFrame(pose) {
-  const points = [];
-  pose.joints.knees.forEach(({hip,knee,ankle},side) => {
-    [hip,knee,ankle].forEach(({x,y,z},i) => { points[LEGS[side][i]] = {x,y:-y,z}; });
-  });
-  return lungeFrame(points);
-}
-
 export class LungeCounter {
   constructor() {
     this.count = 0;
@@ -302,7 +312,7 @@ export function jackFrame(points, aspect = 1) {
   const feet = Math.abs(xy(27).x-xy(28).x)/width;
   const hip = (xy(23).y+xy(24).y)/2;
   const sign = Math.sign(xy(11).x-xy(12).x);
-  const extended = Math.min(...elbows) >= 145 && Math.abs(angles[0]-angles[1]) <= 30;
+  const extended = Math.min(...elbows) >= 135 && Math.abs(angles[0]-angles[1]) <= 30;
   const sides = [0,1];
   const tips = sides.map(s => [17+s,19+s,21+s].filter(i => visible(points[i])));
   const overhead = sides.every(s => xy(15+s).y < xy(0).y-.15*width &&
@@ -320,6 +330,9 @@ export function jackFrame(points, aspect = 1) {
   return {valid:true, angles, width, hip, ankles:[xy(27),xy(28)], feet, extended, sweep, closed, open, closeHands, hint};
 }
 
+// Arms may look bent for this long in a rep. The detector often misreads an elbow for a frame or two
+// as the arm passes the shoulder.
+const BENT_MS = 150;
 export class JackCounter {
   constructor() {
     this.count = 0;
@@ -328,16 +341,17 @@ export class JackCounter {
   }
   resetMotion() {
     this.base = this.start = this.lastSeen = null;
-    this.out = this.air = this.peak = this.back = this.returnAir = this.invalid = false;
-    this.highest = 0;
+    this.out = this.air = this.peak = this.back = this.returnAir = false;
+    this.highest = this.bent = 0;
   }
   update(f, now) {
     if (this.lastSeen !== null && now-this.lastSeen > 350) this.resetMotion();
     if (!f?.valid) return null;
+    const passed = this.lastSeen === null ? 0 : now-this.lastSeen;
     this.lastSeen = now;
     if (f.closed) {
       const attempted = this.start !== null && now-this.start >= 400 && this.highest > 60;
-      const counted = this.peak && this.back && this.returnAir && !this.invalid;
+      const counted = this.peak && this.back && this.returnAir && this.bent < BENT_MS;
       // Store degrees remaining to overhead for the shared replay chart.
       if (attempted) this.squats.push({angle:180-this.highest, seconds:(now-this.start)/1000, counted});
       this.resetMotion();
@@ -354,7 +368,7 @@ export class JackCounter {
     const airborne = b.hip-f.hip > .035*b.width &&
       f.ankles.every((pt,i) => b.ankles[i].y-pt.y > .05*b.width);
     this.highest = Math.max(this.highest, Math.min(...f.angles));
-    if (!f.extended) this.invalid = true;
+    if (!f.extended) this.bent += passed;
     if (!this.peak) {
       if (f.sweep) this.out = true;
       if (airborne && f.sweep) this.air = true;
@@ -367,18 +381,4 @@ export class JackCounter {
     }
     return null;
   }
-}
-
-export function rigJackFrame({bones, joints}) {
-  const points = [];
-  const put = (id,v) => { points[id] = {x:v.x,y:-v.y,z:v.z}; };
-  put(0,bones.head.at);
-  for (const [s,side] of ['L','R'].entries()) {
-    put(11+s,bones['upperArm'+side].at);
-    put(13+s,bones['forearm'+side].at);
-    put(15+s,bones['hand'+side].at);
-    put(23+s,joints.knees[s].hip);
-    put(27+s,joints.knees[s].ankle);
-  }
-  return jackFrame(points);
 }

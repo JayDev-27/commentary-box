@@ -1,6 +1,7 @@
 // Run with: node tests/reps.test.mjs
 // On a Mac without Node, see the README.
-import { JackCounter, jackFrame, LungeCounter, lungeFrame, simulatorCounter, PushupCounter, pushupFrame, SquatCounter, angleAt, kneeAngle } from '../app/static/reps.js';
+import { COUNTING, rigPoints } from '../app/static/counting.js';
+import { EXERCISES, exerciseOf, JackCounter, jackFrame, LungeCounter, lungeFrame, simulatorCounter, PushupCounter, pushupFrame, SquatCounter, angleAt, kneeAngle } from '../app/static/reps.js';
 
 let failed = 0;
 const say = globalThis.console?.log ?? globalThis.print;
@@ -245,9 +246,26 @@ check('hands must converge overhead',jackFrame(wideHands).open,false);
 const bentArm = jackPoints(1);
 bentArm[15].y += 1;
 check('bent elbow invalidates jack',jackScore([ready,jackFrame(bentArm),swing,high,swing,ready]),0);
+check('one misread elbow does not spoil a jack',jackScore([ready,swing,jackFrame(bentArm),high,swing,ready],100),1);
 const hiddenHand = jackPoints(2);
 hiddenHand[16].visibility = 0;
 check('both wrists must be visible',jackFrame(hiddenHand).valid,false);
+
+// Every exercise reads the same body, whatever its counter needs.
+const standing = { bones: { head: { at: {x:0,y:1.6,z:0} } }, joints: { knees: [] } };
+for (const [side, x] of [['L', .2], ['R', -.2]]) {
+  standing.bones['upperArm'+side] = { at: {x,y:1.4,z:0} };
+  standing.bones['forearm'+side] = { at: {x,y:1.1,z:0} };
+  standing.bones['hand'+side] = { at: {x,y:.8,z:0} };
+  standing.joints.knees.push({ hip:{x:x/2,y:.9,z:0}, knee:{x:x/2,y:.5,z:0}, ankle:{x:x/2,y:.1,z:0} });
+}
+const stood = rigPoints(standing);
+check('all four exercises can be counted', Object.keys(COUNTING).join(), Object.keys(EXERCISES).join());
+check('standing knees are straight', Math.round(COUNTING.squats.read(stood, stood, 1).angle), 180);
+check('standing starts a lunge', COUNTING.lunges.read(stood, stood, 1).upright, true);
+check('standing starts a jumping jack', COUNTING.jacks.read(stood, stood, 1).closed, true);
+check('a move finds its exercise', exerciseOf('jack'), 'jacks');
+check('a move we only show has none', exerciseOf('skip'), undefined);
 
 if (failed) throw new Error(`${failed} failed`);
 say('all passed');

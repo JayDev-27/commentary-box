@@ -28,7 +28,7 @@ let set; // the finished set: { language, squats, exercise }, as SquatCounter me
 const words = () => EXERCISES[set.exercise];
 const average = (squats, key) => squats.reduce((sum, squat) => sum + squat[key], 0) / squats.length;
 const describe = ({ angle, seconds, counted }, n) =>
-  `${words().one[0].toUpperCase()}${words().one.slice(1)} ${n + 1}: ${words().joint} bent to ${Math.round(angle)}°, ${seconds.toFixed(1)} seconds${counted ? '' : ', too shallow to count'}`;
+  `${words().one[0].toUpperCase()}${words().one.slice(1)} ${n + 1}: ${words().joint} ${Math.round(angle)}°, ${seconds.toFixed(1)} seconds${counted ? '' : `, ${words().missed}`}`;
 
 // fetchReview asks the server; speak plays the ruling when the commentator has finished.
 export function setup(fetchReview, speak) {
@@ -59,7 +59,7 @@ export function lastSet() {
   const full = set.squats.filter(squat => squat.counted).length;
   const shallow = set.squats.length - full;
   return `${full} full ${words().many}`
-    + (shallow ? `, plus ${shallow} that were too shallow to count.` : ', none too shallow.');
+    + (shallow ? `, plus ${shallow} that did not count (${words().missed}).` : ', and every one counted.');
 }
 
 export function hide() {
@@ -74,7 +74,7 @@ export function offer(language, squats, exercise) {
   const full = squats.filter(squat => squat.counted);
   const shallow = squats.length - full.length;
   facts.textContent = `${full.length} full ${words().many}, ${average(full, 'seconds').toFixed(1)} seconds each on average.`
-    + (shallow ? ` ${shallow} too shallow to count (striped).` : '');
+    + (shallow ? ` ${shallow} ${words().missed} (striped).` : '');
   bars.replaceChildren(...squats.map((squat, n) => {
     const bar = el('li', {}, el('i'));
     bar.setAttribute('aria-label', describe(squat, n));
@@ -83,7 +83,7 @@ export function offer(language, squats, exercise) {
     for (const event of ['pointerenter', 'click']) bar.addEventListener(event, () => { detail.textContent = describe(squat, n); });
     return bar;
   }));
-  detail.textContent = `Taller bars are deeper ${words().many}. Point at one, or tap it, for its numbers.`;
+  detail.textContent = `Taller bars are fuller ${words().many}. Point at one, or tap it, for its numbers.`;
   status.textContent = verdict.textContent = tip.textContent = '';
   ask.hidden = false;
   section.hidden = false;

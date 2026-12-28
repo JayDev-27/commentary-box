@@ -219,7 +219,7 @@ body:has(#stage:is([data-state=playing],[data-state=loading])) main{padding-bott
  & #words{grid-area:call;align-self:stretch;padding:0 0 1vw;margin:0 6%;border-bottom:2px solid #655878}
  & #line{font-size:clamp(18px,1.9vw,34px);line-height:1.35}
  & #score{grid-area:score;clip-path:none;background:none;align-items:center;gap:1vw;padding:1.15vw 0}
- & #score:after{content:"SQUATS";font:500 clamp(13px,1.5vw,26px) var(--serif);letter-spacing:.08em}
+ & #score:after{content:attr(data-unit);text-transform:uppercase;font:500 clamp(13px,1.5vw,26px) var(--serif);letter-spacing:.08em}
  & #reps{font-size:clamp(54px,5.8vw,100px)}
  & #target{font-size:clamp(25px,2.6vw,46px)}
  & #balls{grid-area:balls;display:grid;grid-template-columns:repeat(var(--columns,10),minmax(0,1fr));gap:.8vw;width:86%;margin:auto;padding:0;border:0}
@@ -321,7 +321,6 @@ body:has(#stage:is([data-state=playing],[data-state=loading])) main{
 }
 
 /* Workout selection, before camera or commentary setup. */
-body.pushup #stage:is([data-state=playing],[data-state=loading]) #score:after{content:"PUSH-UPS"}
 
 body.choosing{background:var(--dawn) fixed;min-height:100svh}
 body.choosing :is(main,#arenaTools,.foot),body:not(.choosing) #workouts{display:none}
@@ -526,9 +525,7 @@ body:has(#stage[data-state=idle]):not(.choosing) .foot{display:none}
  #startRow button{min-height:42px;font-size:17px;padding-inline:14px}
 }
 @media(prefers-reduced-motion:reduce){#workoutGround{transition:none}}
-body.lunge #stage:is([data-state=playing],[data-state=loading]) #score:after{content:"LUNGES"}
 /* Room for the sound and full screen buttons beside the menu on a tablet. */
 @media(min-width:701px) and (max-width:840px){.nav{padding-right:4px}.nav .brand{font-size:18px}.nav li a{padding-inline:7px}}
 /* The last balls roll in from past the edge of a phone. */
 html,body{overflow-x:clip}
-body.jack #stage:is([data-state=playing],[data-state=loading]) #score:after { content: "JACKS"; }

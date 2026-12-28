@@ -189,8 +189,8 @@ def plan_week(client, agents, language, goal, best, weekday, last_week):
     # As a stranger: otherwise Cowork tells the coach the name of whoever owns the API key.
     session = agents.agents.sessions.create(agent_id=coach(agents), end_user_id=f"player-{uuid.uuid4()}")
     request = f"Today, day 1, is {weekday}.\nThe player's goal: {goal}"
-    for exercise, (_, many) in EXERCISES.items():
-        request += f"\nTheir best set of {many} so far: {best.get(exercise) or 'none yet, they are new to this'}"
+    for exercise in BEGINNER:
+        request += f"\nTheir best set of {EXERCISES[exercise][1]} so far: {best.get(exercise) or 'none yet, they are new to this'}"
     if last_week:
         request += "\nHow last week went:\n" + "\n".join(
             f"Day {n}: " + (f"{day['done']} of {day['sets']} sets of {day['reps']} {EXERCISES[day['exercise']][1]} done" if day["exercise"] != "rest" else "rest")

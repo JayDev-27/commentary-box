@@ -1,6 +1,4 @@
 // Everything else in the arena, opened inside the card where a set is chosen or set up.
-import { EXERCISES } from './reps.js';
-
 const EXTRAS = [
   ['coach', 'Team coach'],
   ['my-voice-box', 'Your own voice'],
@@ -105,5 +103,3 @@ export function cardTools(panel, { ids, now, setTarget, opening = () => {}, load
   addEventListener('open-tool', ({ detail }) => open(detail));
   return { open, close };
 }
-
-export const exerciseOf = move => Object.keys(EXERCISES)[['squat', 'pushup'].indexOf(move)];

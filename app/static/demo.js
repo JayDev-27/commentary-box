@@ -1,4 +1,4 @@
-import { rigJackFrame, rigLungeFrame, rigElbowAngle, rigChestHeight } from './reps.js';
+import { rigElbowAngle, rigChestHeight } from './reps.js';
 // Sample lines for /?demo=1, so the page can be designed without a key or a camera.
 export function demoCues(target, exercise) {
   const lines = {
@@ -12,60 +12,45 @@ export function demoCues(target, exercise) {
   return Object.entries(lines).map(([id, text]) => ({ id, text }));
 }
 
-// Bring the hands together during the final part of the overhead reach.
-export function jackPose(who, t, { JOINTS, MOVES, solve }) {
-  const spec = MOVES.jack.pose(JOINTS[who], { t });
-  const blend = Math.max(0, (-.15 - .5*Math.cos(2*Math.PI*t))/.35);
-  for (const {dirs} of spec.hands) {
-    const side = Math.sign(dirs[0].x);
-    dirs[0].x += (-side*.08 - dirs[0].x)*blend;
-    dirs[1].x += (-side*.20 - dirs[1].x)*blend;
-  }
-  return solve(who, spec);
-}
+// The angle to film each exercise from, and how far round it the player may drag the picture.
+// The detector counts best inside these limits.
+const VIEWS = {
+  pushup: { turn: 1.42, from: 1.27, to: 1.6 },
+  lunge: { turn: 1.45, from: 1.27, to: 1.6 },
+  jack: { turn: 0, from: -0.32, to: 0.32, height: 1.12 },
+};
+const USUAL = 2.2; // the seconds setting that plays a movement at its own pace
 
-export async function createPushupSimulator(canvas, move = 'pushup') {
-  const jack = move === 'jack';
-  const lunge = move === 'lunge';
+// A 3D athlete doing push-ups, lunges or jumping jacks. Squats have simulator.js.
+export async function createDrillSimulator(canvas, move) {
+  const lunge = move === 'lunge', view = VIEWS[move];
   let phase = 0, steps = 0;
-  const [T, { makeGround, makeRenderer }, { makeAthlete, makePerson }, { MOVES, solve }, { JOINTS }] = await Promise.all([
-    import('three'), import('./ground.js'), import('./person.js'), import('./moves.js'), import('./body.js'),
+  const [T, { makeGround, makeRenderer }, { makeAthlete }, { MOVES }] = await Promise.all([
+    import('three'), import('./ground.js'), import('./person.js'), import('./moves.js'),
   ]);
-  async function makeJack(who) {
-    const person = await makePerson(who);
-    return {
-      group: person.group,
-      still(_, t, steps, dt) {
-        this.pose = jackPose(who, t, { JOINTS, MOVES, solve });
-        person.set(this.pose, dt);
-      },
-    };
-  }
   const renderer = makeRenderer(canvas, { preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(1120, 840, false);
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 4/3, 0.1, 400);
   const ground = makeGround(renderer, scene, { crowd: 1, blades: 50000 });
-  const [start, radius, height] = jack ? [0, 5.6, 1.12] : MOVES[move].look;
+  const [, radius, usual] = MOVES[move].look, height = view.height ?? usual;
   const focus = new T.Vector3(5, height, 3);
   const people = new Map();
-  let athlete, frame, last, clock = 0, turn = jack ? 0 : start + .3, drag;
+  let athlete, frame, last, clock = 0, turn = view.turn, drag;
   canvas.onpointerdown = e => {
     canvas.setPointerCapture(e.pointerId);
     drag = [e.clientX, turn];
   };
-  // Stay side-on: from further round, the detector loses an arm.
   canvas.onpointermove = e => {
-    if (drag && jack) turn = Math.max(-.32, Math.min(.32, drag[1] - (e.clientX - drag[0]) * .008));
-    else if (drag) turn = Math.max(1.27, Math.min(1.6, drag[1] - (e.clientX - drag[0]) * .008));
+    if (drag) turn = Math.max(view.from, Math.min(view.to, drag[1] - (e.clientX - drag[0]) * .008));
   };
   canvas.onlostpointercapture = () => { drag = null; };
-  const options = { seconds: 2.2, depth: 1 };
+  const options = { seconds: USUAL, depth: 1 };
   function draw(now) {
     const dt = Math.max(0, Math.min(.1, (now - last) / 1000));
     last = now;
     clock += dt;
-    if (lunge || jack) {
+    if (lunge) {
       if (athlete.running) {
         phase += dt / options.seconds;
         if (phase >= 1) { phase -= 1; steps++; }
@@ -77,10 +62,10 @@ export async function createPushupSimulator(canvas, move = 'pushup') {
       const t = short ? .29 * Math.sin(Math.PI * moved) : moved;
       athlete.still(move, t, steps, dt);
     } else {
-      athlete.speed = MOVES.pushup.seconds / options.seconds;
+      athlete.speed = USUAL / options.seconds;
       // The squat simulator's 52% dip already bends a push-up elbow to 94°.
       const partial = options.depth === 'mixed' ? athlete.done % 2 : options.depth < 1;
-      athlete.depth = partial ? .32 : 1;
+      athlete.depth = !partial ? 1 : move === 'pushup' ? .32 : .52;
       athlete.update(dt);
     }
     camera.position.set(5 + Math.sin(turn)*radius, height + .36, 3 + Math.cos(turn)*radius);
@@ -92,12 +77,11 @@ export async function createPushupSimulator(canvas, move = 'pushup') {
   }
   return {
     canvas, options,
-    get jackFrame() { return rigJackFrame(athlete.pose); },
-    get lungeFrame() { return rigLungeFrame(athlete.pose); },
+    get pose() { return athlete.pose; },
     get clearance() { return rigChestHeight(athlete.pose); },
     get elbow() { return rigElbowAngle(athlete.pose); },
     async show(who) {
-      if (!people.has(who)) people.set(who, (jack ? makeJack : makeAthlete)(who).catch(error => { people.delete(who); throw error; }));
+      if (!people.has(who)) people.set(who, makeAthlete(who).catch(error => { people.delete(who); throw error; }));
       const next = await people.get(who);
       if (athlete) scene.remove(athlete.group);
       athlete = next;
@@ -114,7 +98,6 @@ export async function createPushupSimulator(canvas, move = 'pushup') {
     halt() { athlete.running = false; },
   };
 }
-
 
 // Use the Hindi recordings made with Bulbul, as the demo has no key to make its own.
 export async function loadRecordedClips(context, exercise) {
