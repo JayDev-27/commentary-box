@@ -14,7 +14,7 @@ const el = (tag, props = {}, ...children) => {
 };
 
 const style = el('style', { textContent: `
-#coach{flex-basis:100%}
+#coach{flex-basis:100%;container-type:inline-size}
 #coach form{display:flex;flex-wrap:wrap;gap:10px;width:100%}
 #coach form label{flex:1 1 300px}
 #coach input{width:100%;min-height:50px;padding:4px 16px 0;font:inherit;color:var(--ink);background:#fff;border:0;border-radius:14px}
@@ -36,7 +36,7 @@ const style = el('style', { textContent: `
 #coach li em{font-style:normal;font-weight:600;font-size:15px;color:var(--rust)}
 #coach li[data-done] em{color:#ffc08f}
 #coach [hidden]{display:none}
-@media (max-width:899px){
+@container (max-width:760px){
   #coach ol{grid-template-columns:1fr}
   #coach li{grid-template-columns:4.6em minmax(0,1fr);align-items:baseline;column-gap:12px}
   #coach li strong{font-size:26px}

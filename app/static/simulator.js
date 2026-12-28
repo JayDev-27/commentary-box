@@ -31,7 +31,7 @@ export async function createSimulator(canvas) {
       person.running = false;
       person.still('squat', 0);
     },
-    begin() { person.still('squat', 0); person.done = 0; person.running = true; },
+    begin() { person.still('squat', 0); person.done = 0; person.heat = 0.12; person.running = true; },
     halt() { if (person) person.running = false; }, // the one under way is finished first
     open() { if (!visible) { visible = true; last = performance.now(); requestAnimationFrame(loop); } },
     close() { visible = false; sim.halt(); },
@@ -55,7 +55,8 @@ export async function createSimulator(canvas) {
   }
   function loop(now) {
     if (!visible) return;
-    draw(Math.max(0, Math.min((now - last) / 1000, 0.1))); // a frame's stamp can be older than open()
+    // Out of sight while a set is being chosen, so only the first frame is drawn, to be ready.
+    if (canvas.offsetParent || !clock) draw(Math.max(0, Math.min((now - last) / 1000, 0.1))); // a frame's stamp can be older than open()
     last = now;
     requestAnimationFrame(loop);
   }

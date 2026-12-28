@@ -7,7 +7,7 @@ import * as umpire from './umpire.js';
 import * as callIn from './call.js';
 import * as myVoice from './myvoice.js';
 import * as coach from './coach.js';
-import { extras } from './extras.js';
+import { mouthShapes } from './lips.js';
 
 const IDLE_MS = 7000;
 const NUDGE_GAP_MS = 10000; // never nag more often than this
@@ -20,6 +20,8 @@ const Counter = pushup ? PushupCounter : SquatCounter;
 const BEST_KEYS = { squats: 'commentary-box-best', pushups: 'commentary-box-pushup-best' };
 const BEST_KEY = BEST_KEYS[exercise];
 // ?demo=1 plays a pretend set: no camera, no API key, no sound.
+// The workout picker opens some of our sections inside its card, and no set is played there.
+const PICKING = document.body.classList.contains('choosing');
 const DEMO = new URLSearchParams(location.search).has('demo');
 
 const speaker = new AudioContext();
@@ -66,10 +68,11 @@ function decode(audio) {
 
 function call(id) {
   const cue = game.cues.get(id);
-  if (cue) say(id, cue.text, cue.clip);
+  if (cue) say(id, cue.text, cue.clip, cue.by);
 }
 
-function say(id, text, clip) {
+// by: 'man' or 'woman' at the desk, or 'me' in the player's own voice.
+function say(id, text, clip, by = 'man') {
   ui.showLine(text, id);
   silence();
   if (!clip) return;
@@ -79,7 +82,8 @@ function say(id, text, clip) {
   const clipPlaying = playing;
   clipPlaying.finished = new Promise(done => clipPlaying.addEventListener('ended', () => { clipPlaying.over = true; done(); }));
   playing.start();
-  ui.setTalkingHeads(true);
+  const began = speaker.currentTime + (speaker.outputLatency || 0), shape = mouthShapes(clip);
+  ui.setTalkingHeads(true, by, () => shape(speaker.currentTime - began));
   clipPlaying.finished.then(() => { if (playing === clipPlaying) ui.setTalkingHeads(false); });
 }
 
@@ -88,6 +92,7 @@ async function askForSet(set) {
   const voice = myVoice.voice();
   if (voice) {
     const session = game;
+    let trouble = '';
     ui.showHint('Learning your voice. This takes about ten seconds…');
     const body = new FormData();
     body.append('audio', voice, 'voice.wav');
@@ -96,9 +101,10 @@ async function askForSet(set) {
     try {
       return await api('/api/my-set', { method: 'POST', body });
     } catch (error) {
-      if (game === session) myVoice.problem(`The usual commentator called this set, because your voice did not work: ${error.message}`);
+      trouble = `The usual commentator is calling this set, because your voice did not work: ${error.message}`;
+      myVoice.problem(trouble);
     } finally {
-      if (game === session) ui.showHint('');
+      if (game === session) ui.showHint(trouble);
     }
   }
   return api('/api/set', {
@@ -331,7 +337,7 @@ function onRep(now) {
   lastLine.onended = () => {
     // Skip it if they have already moved on to a new set or a voice command.
     if (playing !== lastLine || game || recorder?.state === 'recording') return;
-    say('interview', question.text, question.clip);
+    say('interview', question.text, question.clip, question.by);
     interview = { question: question.text, reps: target, language: spoken };
     inviteAnswer();
   };
@@ -394,7 +400,7 @@ async function answer() {
     if (interview !== mine) return;
     interview = null;
     ui.showHint(`You said: ${reply.heard}`);
-    say('reply', reply.text, clip);
+    say('reply', reply.text, clip, 'woman');
   } catch (error) {
     if (interview !== mine) return;
     ui.setTalking(false);
@@ -434,6 +440,13 @@ function aboutPlayer() {
   return { language: config.languages[language.value].replace('Indian ', ''), last_set };
 }
 
+// The picker's card: the language chosen there, and quiet when a section is closed.
+export const speakIn = myVoice.speakIn;
+export function hush() {
+  callIn.hangUp();
+  clearTheLine();
+}
+
 function clearTheLine() {
   if (game) stop('idle');
   if (recorder?.state === 'recording') recorder.stop();
@@ -447,7 +460,7 @@ async function command() {
   const said = await api('/api/command', { method: 'POST', body });
   if (game) return; // they pressed Start while we were listening
   if (said.language) myVoice.speakIn(said.language);
-  if (said.target) count.value = said.target;
+  if (said.target) pickCount(said.target);
   ui.showHint(`Heard: ${said.heard}`);
   if (said.start) start();
 }
@@ -510,10 +523,11 @@ function askCoach(path, body) {
 // Set the arena up for today's set. The player still presses Start, so they can get in place.
 function playToday(day) {
   if (game) return;
+  if (PICKING) return void dispatchEvent(new CustomEvent('todays-set', { detail: day }));
   if (day.exercise !== exercise) return location.assign(`/arena?workout=${day.exercise === 'pushups' ? 'pushup' : 'squat'}&reps=${day.reps}`);
+  tools.close();
   pickCount(day.reps);
   ui.showHint(`Today's set is ${day.reps} ${many}. Press Start set when you are in place.`);
-  scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
 // Phone photos are huge; Document AI only needs to read the writing.
@@ -535,22 +549,29 @@ function pickCount(target) {
     count.add(new Option(target, target), next ?? null);
   }
   count.value = target;
+  ui.showTargets();
   ui.setReps(0, target);
+}
+
+// What the plan asks for: how many reps to set up, and a sentence about it.
+export async function askPlan(file, exercise) {
+  const body = new FormData();
+  body.append('plan', await shrink(file), file.name);
+  body.append('language', language.value);
+  body.append('exercise', exercise);
+  const { sets, reps, target } = await api('/api/plan', { method: 'POST', body });
+  const asked = `Your plan says ${sets} ${sets === 1 ? 'set' : 'sets'} of ${reps} ${EXERCISES[exercise].many}.`;
+  return { target, summary: target === reps ? `${asked} Ready for one set.` : `${asked} One set here is ${target}.` };
 }
 
 async function readPlan(file) {
   plan.disabled = true;
   ui.showHint('Reading your plan…');
   try {
-    const body = new FormData();
-    body.append('plan', await shrink(file), file.name);
-    body.append('language', language.value);
-    body.append('exercise', exercise);
-    const found = await api('/api/plan', { method: 'POST', body });
+    const { target, summary } = await askPlan(file, exercise);
     if (game) return;
-    pickCount(found.target);
-    const asked = `Your plan says ${found.sets} ${found.sets === 1 ? 'set' : 'sets'} of ${found.reps} ${many}.`;
-    ui.showHint(found.target === found.reps ? `${asked} Ready for one set.` : `${asked} One set here is ${found.target}.`);
+    pickCount(target);
+    ui.showHint(summary);
   } catch (error) {
     if (!game) ui.showHint(error.message);
   } finally {
@@ -607,19 +628,19 @@ if (!DEMO) {
   coach.setup(askCoach, ({ message, audio }, current) => speakNext('coach', message, audio, current), playToday);
 }
 report.setup(config.friend_languages);
-document.querySelector('#ground').before(extras(id => document.getElementById(id) && `#${id}`));
+const tools = PICKING ? null : ui.arenaTools({
+  now: () => ({ exercise, language: language.value }),
+  setTarget: pickCount,
+  load: async () => ({ askPlan, speakIn, hush }),
+});
 const asked = Number(new URLSearchParams(location.search).get('reps')); // the coach may ask for any number
 if (asked >= 5 && asked <= 30) pickCount(Math.round(asked)); else ui.setReps(0, count.value);
 ui.showBest(getBest());
 ui.setState('idle');
-if (simulated()) choosePlayer(); // the browser remembered it after a reload
+if (simulated() && !PICKING) choosePlayer(); // the browser remembered it after a reload
 count.addEventListener('change', () => ui.setReps(0, count.value));
 if (DEMO) ui.showHint(`Demo: pretend ${many} and sample lines.`);
 else if (!config.key_set) ui.showHint('No API key yet. Add SARVAM_API_KEY to .env and restart, or open /?demo=1.');
 
-// Arrived by a shortcut to one of the sections, which did not exist until now.
-const wanted = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
-if (wanted) {
-  wanted.scrollIntoView({ block: wanted === plan ? 'center' : 'start' });
-  if (wanted === plan) plan.focus();
-}
+// Arrived by a link to one of the parts in the card.
+if (location.hash.length > 1) tools?.open(location.hash.slice(1));

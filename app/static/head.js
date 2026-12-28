@@ -4,6 +4,8 @@
 // a depth map, and the pictures themselves are projected on as the skin and hair colour.
 // Positions in the tables are pixels in the reference pictures.
 import { JOINTS, SKIN, bodyField, rig } from './body.js';
+import { FACES, PIXELS, buildMouth, vertexFace } from './face.js';
+import { skinned } from './skin.js';
 
 const mix = (a, b, t) => a + (b - a) * t;
 const clamp01 = x => Math.max(0, Math.min(1, x));
@@ -87,6 +89,7 @@ const ATLAS = [1040, 720];
 const frontUV = (px, py) => [px / ATLAS[0], 1 - (py - 140) / ATLAS[1]];
 const sideUV = (px, py) => [(px - 490) / ATLAS[0], 1 - (py - 140) / ATLAS[1]];
 
+// Returns the shapes of the head: skin first, then the mouth inside it.
 export function buildHead(who, face, T, detail = 1) { // detail: 1 for close-ups, less from further away
   const shape = headShape(who), { P, s } = shape;
   const sample = (grid, px, py) => {
@@ -96,12 +99,18 @@ export function buildHead(who, face, T, detail = 1) { // detail: 1 for close-ups
   };
   const body = bodyField(who);
   const COLS = Math.round(144 * detail) * 2, ROWS = Math.round(330 * detail);
-  const position = [], plain = [], front = [], side = [], index = [], fade = [];
+  const position = [], plain = [], front = [], side = [], index = [], fade = [], spots = [];
+  // One row of points runs exactly along the line between the lips, where the mouth opens.
+  const [x0, y0, x1, y1] = FACES[who].lips, along = px => clamp01((px - x0) / (x1 - x0)), lips = (y0 + y1) / 2;
+  const LIPS = Math.round((lips - P.top) / (P.bottom - P.top) * ROWS), nudge = lips - mix(P.top, P.bottom, LIPS / ROWS);
   for (let j = 0; j <= ROWS; j++) {
-    const t = j / ROWS, py = P.top + (P.bottom - P.top) * (t < 0.12 ? t * t / 0.24 + t * 0.5 : t); // closer rows at the crown
+    const t = j / ROWS, close = Math.exp(-(((j - LIPS) / (18 * detail)) ** 2));
+    const level = P.top + (P.bottom - P.top) * (t < 0.12 ? t * t / 0.24 + t * 0.5 : t) + nudge * close; // closer rows at the crown
     for (let i = 0; i <= COLS; i++) {
       const turn = i / COLS * 2 - 1; // -1 back, 0 front, 1 back again
-      const angle = Math.PI * Math.sign(turn) * Math.abs(turn) ** 1.12; // more detail in the face
+      const angle = Math.PI * Math.sign(turn) * Math.abs(turn) ** 1.45; // more detail in the face
+      const across = P.middle - shape.skull(angle, level)[0] / s;
+      const py = level + (Math.cos(angle) > 0 ? (mix(y0, y1, along(across)) - lips) * close : 0);
       const p = shape.skull(angle, py);
       plain.push(...p); // the skull without a face
       const px = P.middle - p[0] / s; // the picture's left is the person's right
@@ -120,6 +129,7 @@ export function buildHead(who, face, T, detail = 1) { // detail: 1 for close-ups
         p[0] = mix(p[0], u * r, join); p[2] = mix(p[2], from + w * r, join);
       }
       position.push(...p);
+      spots.push([px, py, py > mix(y0, y1, along(px)) + 0.01 && j > LIPS ? 1 : 0, 0]);
       front.push(...frontUV(px, py));
       // Behind the widest point, unroll the side view round the back of the head.
       const past = Math.max(0, Math.abs(angle) - Math.PI / 2) / (Math.PI / 2);
@@ -160,11 +170,55 @@ export function buildHead(who, face, T, detail = 1) { // detail: 1 for close-ups
   }
   const blend = [];
   for (let i = 0; i < n.count; i++) blend.push(smooth(0.3, 0.62, n.getZ(i) / Math.hypot(n.getX(i), n.getZ(i), 0.35)));
-  finish(g, { front, side, blend, fade }, who, T);
-  return [g, ...[1, -1].map(e => ear(shape, e, who, T))];
+  const split = openLips({ position, normal: [...n.array], front, side, blend, fade, spots, index }, { row: LIPS * (COLS + 1), COLS, x0, x1, s });
+  g.setAttribute('position', new T.Float32BufferAttribute(split.position, 3));
+  g.setAttribute('normal', new T.Float32BufferAttribute(split.normal, 3));
+  g.setIndex(split.index);
+  finish(g, split, who, T);
+  const mouth = buildMouth(who, shape, (px, py) => sample(face.depth, px, py), T).geometry, count = mouth.attributes.position.count;
+  mouth.setAttribute('skinIndex', new T.BufferAttribute(Uint16Array.from({ length: count * 4 }, (_, i) => (i % 4 ? 0 : HEAD)), 4));
+  mouth.setAttribute('skinWeight', new T.BufferAttribute(Float32Array.from({ length: count * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4));
+  return { skin: [g, ...[1, -1].map(e => ear(shape, e, who, T))], mouth };
 }
 
-function finish(g, { front, side, blend, fade }, who, T) {
+// Cut the face along the lips. The lower lip gets its own copy of the points on the line, and
+// both lips curl inwards, so an open mouth has thick edges.
+function openLips(m, { row, COLS, x0, x1, s }) {
+  const inside = [];
+  for (let i = row; i <= row + COLS; i++) if (m.position[i * 3 + 2] > 0 && m.spots[i][0] > x0 && m.spots[i][0] < x1) inside.push(i);
+  const copy = (i, lower, back, away, normal, inner) => {
+    const at = m.position.length / 3;
+    m.position.push(m.position[i * 3], m.position[i * 3 + 1] + (lower ? -1 : 1) * away, m.position[i * 3 + 2] - back);
+    m.normal.push(...(normal ?? m.normal.slice(i * 3, i * 3 + 3)));
+    for (const [list, n] of [[m.front, 2], [m.side, 2], [m.blend, 1], [m.fade, 1]]) list.push(...list.slice(i * n, i * n + n));
+    m.spots.push([m.spots[i][0], m.spots[i][1], lower ? 1 : 0, inner]);
+    return at;
+  };
+  const lower = new Map(inside.map(i => [i, copy(i, true, 0, 0, null, 0)]));
+  // Points come in runs of three; those with a corner below the line belong to the lower lip.
+  for (let k = 0; k < m.index.length; k += 3) {
+    const corners = [0, 1, 2].map(c => m.index[k + c]);
+    if (corners.some(v => v > row + COLS)) corners.forEach((v, c) => { if (v < m.position.length / 3) m.index[k + c] = lower.get(v) ?? v; });
+  }
+  for (const low of [false, true]) {
+    const e = low ? 1 : -1; // which way the lining faces: up from the lower lip, down from the upper
+    let edge = inside.map(i => (low ? lower.get(i) : i));
+    for (const [back, away, normal, inner] of [[0.0028, 0.0006, [0, e * 0.8, 0.6], 0.45], [0.0062, 0.0042, [0, e, 0.1], 1], [0.0075, 0.011, [0, 0.2 * e, 1], 1]]) {
+      const next = inside.map(i => copy(i, low, back, away, normal, inner));
+      for (let k = 1; k < edge.length; k++) {
+        const [a, b, c, d] = [edge[k - 1], edge[k], next[k - 1], next[k]];
+        if (low) m.index.push(a, b, c, b, d, c); else m.index.push(a, c, b, b, c, d);
+      }
+      edge = next;
+    }
+  }
+  return m;
+}
+
+const HEAD = 4; // the head's place in BONES
+
+function finish(g, { front, side, blend, fade, spots }, who, T) {
+  g.setAttribute('face', new T.Float32BufferAttribute(spots ? spots.flat() : new Array(front.length * 2).fill(0), 4));
   g.setAttribute('uv', new T.Float32BufferAttribute(front, 2));
   g.setAttribute('uvSide', new T.Float32BufferAttribute(side, 2));
   g.setAttribute('photo', new T.Float32BufferAttribute(blend.flatMap((v, i) => [v, fade[i]]), 2));
@@ -207,20 +261,45 @@ function ear(shape, e, who, T) {
   return g;
 }
 
-export function headMaterial(map, who, T) {
+export function headMaterial(map, who, T, feelings) {
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
   const material = new T.MeshPhysicalMaterial({ map, roughness: 0.6, side: T.DoubleSide, specularIntensity: 0.8, sheen: 0.15, sheenRoughness: 0.5, sheenColor: new T.Color(0xa05a40) });
   material.onBeforeCompile = shader => {
-    shader.uniforms.tone = { value: new T.Color(SKIN[who]) };
+    Object.assign(shader.uniforms, feelings, { tone: { value: new T.Color(SKIN[who]) }, earAt: { value: headShape(who).depth(SHAPES[who].ear) } });
+    vertexFace(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 uvSide; attribute vec2 photo; varying vec2 vSide; varying vec2 vPhoto;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSide = uvSide; vPhoto = photo;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 tone; varying vec2 vSide; varying vec2 vPhoto;')
+      .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>\n${PIXELS}`)
       .replace('#include <map_fragment>', `
-        vec3 seen = mix(texture2D(map, vSide).rgb, texture2D(map, vMapUv).rgb, vPhoto.x);
+        vec2 gx = dFdx(vMapUv), gy = dFdy(vMapUv);
+        vec3 ahead_ = texture2D(map, vMapUv).rgb, beside = texture2D(map, vSide).rgb;
+        float wetEye = 0., near_ = smoothstep(-5., 30., vAhead), square = vPhoto.x;
+        if (near_ > 0.) {
+          vec3 c = ahead_;
+          for (int i = 0; i < 2; i++) wetEye = max(wetEye, eye(i, vFace.xy, gx, gy, c));
+          ahead_ = c * (1. - folds(vFace.xy) * near_);
+          // Beside the nose the front picture is still the better one, or the side view's open eye shows through a blink.
+          square = max(square, near_ * smoothstep(46., 34., abs(vFace.y - iris[0].y)) * smoothstep(118., 100., abs(vFace.x - marks.x)));
+        }
+
+        vec3 seen = mix(beside, ahead_, square);
+        seen = mix(seen, seen * vec3(.5, .3, .3), vFace.w);
+        float light_ = dot(seen, vec3(.3, .6, .1)); // hair and beard stay dry
         diffuseColor.rgb *= mix(seen, tone, vPhoto.y);`);
+    skinned(shader, feelings, '(1. - wetEye) * (1. - vFace.w) * smoothstep(.07, .17, light_)');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (wetEye > 0.) { // an eyeball is round and wet
+        vec2 m = vFace.xy - (vFace.x < marks.x ? iris[0].xy : iris[1].xy);
+        vec2 mx = m + dFdx(vFace.xy), my = m + dFdy(vFace.xy);
+        #define BALL(q) (.006 * sqrt(max(.05, 1. - dot(q, q) / 2000.)))
+        normal = bumped(normal, BALL(m), BALL(mx), BALL(my)); roughnessFactor = .12;
+      }`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      if (wetEye > 0.) { reflectedLight.indirectSpecular *= .3; reflectedLight.directSpecular *= .35; } // lashes and lids shade it`);
   };
+  material.customProgramCacheKey = () => 'head';
   return material;
 }

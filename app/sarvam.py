@@ -1,6 +1,6 @@
 """Everything that talks to Sarvam.
 
-build_set:    Sarvam 105B writes a set's commentary, Bulbul voices it.
+build_set:    Sarvam 105B writes a set's commentary for two, and Bulbul voices them both.
 speak_as:     Content Studio's voice cloning calls it in the player's own voice instead.
 follow:       Saaras Realtime hears the player read aloud, to light up each word.
 makes_sense:  Prism reads whatever was written first, and gibberish is written again.
@@ -17,6 +17,7 @@ review:       a Token Factory model rules on the set from its measurements.
 import asyncio
 import base64
 import json
+import re
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -37,6 +38,19 @@ LANGUAGES = {
     "pa-IN": ("Punjabi", "anand_pa_conversation"),
     "ta-IN": ("Tamil", "gokul_ta_narration"),
     "te-IN": ("Telugu", "tarun_te_narration"),
+}
+# The woman beside him at the desk. No sports voices here, so these are the liveliest ones
+# that Saaras still heard correctly. Bulbul has no Punjabi woman: a Hindi one reads it.
+HER_VOICES = {
+    "hi-IN": "ritu_hi_social_lively",
+    "en-IN": "ritu_en_reels",
+    "bn-IN": "roopa_bn_conversational",
+    "gu-IN": "pooja_gu_customer",
+    "kn-IN": "chaitra_kn_conversation",
+    "mr-IN": "mrunal_mr_narration",
+    "pa-IN": "ritu_hi_social_lively",
+    "ta-IN": "meenakshi_ta_narration",
+    "te-IN": "harika_te_stories_dramatic",
 }
 # A friend can also read the match report in these.
 FRIEND_LANGUAGES = {
@@ -129,6 +143,12 @@ def plan_cues(target, best, exercise="squats"):
         "The set is over. Ask the athlete: so, how did that feel?",
     )
     return cues
+
+
+def hers(cues):
+    """The moments she calls: every other rep, the asides between them and the interview."""
+    reps = [key for key, (rep, _) in cues.items() if rep]
+    return {"shallow", "idle", "interview", *reps[1::2]}
 
 
 def written_in(language):
@@ -230,18 +250,23 @@ def write_script(client, language, cues, exercise):
         f"{many} live. Write in natural spoken {written_in(language)}; common "
         "cricket words may stay in English. Write one line for each moment, at "
         "most 8 words, building excitement from first to last. Give no exercise "
-        f"advice except to go lower when a {one} is shallow. {RULES}"
+        f"advice except to go lower when a {one} is shallow. {RULES} "
+        # Naming the speaker of each line made Telugu ramble in 6 tries of 8; this never did.
+        "The lines are read by two different people, so never mention yourself. Write "
+        "only the words that are spoken, with no name or label before them."
     )
     moments = "\n".join(f"{key}: {event}" for key, (_, event) in cues.items())
-    return write(client, language, system, moments, cues)
+    lines = write(client, language, system, moments, cues)
+    # Once in a long while a line still starts with its speaker ("Man: ..."), which would be read out.
+    return {key: re.sub(r"^\s*[^\s:]{1,14}:\s+(?=\S)", "", line) for key, line in lines.items()}
 
 
-def speak(client, text, language):
+def speak(client, text, language, by="man"):
     result = client.text_to_speech.convert(
         text=text,
         language_code=language,
         model="bulbul:v4-flash",
-        speaker=LANGUAGES[language][1],
+        speaker=HER_VOICES[language] if by == "woman" else LANGUAGES[language][1],
         pace=1.15,
         temperature=0.8,
         output_audio_codec="mp3",
@@ -321,15 +346,19 @@ def build_set(client, language, target, best, clip=None, exercise="squats"):
     """
     cues = plan_cues(target, best, exercise)
     lines = write_script(client, language, cues, exercise)
+    by = {
+        key: "me" if clip and key != "interview" else "woman" if key in hers(cues) else "man"
+        for key in cues
+    }
     with ThreadPoolExecutor(max_workers=6 if clip else 4) as pool:
         clips = list(pool.map(
             lambda key: speak_as(client, lines[key], language, clip)
-            if clip and key != "interview" else speak(client, lines[key], language),
+            if by[key] == "me" else speak(client, lines[key], language, by[key]),
             cues,
         ))
     return [
-        {"id": key, "rep": rep, "text": lines[key], "audio": clip}
-        for (key, (rep, _)), clip in zip(cues.items(), clips)
+        {"id": key, "rep": rep, "text": lines[key], "audio": audio, "by": by[key]}
+        for (key, (rep, _)), audio in zip(cues.items(), clips)
     ]
 
 
@@ -393,7 +422,7 @@ def interview(client, language, exercise, reps, question, *recording):
         },
     ).answers["mood"].choice
     system = (
-        "You are a funny, warm cricket commentator interviewing someone who just "
+        "You are a funny, warm cricket commentator, a woman, interviewing someone who just "
         f"finished {reps} {EXERCISES[exercise][1]}. Reply in natural spoken {written_in(language)}"
         "; common cricket words may stay in English. Pick up on "
         "something they actually said without repeating it back, then sign off. "
@@ -401,7 +430,7 @@ def interview(client, language, exercise, reps, question, *recording):
     )
     prompt = f"You asked: {question}\nThey answered: {text}"
     reply = write(client, language, system, prompt, ["reply"])["reply"]
-    return {"heard": text, "mood": mood, "text": reply, "audio": speak(client, reply, language)}
+    return {"heard": text, "mood": mood, "text": reply, "audio": speak(client, reply, language, "woman")}  # she asked the question
 
 
 def translate(client, text, source, target):

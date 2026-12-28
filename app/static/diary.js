@@ -67,6 +67,9 @@ export function add(squats, language, exercise) {
   waiting = { at: Date.now(), squats, language, exercise };
   entries = [waiting, ...entries].slice(0, MOST);
   status.textContent = 'How did it go? Say it and I will write it down.';
+  // Beside the report of this set, wherever the player last opened it.
+  section.hidden = false;
+  document.querySelector('main').append(section);
   save();
 }
 

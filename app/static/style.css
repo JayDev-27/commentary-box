@@ -51,8 +51,6 @@ main{display:flex;flex-wrap:wrap;align-items:stretch;gap:24px;margin:0 auto;padd
 
 /* Controls */
 #rail{display:grid;gap:20px}
-#controls{display:grid;grid-template-columns:1fr 1fr;gap:16px 10px}
-.cards,#go,#talk,#plan{grid-column:1/-1}
 fieldset{margin:0;padding:0;border:0;min-width:0}
 legend{padding:0;margin-bottom:10px;font:400 25px/1.15 var(--serif);letter-spacing:-.015em}
 label{display:grid;gap:5px;color:var(--slate);font-weight:500}
@@ -63,33 +61,6 @@ main button:hover:enabled,select:hover:enabled{background-color:#fff}
 main button:disabled,select:disabled{opacity:.5;cursor:default}
 #go,#call,#ask-umpire,#make-report,#add-note{background:var(--ink);color:#fff;border-radius:99px}
 #go:hover:enabled,#call:hover:enabled,#ask-umpire:hover:enabled,#make-report:hover:enabled,#add-note:hover:enabled{background:var(--indigo)}
-#go{min-height:62px;font-size:21px}
-[data-state=playing]~#rail #go{background:#fff;color:var(--ink)}
-#talk,#plan{display:flex;align-items:center;gap:12px;text-align:left}
-#talk::before,#plan::before{content:"";width:21px;height:21px;margin-top:-4px;flex:none;background:var(--rust);mask:var(--icon) center/contain no-repeat}
-#talk{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Crect x='8.500' y='2' width='7' height='12' rx='3.500'/%3E%3Cpath d='M4.500 11a7.500 7.500 0 0 0 15 0M12 18.500V22'/%3E%3C/svg%3E")}
-#plan{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 2.500h9l5 5v14H5zM9 12h6M9 16.500h6'/%3E%3C/svg%3E")}
-#talk+#plan{margin-top:-8px}
-
-/* Picture cards. They drive a hidden <select>. */
-.cards{display:grid;gap:8px}
-#players{grid-template-columns:repeat(3,1fr)}
-.cards legend{float:left;grid-column:1/-1;margin:0 0 2px}
-.cards label{position:relative;gap:0;justify-items:center;border-radius:14px;overflow:hidden;background:var(--panel);color:var(--ink);font-weight:500;line-height:36px;padding-top:2px;cursor:pointer;transition:background .2s,color .2s}
-.cards label:hover{background:#fff}
-.cards label:has(:checked){background:var(--ink);color:#fff}
-.cards label:has(:focus-visible){outline:3px solid var(--indigo);outline-offset:3px}
-.cards label:has(:disabled){opacity:.55;cursor:default}
-.cards input{position:absolute;opacity:0;pointer-events:none}
-.cards img,.face{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}
-#players label{padding-top:0}
-#players .face{aspect-ratio:5/4;object-position:50% 30%}
-span.face{background:var(--indigo);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.400' stroke-linejoin='round'%3E%3Crect x='2.500' y='6' width='13' height='12' rx='2.500'/%3E%3Cpath d='m15.500 10.500 6-3v9l-6-3'/%3E%3C/svg%3E") center/46% no-repeat}
-:checked+span.face{background:#fff}
-
-#simulation{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;padding-top:18px;border-top:1px solid #b9c0e6}
-#simulation legend{float:left;grid-column:1/-1;margin:0}
-#simulation p{grid-column:1/-1}
 #sim-speed{width:100%;height:50px;margin:0;accent-color:var(--indigo)}
 #sim-reading{font-weight:600;color:var(--indigo);font-variant-numeric:tabular-nums}
 #sim-reading:empty{display:none}
@@ -132,7 +103,6 @@ main>section>[role=status]{color:var(--rust);font-weight:500}
 @media (max-width:599px){
   main{gap:16px;padding:68px 14px 44px}
   #stage{width:auto;margin:0 -14px;border-radius:0}
-  #go{position:sticky;bottom:12px;z-index:1;box-shadow:0 8px 26px -4px #16172b80}
   #board{min-height:120px}
   #score{min-width:104px;padding:10px 0 8px 12px}
   #reps{font-size:72px}
@@ -153,22 +123,10 @@ main{max-width:1780px;padding-top:86px}
 /* Leave room beside the bar for the sound and full screen buttons */
 .nav{right:calc(var(--edge) + 114px)}
 #ground{grid-template-columns:1fr;justify-items:center;gap:16px}
-#rail{width:min(100%,570px);padding:clamp(20px,3vw,42px);border-radius:32px;background:#fbfbfbee;box-shadow:0 22px 60px #16172b22;gap:16px;backdrop-filter:blur(18px)}
-.setTitle{text-align:center}
-.setTitle h2{font-size:clamp(28px,3vw,44px)}
-.setTitle p{color:var(--indigo);margin-top:5px}
-#players .face{height:clamp(58px,10vh,100px);width:100%;aspect-ratio:auto}
-#controls select,#controls button:not(#go),.cards label:not(:has(:checked)){background-color:#e8ebfa}
-#controls{gap:12px}
-#controls #talk,#controls #plan{grid-column:auto;margin:0;padding:8px 12px;font-size:16px;line-height:1.15}
-#controls #talk:before,#controls #plan:before{flex:none}
 #stage{width:100%;margin:0;border:4px solid var(--paper);border-radius:32px}
 #stage[data-state=idle]{display:contents}
 [data-state=idle] #picture,[data-state=idle] #score,[data-state=idle] #balls,[data-state=idle] #wave,#box.on{display:none}
-[data-state=idle] #board{order:2;width:min(100%,570px);background:var(--ink);border-radius:20px;text-align:center}
-[data-state=idle] #board:has(#hint:empty):has(#line:empty){display:none}
-[data-state=idle] #words{padding:10px 16px}
-body:has(#stage:is([data-state=loading],[data-state=playing])) :is(#rail,main>section,.foot,.extras){display:none}
+body:has(#stage:is([data-state=loading],[data-state=playing])) :is(#rail,main>section,.foot){display:none}
 body:has(#stage:is([data-state=playing],[data-state=loading])) main{padding-bottom:20px}
 #picture{height:calc(100dvh - 216px);min-height:310px;aspect-ratio:auto;background:linear-gradient(#c7c3ee,#ffdfbf 58%)}
 #picture #camera,#picture #pose,#picture #simulator{object-fit:contain}
@@ -222,7 +180,6 @@ body:has(#stage:is([data-state=playing],[data-state=loading])) main{padding-bott
  #arenaTools svg{width:18px}
  main{padding-top:116px}
  #stage{border-radius:20px;border-width:2px}
- #rail{padding:16px}
  #picture{height:calc(100dvh - 294px)}
  #feed,#framing{font-size:13px;left:8px;top:8px;padding:6px 9px}
  #framing{left:auto;right:8px}
@@ -231,10 +188,6 @@ body:has(#stage:is([data-state=playing],[data-state=loading])) main{padding-bott
  #words{text-align:center;padding:8px}
  #balls{gap:4px}
  #balls li{width:10px}
- #controls{gap:9px}
- #controls select{padding-left:8px;font-size:16px}
- #players label{font-size:15px}
- #controls #talk,#controls #plan{font-size:14px;gap:6px}
 }
 #stage[data-state=idle] #board:has(#hint:empty){display:none}
 #stage[data-state=loading] #matchTools{display:flex}
@@ -279,6 +232,15 @@ body:has(#stage:is([data-state=playing],[data-state=loading])) main{padding-bott
  border-radius:24px;padding:5px 10px 5px 24px;font:700 11px system-ui;
  background:radial-gradient(circle at 12px center,#ff6233 4px,transparent 5px),#170c15aa
 }
+/* After the set, whoever still has something to say pops up in the corner of the picture. */
+#stage[data-state=done]{position:relative}
+#stage[data-state=done] #board:has(#wave.speaking) #box.on{display:block;opacity:1;scale:1}
+#stage[data-state=done] #box.on{
+ position:absolute;z-index:4;top:16px;right:16px;width:clamp(140px,34%,330px);height:auto;aspect-ratio:7/5;min-height:0;
+ border:3px solid #fff6e9;border-radius:18px;box-shadow:0 14px 34px #14142566;
+ opacity:0;scale:.92;transform-origin:100% 0;transition:opacity .25s .35s,scale .25s .35s,display .6s allow-discrete
+}
+@starting-style{#stage[data-state=done] #board:has(#wave.speaking) #box.on{opacity:0;scale:.92}}
 @media(prefers-reduced-motion:no-preference){
  #wave.speaking i{animation:broadcast .38s ease-in-out var(--delay) infinite alternate}
 }
@@ -302,7 +264,8 @@ body:has(#stage:is([data-state=playing],[data-state=loading])) main{
  & #words{min-height:0;overflow:auto;align-content:safe center;overflow-wrap:anywhere}
  & #balls{min-height:0;overflow:auto}
 }
-@media(min-width:960px){
+/* Side by side in any window that is wide enough, stacked on a phone held upright. */
+@media(min-width:720px) and (min-aspect-ratio:1/1){
  #ground #stage:is([data-state=playing],[data-state=loading]){
   & #board{
    border-top:0;border-left:3px solid var(--cream);
@@ -328,7 +291,7 @@ body:has(#stage:is([data-state=playing],[data-state=loading])) main{
  #feed,#framing{font:600 clamp(16px,1.55vw,28px) var(--serif);padding:.7vw 1.35vw}
  #matchTools button{width:clamp(46px,4vw,70px);height:clamp(46px,4vw,70px)}
 }
-@media(max-width:959px){
+@media not all and (min-width:720px) and (min-aspect-ratio:1/1){
  body:has(#stage:is([data-state=playing],[data-state=loading])) main{--bottom:12px}
  #ground #stage:is([data-state=playing],[data-state=loading]){
   grid-template:minmax(0,1fr) clamp(190px,32dvh,310px) / minmax(0,1fr);
@@ -343,11 +306,11 @@ body:has(#stage:is([data-state=playing],[data-state=loading])) main{
  }
  #stage:is([data-state=playing],[data-state=loading]) #board:has(#box.on){
   grid-template-columns:42% minmax(0,1fr);
-  grid-template-areas:"desk audio" "desk call" "score score" "balls balls" "left left";
+  grid-template-areas:"desk audio" "desk call" "desk score" "balls balls" "left left";
   grid-template-rows:auto 1fr auto auto auto
  }
  #stage[data-state=playing] #board:has(#box.on):after{left:5px;right:auto;top:5px;font-size:9px;padding-block:2px}
- #stage:is([data-state=playing],[data-state=loading]) #box.on{align-self:center}
+ #stage:is([data-state=playing],[data-state=loading]) #box.on{align-self:stretch}
  #stage:is([data-state=playing],[data-state=loading]) #line{font-size:16px}
  #stage:is([data-state=playing],[data-state=loading]) #score{gap:10px;padding:8px}
  #stage:is([data-state=playing],[data-state=loading]) #remaining{padding:10px}
@@ -419,66 +382,66 @@ body.choosing .nav{right:var(--edge)}
 
 #workouts.focused{cursor:default;background:linear-gradient(90deg,transparent 40%,#12142c33)}
 #workouts.focused > :not(#workoutSetup){display:none}
-#workoutSetup{position:absolute;right:6.5%;top:calc(50% + 34px);transform:translateY(-50%);width:min(40%,460px);max-height:calc(100dvh - 92px);overflow:auto;touch-action:pan-y;overscroll-behavior:contain;padding:clamp(20px,3.6vh,36px) clamp(22px,2.35vw,38px);border:1px solid #fffc;border-radius:28px;background:linear-gradient(120deg,#fff6e9,#faf0e2);box-shadow:0 20px 55px #16172b42,0 3px 6px #35160d29;text-align:left;font:600 17px/1.2 var(--sans);color:var(--ink)}
-#workoutSetup:not([hidden]){display:grid;gap:clamp(10px,1.85vh,19px)}
-#workoutSetup:before,#workoutSetup:after{content:"";pointer-events:none;position:absolute;top:0;left:0;width:17%;aspect-ratio:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cpath d='M0 78Q0 65 12 62Q10 45 26 42Q25 26 41 26Q45 10 62 12Q65 1 78 0' stroke='%23eaa664' opacity='.5' stroke-width='3' fill='none'/%3E%3C/svg%3E") center/contain no-repeat}
-#workoutSetup:after{left:auto;right:0;transform:scaleX(-1)}
+:is(#workoutSetup,#rail){position:absolute;right:6.5%;top:calc(50% + 34px);transform:translateY(-50%);width:min(40%,460px);max-height:calc(100dvh - 92px);overflow:auto;touch-action:pan-y;overscroll-behavior:contain;padding:clamp(20px,3.6vh,36px) clamp(22px,2.35vw,38px);border:1px solid #fffc;border-radius:28px;background:linear-gradient(120deg,#fff6e9,#faf0e2);box-shadow:0 20px 55px #16172b42,0 3px 6px #35160d29;text-align:left;font:600 17px/1.2 var(--sans);color:var(--ink)}
+:is(#workoutSetup,#rail):not([hidden]){display:grid;gap:clamp(10px,1.85vh,19px)}
+:is(#workoutSetup,#rail):before,:is(#workoutSetup,#rail):after{content:"";pointer-events:none;position:absolute;top:0;left:0;width:17%;aspect-ratio:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cpath d='M0 78Q0 65 12 62Q10 45 26 42Q25 26 41 26Q45 10 62 12Q65 1 78 0' stroke='%23eaa664' opacity='.5' stroke-width='3' fill='none'/%3E%3C/svg%3E") center/contain no-repeat}
+:is(#workoutSetup,#rail):after{left:auto;right:0;transform:scaleX(-1)}
 .setupTop{display:flex;justify-content:space-between;align-items:center;color:var(--slate);padding:0 10px}
-#backToPairs{background:none;border:0;padding:4px 0;color:var(--indigo);cursor:pointer;font:inherit}
-#workoutSetup h2{font:700 clamp(36px,min(4vw,6.6vh),58px)/1 Georgia,serif;letter-spacing:-.04em}
-#workoutSetup header{padding-inline:6px}
-#pickedMuscles{color:var(--slate);margin-top:5px}
+:is(#backToPairs,#changeWorkout){background:none;border:0;padding:4px 0;color:var(--indigo);cursor:pointer;font:inherit}
+:is(#workoutSetup,#rail) h2{font:700 clamp(36px,min(4vw,6.6vh),58px)/1 Georgia,serif;letter-spacing:-.04em}
+:is(#workoutSetup,#rail) header{padding-inline:6px}
+:is(#pickedMuscles,#muscles){color:var(--slate);margin-top:5px}
 .sunBreak{display:flex;align-items:end;gap:14px;color:#ed8828;padding:0 7px;margin-top:-5px}
 .sunBreak:before,.sunBreak:after{content:"";flex:1;background:#e9a16f;height:2px;margin-bottom:4px}
 .sunBreak svg{width:clamp(36px,6vh,55px)}
-#workoutSetup fieldset{min-width:0;padding:0;margin:0;border:0}
-#workoutSetup legend{padding:0;margin-bottom:7px;font:inherit;color:inherit}
+:is(#workoutSetup,#rail) fieldset{min-width:0;padding:0;margin:0;border:0}
+:is(#workoutSetup,#rail) legend{padding:0;margin-bottom:7px;font:inherit;color:inherit}
 .setupChoices{display:flex;gap:10px}
 .setupChoices label{position:relative;flex:1;display:grid;place-items:center;align-content:center;cursor:pointer}
 .setupChoices input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .setupChoices label:has(:focus-visible){outline:3px solid var(--ember);outline-offset:2px}
-#pitchChoices label{height:clamp(78px,13vh,112px);border:1px solid #d2c6b9;border-radius:16px;gap:5px}
-#pitchChoices img{height:clamp(44px,8vh,68px);width:auto;mix-blend-mode:multiply;border-radius:8px}
-#pitchChoices svg{width:34px;height:clamp(44px,8vh,68px);color:var(--indigo)}
-#pitchChoices label:has(:checked){background:#e3e2fb;border-color:var(--indigo);box-shadow:inset 0 0 0 .5px var(--indigo)}
-#pitchChoices label:has(:checked):after{content:"✓" / "";position:absolute;top:6px;right:6px;background:var(--indigo);color:white;border-radius:50%;font:700 13px/21px system-ui;width:21px;text-align:center;pointer-events:none}
+:is(#pitchChoices,#arenaChoices) label{height:clamp(78px,13vh,112px);border:1px solid #d2c6b9;border-radius:16px;gap:5px}
+:is(#pitchChoices,#arenaChoices) img{height:clamp(44px,8vh,68px);width:auto;mix-blend-mode:multiply;border-radius:8px}
+:is(#pitchChoices,#arenaChoices) svg{width:34px;height:clamp(44px,8vh,68px);color:var(--indigo)}
+:is(#pitchChoices,#arenaChoices) label:has(:checked){background:#e3e2fb;border-color:var(--indigo);box-shadow:inset 0 0 0 .5px var(--indigo)}
+:is(#pitchChoices,#arenaChoices) label:has(:checked):after{content:"✓" / "";position:absolute;top:6px;right:6px;background:var(--indigo);color:white;border-radius:50%;font:700 13px/21px system-ui;width:21px;text-align:center;pointer-events:none}
 .voiceChoice{display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center}
-.voiceChoice label,#sampleError{grid-column:1/-1}
-#sampleError:empty{display:none}
-#pickedLanguage{appearance:auto;width:100%;min-width:0;min-height:0;height:44px;background:white;border:1px solid #d1ced1;color:inherit;font-weight:400;padding:0 12px;border-radius:12px}
-#sampleVoice{width:43px;aspect-ratio:1;border:0;border-radius:50%;color:white;background:var(--indigo);cursor:pointer;font-size:18px}
-#repChoices{border:1px solid var(--ink);border-radius:11px;gap:0}
-#repChoices label{height:42px;font-size:19px}
-#repChoices label+label{border-left:1px solid var(--ink)}
-#repChoices label:has(:checked){background:var(--ink);color:white}
-#repChoices label:first-child{border-radius:9px 0 0 9px}
-#repChoices label:last-child{border-radius:0 9px 9px 0}
-#cameraTips{border-block:1px solid #19172d1c}
-#cameraTips summary{cursor:pointer;display:flex;align-items:center;padding:11px 6px;gap:10px}
-#cameraTips summary:before{content:"⚙";font:22px/1 system-ui}
-#cameraTips summary:after{content:"›";margin-left:auto;font:24px/1 system-ui}
-#cameraTips[open] summary:after{transform:rotate(90deg)}
-#cameraTips p{font-weight:400;padding:0 6px 12px}
-#openWorkout{min-height:50px;font-weight:600;font-size:19px}
+.voiceChoice label,:is(#sampleError,#arenaSampleError){grid-column:1/-1}
+:is(#sampleError,#arenaSampleError):empty{display:none}
+:is(#pickedLanguage,#language){appearance:auto;width:100%;min-width:0;min-height:0;height:44px;background:white;border:1px solid #d1ced1;color:inherit;font-weight:400;padding:0 12px;border-radius:12px}
+:is(#sampleVoice,#arenaSample){width:43px;aspect-ratio:1;border:0;border-radius:50%;color:white;background:var(--indigo);cursor:pointer;font-size:18px}
+:is(#repChoices,#countChoices){border:1px solid var(--ink);border-radius:11px;gap:0}
+:is(#repChoices,#countChoices) label{height:42px;font-size:19px}
+:is(#repChoices,#countChoices) label+label{border-left:1px solid var(--ink)}
+:is(#repChoices,#countChoices) label:has(:checked){background:var(--ink);color:white}
+:is(#repChoices,#countChoices) label:first-child{border-radius:9px 0 0 9px}
+:is(#repChoices,#countChoices) label:last-child{border-radius:0 9px 9px 0}
+:is(#cameraTips,#simulation,#tips){border-block:1px solid #19172d1c}
+:is(#cameraTips,#simulation,#tips) summary{cursor:pointer;display:flex;align-items:center;padding:11px 6px;gap:10px}
+:is(#cameraTips,#simulation,#tips) summary:before{content:"⚙";font:22px/1 system-ui}
+:is(#cameraTips,#simulation,#tips) summary:after{content:"›";margin-left:auto;font:24px/1 system-ui}
+:is(#cameraTips,#simulation,#tips)[open] summary:after{transform:rotate(90deg)}
+:is(#cameraTips,#simulation,#tips) p{font-weight:400;padding:0 6px 12px}
+:is(#openWorkout,#startRow){min-height:50px;font-weight:600;font-size:19px}
 @media(prefers-reduced-motion:no-preference){
- #workoutSetup:not([hidden]){animation:openSetup .55s .4s both}
+ :is(#workoutSetup,#rail):not([hidden]){animation:openSetup .55s .4s both}
  @keyframes openSetup{from{opacity:0;translate:30px 0}to{opacity:1;translate:0 0}}
 }
-@media(max-width:960px){#workoutSetup{right:3%;width:45%;padding:20px}}
+@media(max-width:960px){:is(#workoutSetup,#rail){right:3%;width:45%;padding:20px}}
 @media(max-width:700px),(max-aspect-ratio:1/1){
- #workoutSetup{top:auto;bottom:1%;left:3%;width:94%;transform:none;padding:12px 18px;max-height:52dvh;border-radius:22px;font-size:15px}
- #workoutSetup:not([hidden]){gap:8px}
- #workoutSetup h2{font-size:29px}
- #workoutSetup header{display:flex;align-items:center;justify-content:space-between;gap:8px}
- #pickedMuscles{font-size:13px;text-align:right}
- #workoutSetup legend{margin-bottom:4px}
+ :is(#workoutSetup,#rail){top:auto;bottom:1%;left:3%;width:94%;transform:none;padding:12px 18px;max-height:58dvh;border-radius:22px;font-size:15px}
+ :is(#workoutSetup,#rail):not([hidden]){gap:8px}
+ :is(#workoutSetup,#rail) h2{font-size:29px}
+ :is(#workoutSetup,#rail) header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ :is(#pickedMuscles,#muscles){font-size:13px;text-align:right}
+ :is(#workoutSetup,#rail) legend{margin-bottom:4px}
  .sunBreak{display:none}
- #pitchChoices label{height:62px;gap:2px;border-radius:12px}
- #pitchChoices :is(img,svg){height:35px}
- #pickedLanguage,#sampleVoice,#repChoices label{height:36px}
- #sampleVoice{width:36px}
- #cameraTips summary{padding:5px}
- #openWorkout{min-height:42px}
+ :is(#pitchChoices,#arenaChoices) label{height:62px;gap:2px;border-radius:12px}
+ :is(#pitchChoices,#arenaChoices) :is(img,svg){height:35px}
+ :is(#pickedLanguage,#language),:is(#sampleVoice,#arenaSample),:is(#repChoices,#countChoices) label{height:36px}
+ :is(#sampleVoice,#arenaSample){width:36px}
+ :is(#cameraTips,#simulation,#tips) summary{padding:5px}
+ :is(#openWorkout,#startRow){min-height:42px}
 }
 
 #previewBox{position:relative;border-radius:14px;overflow:hidden;background:var(--ink);color:white}
@@ -487,20 +450,79 @@ body.choosing .nav{right:var(--edge)}
 #previewStatus:not(:empty){display:block;padding:16px 48px 16px 14px;font-size:15px}
 #closePreview{position:absolute;right:6px;top:6px;width:34px;height:34px;border:1px solid #fff8;border-radius:50%;background:#141225cc;color:white;font:24px/1 system-ui;cursor:pointer}
 
-/* Shortcuts to the coach, your voice, the live call, the diary and the plan reader */
-.extras{width:100%;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-.extras a{display:flex;align-items:center;min-height:44px;padding:3px 18px 0;border-radius:99px;background:#fffc;box-shadow:inset 0 0 0 1px #fff,0 4px 14px -8px #16172b80;color:var(--ink);font:500 16px/1.1 var(--sans);text-decoration:none;white-space:nowrap}
-.extras a:hover{background:var(--indigo);color:white}
-main>section{scroll-margin-top:92px}
-#workouts .extras{position:absolute;z-index:1;inset:auto 0 18px;margin:0;padding:0 14px}
-#workouts:has(.extras) #lineup{bottom:calc(10% + 46px)}
-#workouts:has(.extras) #pairIndex{bottom:84px}
+
+/* The coach, your voice, the live call, the diary and the plan reader, inside the workout card */
+#setupTools:not([hidden]){display:flex;gap:6px}
+#setupTools button{flex:1 1 0;min-width:0;display:grid;justify-items:center;gap:4px;padding:9px 2px 6px;border:0;border-radius:14px;background:#e3e2fb99;color:var(--ink);font:500 14px/1.1 var(--sans);white-space:nowrap;cursor:pointer;transition:background .2s,color .2s}
+#setupTools svg{width:22px;fill:none;stroke:var(--indigo);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#setupTools button:hover{background:var(--indigo);color:white}
+#setupTools button:hover svg{stroke:white}
+:is(#openWorkout,#startRow){position:sticky;bottom:0;z-index:1}
+:is(#workoutSetup,#rail).tooling>:not(#toolView){display:none}
+#toolView{min-width:0;font:400 17px/1.4 var(--sans)}
+#closeTool{position:sticky;top:0;z-index:2;display:block;width:100%;padding:6px 10px 8px;border:0;text-align:left;background:linear-gradient(#fcf4e8 80%,#fcf4e800);color:var(--indigo);font:600 17px/1.2 var(--sans);cursor:pointer}
+#toolView[data-state=opening]:after{content:"Opening…"}
+#toolView[data-state=failed]:after{content:"This could not open. Check your internet and reload the page."}
+#toolView:is([data-state=opening],[data-state=failed]):after{display:block;padding:18px 10px;color:var(--rust);font-weight:500}
+#toolView[data-state]:not([data-state=""])>section{display:none}
+#toolView>section:not([hidden]){display:grid;gap:12px;justify-items:start;padding:8px 6px 0}
+#toolView>section[hidden]{display:none}
+#toolView>section>:is(p,ul,label){width:100%}
+#toolView>section>p{color:var(--slate)}
+#toolView>section>:is(p,ul):empty{display:none}
+#toolView>section>[role=status]{color:var(--rust);font-weight:500}
+:where(#toolView)>section button{font:inherit;min-height:50px;border-radius:14px;border:0;padding:4px 22px 0;font-weight:500;color:var(--ink);background:#e8e6fb;cursor:pointer}
+:where(#toolView)>section button:disabled{opacity:.5;cursor:default}
+#toolView select{background-color:white}
+#plan-box button{background:var(--ink);color:white;border-radius:99px}
+:is(#workoutSetup,#rail) #toolView h2{font-size:clamp(26px,2.5vw,34px)}
+#toolView #my-voice-box>button{order:1} /* so its messages show above the buttons, in view */
+#toolView #coach:has(>form[hidden])>p:not([role]){display:none} /* the plan itself comes first */
+@media(prefers-reduced-motion:no-preference){
+ #toolView:not([hidden])>section{animation:tool .28s cubic-bezier(.2,.8,.3,1)}
+ @keyframes tool{from{opacity:0;translate:18px 0}}
+}
+:is(#workoutSetup,#rail).tooling:before,:is(#workoutSetup,#rail).tooling:after{display:none}
+@media(max-height:820px) and (min-width:701px){
+ .sunBreak{display:none}
+ :is(#workoutSetup,#rail):not([hidden]){gap:11px}
+ :is(#pitchChoices,#arenaChoices) label{height:clamp(66px,11.5vh,92px)}
+ :is(#pitchChoices,#arenaChoices) :is(img,svg){height:clamp(36px,6.6vh,54px)}
+}
 @media(max-width:700px),(max-aspect-ratio:1/1){
- #workouts:has(.extras) #lineup{bottom:calc(19% + 40px)}
- #workouts:has(.extras) .pairArrow{top:calc(91% - 44px)}
- #workouts:has(.extras) #pairIndex{bottom:calc(9% + 40px)}
+ :is(#workoutSetup,#rail).tooling{max-height:76dvh}
+ #setupTools button{padding:6px 1px 4px;font-size:13px}
 }
-@media(max-width:700px){
- .extras,#workouts .extras{flex-wrap:nowrap;justify-content:start;overflow-x:auto;scrollbar-width:none}
- main .extras{width:calc(100% + 20px);margin-inline:-10px;padding-inline:10px}
+
+/* The match card: the picker's card again, over the same stadium */
+#workoutGround{transition:opacity .9s}
+body:not(.choosing) #workoutGround:not(.shown),body:has(#stage:not([data-state=idle])) #workoutGround{opacity:0}
+#rail{display:grid;gap:clamp(10px,1.85vh,19px)}
+#controls{display:contents}
+#controls [hidden],#rail>[hidden],#startRow [hidden]{display:none}
+#changeWorkout{text-decoration:none}
+#best{font-size:15px}
+#rail button{min-height:0}
+#arenaSample{padding:0}
+#simulation>div{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;padding:0 6px 12px}
+#simulation label{font-weight:400}
+#simulation :is(select,input){min-height:0;height:42px}
+#simulation select{background-color:white}
+#simulation p{grid-column:1/-1;padding:0;font-size:15px;color:var(--slate)}
+#startRow{display:flex;gap:8px;padding-top:8px;margin-top:-8px;background:linear-gradient(#fbf2e600,#fbf2e6 14px)}
+#startRow button{min-height:50px;border-radius:99px;font:600 19px/1.1 var(--sans);padding:3px 20px 0}
+#startRow #go{flex:1 1 55%}
+#startRow #talk{flex:0 1 auto;font-size:16px;font-weight:500;background:#e3e2fb}
+#startRow #talk:hover:enabled{background:var(--indigo);color:white}
+body:has(#stage[data-state=idle]):not(.choosing) .foot{display:none}
+#stage[data-state=idle]~#rail{z-index:3}
+/* What the commentators' desk has to say before a set, as a caption over the stadium */
+#stage[data-state=idle] #board{position:fixed;z-index:2;left:var(--edge);bottom:26px;max-width:min(46vw,560px);border:0;border-radius:18px;background:#16172bea;box-shadow:0 10px 30px #16172b50}
+#stage[data-state=idle] #words{padding:13px 20px 10px}
+/* After a set the card joins the page, under the result */
+#stage:not([data-state=idle])~#rail{position:relative;inset:auto;transform:none;max-height:none;width:min(100%,570px)}
+@media(max-width:700px),(max-aspect-ratio:1/1){
+ #stage[data-state=idle] #board{top:116px;bottom:auto;right:var(--edge);max-width:none}
+ #startRow button{min-height:42px;font-size:17px;padding-inline:14px}
 }
+@media(prefers-reduced-motion:reduce){#workoutGround{transition:none}}

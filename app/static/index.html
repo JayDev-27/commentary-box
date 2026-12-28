@@ -51,7 +51,9 @@ if (['squat','pushup'].includes(workout) || location.hash.length > 1)
     </div>
     <fieldset hidden><legend>Target reps</legend><select id="pickedCount" hidden aria-label="Target reps"></select><div id="repChoices" class="setupChoices"></div></fieldset>
     <details id="cameraTips"><summary>Camera setup</summary><p id="framingTip"></p></details>
+    <nav id="setupTools" hidden aria-label="More for this set"></nav>
     <a class="pill" id="openWorkout">Continue →</a>
+    <div id="toolView" hidden><button type="button" id="closeTool">← Back to setup</button></div>
   </section>
   <div id="pairIndex" aria-hidden="true"></div>
 </section>
@@ -88,39 +90,48 @@ if (['squat','pushup'].includes(workout) || location.hash.length > 1)
       </div>
     </section>
     <div id="rail">
-      <div class="setTitle"><h2>Set up your match</h2><p><span data-exercise>Bodyweight squats</span> · <a id="changeWorkout" href="/arena">Change workout</a></p></div>
+      <div class="setupTop"><a id="changeWorkout" href="/arena">← All workouts</a><span id="best"></span></div>
+      <header><h2 data-exercise>Squats</h2><p id="muscles">Thighs &amp; glutes</p></header>
+      <div class="sunBreak" aria-hidden="true"><svg viewBox="0 0 56 28"><path fill="currentColor" d="M14 27a14 14 0 0 1 28 0Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M1 26h9m36 0h9M4 16l8 3m32 0 8-3M10 8l6 6m24 0 6-6M18 3l4 8m12 0 4-8M28 0v9"/></svg></div>
       <form id="controls">
-        <fieldset id="players" class="cards">
-          <legend>Who is on the pitch?</legend>
-          <label><input type="radio" name="who" value="me" checked><span class="face"></span>Me</label>
-          <label><input type="radio" name="who" value="man"><img class="face" src="/static/people/man-face.jpg" width="200" height="200" alt="">3D man</label>
-          <label><input type="radio" name="who" value="woman"><img class="face" src="/static/people/woman-face.jpg" width="200" height="200" alt="">3D woman</label>
+        <fieldset id="players">
+          <legend>Who’s on the pitch?</legend>
+          <div id="arenaChoices" class="setupChoices">
+            <label><input type="radio" name="who" value="me" checked><svg viewBox="0 0 36 28" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="22" height="20" rx="3"/><path d="M24 11l10-6v18l-10-6Z"/></svg>Me</label>
+            <label><input type="radio" name="who" value="man"><img src="/static/people/man-face.jpg" alt="">Male</label>
+            <label><input type="radio" name="who" value="woman"><img src="/static/people/woman-face.jpg" alt="">Female</label>
+          </div>
         </fieldset>
         <select id="player" hidden aria-label="Player">
           <option value="me">Me, on camera</option>
           <option value="man">Simulator: man</option>
           <option value="woman">Simulator: woman</option>
         </select>
-        <label>Commentary in <select id="language"></select></label>
-        <label><span data-exercise>Squats</span> <select id="count"></select></label>
-        <button id="go" type="submit" disabled>Start set</button>
-        <button id="talk" type="button">Say it instead</button>
-        <button id="plan" type="button">Read my workout plan</button>
+        <div class="voiceChoice"><label for="language">Commentary language</label><select id="language"></select>
+          <button id="arenaSample" type="button" aria-label="Play voice sample">▶</button>
+          <small id="arenaSampleError" role="status"></small>
+        </div>
+        <fieldset><legend>Target reps</legend><select id="count" hidden aria-label="Target reps"></select><div id="countChoices" class="setupChoices"></div></fieldset>
+        <button id="plan" type="button" hidden>Read my workout plan</button>
         <input id="plan-file" type="file" accept="image/jpeg,image/png,application/pdf" hidden>
       </form>
-      <fieldset id="simulation" hidden>
-        <legend>Athlete</legend>
-        <label>Speed <input id="sim-speed" type="range" min="1.4" max="4" step="0.1" value="3.2" aria-describedby="sim-help"></label>
-        <label>Depth <select id="sim-depth">
-          <option value="1">All the way</option>
-          <option value="0.52">Cut short</option>
-          <option value="mixed">A mix of both</option>
-        </select></label>
-        <p id="sim-reading"></p>
-        <p id="sim-help">Drag the picture to walk round the athlete. The AI watches the picture and counts, just as it does for you.</p>
-      </fieldset>
-      <p id="best"></p>
-      <p id="note">Stand side-on, with your whole body in view. Your video stays on this device.</p>
+      <p id="sim-reading"></p>
+      <details id="simulation" hidden><summary>Athlete speed and depth</summary>
+        <div>
+          <label>Speed <input id="sim-speed" type="range" min="1.4" max="4" step="0.1" value="3.2" aria-describedby="sim-help"></label>
+          <label>Depth <select id="sim-depth">
+            <option value="1">All the way</option>
+            <option value="0.52">Cut short</option>
+            <option value="mixed">A mix of both</option>
+          </select></label>
+          <p id="sim-help">During the set, drag the picture to walk round the athlete. The AI watches the picture and counts, just as it does for you.</p>
+        </div>
+      </details>
+      <details id="tips"><summary>Camera setup</summary><p id="note">Stand side-on, with your whole body in view. Your video stays on this device.</p></details>
+      <div id="startRow">
+        <button id="go" type="submit" form="controls" disabled>Start set</button>
+        <button id="talk" type="button">Say it instead</button>
+      </div>
     </div>
   </div>
 </main>

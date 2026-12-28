@@ -51,7 +51,7 @@ The site has three pages. **Home** is a 3D film you scroll through, from the com
 | Hear a spoken command and its language | Saaras | `saaras:v4` |
 | Decide the target and whether to start | Sarvam Prism | `sarvam-prism` |
 | Write the commentary | Sarvam 105B | `sarvam-105b-conversations` |
-| Voice it | Bulbul | `bulbul:v4-flash` |
+| Voice it, with a man and a woman taking turns | Bulbul | `bulbul:v4-flash` |
 | Translate the match report for a friend | Sarvam Translate | `sarvam-translate:v1` |
 | Find the squats in a workout plan | Document AI (Extract) | `sarvam-vision-v1` |
 | Tidy your spoken diary note | Dictate | `dictate-v1` |
@@ -67,7 +67,7 @@ Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Marathi, Punjabi, 
 
 Your video stays on your device. These are sent to Sarvam: your goal, the changes you ask for, your best set and how your week went if you use the coach (Sarvam keeps that conversation, without your name, so you can change the plan later), what you say after tapping a talk button or during a call, how many squats you did when you call, a workout plan you choose to upload, your reading, live, and a few seconds of it with each set if you choose to be your own commentator, and the depth and time of each squat when you ask the third umpire.
 
-Your voice recording stays in the page's memory until you reload or remove it. We do not store it, and we do not save it as a voice at Sarvam.
+Your voice recording stays in your browser tab until you close the tab or remove it. We do not store it, and we do not save it as a voice at Sarvam.
 
 ## Setup
 

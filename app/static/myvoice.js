@@ -1,6 +1,7 @@
 // Be your own commentator: one line read aloud, and the next sets are called in that voice.
 // Saaras follows the reading live, so each word lights up and the recording ends itself.
-// The clip stays in this page's memory. It goes with each set we ask for and is gone on reload.
+// The clip stays in this browser tab, so it follows the player from the workout picker into the arena.
+// It goes with each set we ask for, and is gone when the tab is closed.
 
 import { wordsRead } from './follow.js';
 
@@ -46,6 +47,7 @@ const section = el('section', { id: 'my-voice-box' },
   el('p', { textContent: 'Read this aloud, as excited as you can. Each word lights up as Sarvam hears it, and the recording stops by itself. Your sets are then called in your voice, in any of the nine languages.' }),
   el('label', {}, 'Read it in', reading), line, consent, button, usual, status);
 
+const KEY = 'commentary-box-voice';
 let clip = null; // a WAV of the player, or null for the usual commentator
 const commentary = document.querySelector('#language'); // the "Commentary in" list
 let chosen; // the language it was last on
@@ -59,6 +61,23 @@ export const voice = () => (commentary.selectedOptions[0]?.dataset.mine ? clip :
 export function speakIn(code) {
   if (voice()) return list(code, true);
   commentary.value = chosen = code; // the usual commentator comes first in the list
+}
+
+function keep() {
+  const reader = new FileReader();
+  const mine = clip;
+  reader.onload = () => {
+    if (clip !== mine) return; // removed or recorded again meanwhile
+    try { sessionStorage.setItem(KEY, reader.result); } catch { /* private window: this page only */ }
+  };
+  reader.readAsDataURL(clip);
+}
+
+function kept() {
+  try {
+    const sound = atob(sessionStorage.getItem(KEY).split(',')[1]);
+    return new Blob([Uint8Array.from(sound, c => c.charCodeAt(0))], { type: 'audio/wav' });
+  } catch { return null; }
 }
 
 function show() {
@@ -203,7 +222,10 @@ export async function toClip(recorded) {
 export function setup(takeVoice, languages) {
   names = languages;
   commentary.append(own);
-  list(commentary.value);
+  clip = kept();
+  mine.checked = !!clip; // they agreed when they recorded it
+  button.disabled = !clip;
+  list(commentary.value, true);
   document.querySelector('#ground').after(section);
   reading.append(...Object.keys(READ).map(code => new Option(languages[code].replace('Indian ', ''), code)));
   const known = navigator.languages.map(name => name.slice(0, 2));
@@ -227,8 +249,7 @@ export function setup(takeVoice, languages) {
   commentary.addEventListener('change', () => {
     if (commentary.value) { chosen = commentary.value; return; }
     commentary.value = chosen; // "Clone my voice" is not a language: go and record one
-    section.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    (mine.checked ? button : mine).focus({ preventScroll: true });
+    dispatchEvent(new CustomEvent('open-tool', { detail: 'my-voice-box' }));
   });
   button.addEventListener('click', async () => {
     status.textContent = '';
@@ -236,6 +257,7 @@ export function setup(takeVoice, languages) {
       const sound = await takeVoice(button);
       if (!sound) return;
       clip = await toClip(sound);
+      keep();
       list(commentary.value, true);
       status.textContent = 'Got it. Start a set and hear yourself call it.';
     } catch (error) {
@@ -251,6 +273,7 @@ export function problem(message) { status.textContent = message; }
 function forget() {
   const code = commentary.value;
   clip = null;
+  try { sessionStorage.removeItem(KEY); } catch { /* private window */ }
   list(code);
   status.textContent = 'Your recording is gone. The usual commentator is back.';
   show();

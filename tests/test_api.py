@@ -13,7 +13,7 @@ from sarvamai.core.api_error import ApiError
 from starlette.websockets import WebSocketDisconnect
 
 from app import coach, limits, main
-from app.sarvam import MAX_TARGET, MIN_TARGET, mixes_scripts, plan_cues, what_stands_out
+from app.sarvam import HER_VOICES, LANGUAGES, MAX_TARGET, MIN_TARGET, mixes_scripts, plan_cues, what_stands_out
 
 
 class FakeSarvam:
@@ -109,7 +109,30 @@ def test_set_pairs_every_line_with_its_own_audio(api):
     cues = ask(api(fake)).json()["cues"]
     assert [c["rep"] for c in cues if c["rep"]] == [1, 5, 7, 9, 10]
     assert all(c["audio"] == "audio:" + c["text"] for c in cues)
-    assert {kw["speaker"] for kw in fake.spoken} == {"ratan_hi_sports"}
+
+
+def test_a_speaker_label_is_never_read_out(api):
+    keys = [c["id"] for c in ask(api(FakeSarvam())).json()["cues"]]
+    script = {key: "शानदार शॉट!" for key in keys}
+    script["rep_1"], script["start"] = "पुरुष: पहला squat पूरा!", "सेट पूरा: दो स्क्वाट!"
+    cues = {c["id"]: c["text"] for c in ask(api(FakeSarvam(script=json.dumps(script)))).json()["cues"]}
+    assert cues["rep_1"] == "पहला squat पूरा!"
+    assert cues["start"] == "सेट पूरा: दो स्क्वाट!"  # a colon inside a line stays
+
+
+def test_the_two_commentators_share_the_set(api):
+    fake = FakeSarvam()
+    cues = ask(api(fake)).json()["cues"]
+    assert [c["by"] for c in cues if c["rep"]] == ["man", "woman", "man", "woman", "man"]
+    assert {c["id"] for c in cues if c["by"] == "woman" and not c["rep"]} == {"shallow", "idle", "interview"}
+    speakers = {kw["text"]: kw["speaker"] for kw in fake.spoken}
+    voices = {"man": "ratan_hi_sports", "woman": "ritu_hi_social_lively"}
+    assert all(speakers[c["text"]] == voices[c["by"]] for c in cues)
+
+
+def test_every_language_has_two_different_voices():
+    assert HER_VOICES.keys() == LANGUAGES.keys()
+    assert all(HER_VOICES[code] != his for code, (_, his) in LANGUAGES.items())
 
 
 @pytest.mark.parametrize("target", range(MIN_TARGET, MAX_TARGET + 1))

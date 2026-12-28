@@ -2,7 +2,8 @@
 // element is in the middle of the window; scrolling moves it from one to the next.
 import * as T from 'three';
 import { SUN, makeGround, makeRenderer, mandalaPoints, takeSeat, wordPoints } from './ground.js';
-import { commentator } from './moves.js';
+import { mouthShapes } from './lips.js';
+import { presenters } from './presenters.js';
 import { makeAthlete, makePerson } from './person.js';
 import { makeFinish } from './finish.js';
 import { goLive } from './monitors.js';
@@ -118,10 +119,10 @@ async function film() {
 
   // ---------- People ----------
 
-  const people = {}; // who is on stage, as they arrive
-  const seat = (who, side) => makePerson(who, { outfit: 'suit', hair: phone ? 0.35 : 0.6, detail: 0.5 }).then(person => {
+  const people = {}, seats = {}, desk = presenters(seats, { chat: true }); // who is on stage, as they arrive
+  const seat = (who, side) => makePerson(who, { outfit: 'suit', hair: phone ? 0.35 : 0.6, detail: phone ? 0.5 : 0.7 }).then(person => {
     takeSeat(scene, person, side * 0.86);
-    people[`${who} speaking`] = person;
+    people[`${who} speaking`] = seats[who] = person;
   });
   const place = async (name, who, move, at, turn) => {
     const athlete = await makeAthlete(who, { hair: phone ? 0.35 : 0.6, detail: 0.6 });
@@ -315,11 +316,14 @@ async function film() {
   // ---------- Sound ----------
 
   const caption = $('#caption'), voice = new Audio();
-  let speaking = '', playing = 0;
+  let playing = 0;
+  const lipsOf = async file => mouthShapes(await new OfflineAudioContext(1, 1, 24000).decodeAudioData(await (await fetch(file)).arrayBuffer()));
   const speak = (name, text, lang, who = '') => new Promise(done => {
-    voice.onended = voice.onpause = voice.onerror = () => { speaking = ''; caption.classList.remove('on'); done(); };
+    voice.onended = voice.onpause = voice.onerror = () => { desk.talk(null); caption.classList.remove('on'); done(); };
     voice.src = `/static/voices/${name}.mp3`;
-    speaking = who; caption.textContent = text; caption.lang = lang; caption.classList.toggle('on', Boolean(who)); // the languages show their own
+    desk.talk(who);
+    if (who) lipsOf(voice.src).then(shape => { if (desk.talking === who) desk.talk(who, () => shape(voice.currentTime)); }).catch(() => {}); // without it, the hands still talk
+    caption.textContent = text; caption.lang = lang; caption.classList.toggle('on', Boolean(who)); // the languages show their own
     voice.play().catch(voice.onerror);
   });
   $('#listen').addEventListener('click', async event => {
@@ -355,12 +359,8 @@ async function film() {
     if (calm) { now.at.set(...near.key.at); now.to.set(...near.key.to); Object.assign(now, { fov: near.key.fov, wide: near.key.wide, side: near.key.side ?? 0, lift: near.key.lift ?? 0 }); }
     aim(dt);
     const inBox = camera.position.y > 10 && camera.position.z > 48;
-    for (const [who, seed, partner] of [['man', 0, -1], ['woman', 2.3, 1]]) {
-      const person = people[`${who} speaking`];
-      if (!person) continue;
-      person.group.visible = inBox;
-      if (inBox) person.set(commentator(who, { clock: calm ? 3 : time * (speaking === who ? 1.5 : speaking ? 0.35 : 0.8), seed, partner }), dt);
-    }
+    for (const who of ['man', 'woman']) if (people[`${who} speaking`]) people[`${who} speaking`].group.visible = inBox;
+    if (inBox) desk.update(dt, calm);
     if (inBox) monitors?.(dt, calm);
     for (const name of ['squatter', ...LINEUP.map(l => l[0])]) {
       const athlete = people[name];

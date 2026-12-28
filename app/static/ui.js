@@ -1,7 +1,7 @@
 // Everything the player sees. app.js decides what happens and calls these.
 // Restyle freely: keep these function names and app.js keeps working.
 
-import { extras } from './extras.js';
+import { cardTools, exerciseOf } from './extras.js';
 import { DOWN, PARTIAL, ARMS, PUSH_DEPTH } from './reps.js';
 
 const $ = id => document.getElementById(id);
@@ -17,7 +17,10 @@ export const simulator = $('simulator');
 
 // The three player cards stand in for the player menu, which app.js reads.
 const cards = [...document.querySelectorAll('#players input')];
-const showPlayer = () => cards.forEach(card => { card.checked = card.value === controls.player.value; });
+const showPlayer = () => {
+  cards.forEach(card => { card.checked = card.value === controls.player.value; });
+  arenaView?.then(view => view?.show(controls.player.value));
+};
 for (const card of cards) {
   card.addEventListener('change', () => {
     controls.player.value = card.value;
@@ -25,12 +28,101 @@ for (const card of cards) {
   });
 }
 
+// A language in its own script, then in English.
+const NATIVE = { hi: 'हिन्दी', en: 'English', bn: 'বাংলা', gu: 'ગુજરાતી', kn: 'ಕನ್ನಡ',
+  mr: 'मराठी', pa: 'ਪੰਜਾਬੀ', ta: 'தமிழ்', te: 'తెలుగు' };
+const languageOptions = languages => Object.entries(languages).map(([code, name]) => {
+  const local = NATIVE[code.split('-')[0]];
+  return new Option(local && local !== 'English' ? local + ' · ' + name : name, code);
+});
+
+function choice(name, value, checked) {
+  const label = document.createElement('label'), input = document.createElement('input');
+  Object.assign(input, { type: 'radio', name, value, checked });
+  label.append(input, String(value));
+  return label;
+}
+
+// Play a sample of both commentators. Returns how to stop it.
+function voiceSample(button, problem, language) {
+  const voice = new Audio();
+  const clip = who => '/static/voices/' + language.value.split('-')[0] + who + '.mp3';
+  let replied = false;
+  function stop() {
+    voice.pause();
+    button.textContent = '▶';
+    button.setAttribute('aria-label', 'Play voice sample');
+    problem.textContent = '';
+  }
+  voice.onended = () => { // she answers him
+    if (replied) return stop();
+    replied = true;
+    voice.src = clip('-her');
+    voice.play().catch(stop);
+  };
+  button.onclick = async () => {
+    if (!voice.paused) return stop();
+    replied = false;
+    voice.src = clip('');
+    problem.textContent = '';
+    button.textContent = 'Ⅱ';
+    button.setAttribute('aria-label', 'Pause voice sample');
+    try { await voice.play(); }
+    catch (error) {
+      if (error.name === 'AbortError') return;
+      stop();
+      problem.textContent = 'Sample unavailable';
+    }
+  };
+  window.addEventListener('pagehide', stop);
+  language.addEventListener('change', stop);
+  return stop;
+}
+
+// The buttons that stand in for the menu of target reps, which app.js reads.
+export function showTargets() {
+  $('countChoices').replaceChildren(...[...controls.count.options].map(option => choice('countChoice', option.value, option.selected)));
+}
+$('countChoices').addEventListener('change', event => {
+  controls.count.value = event.target.value;
+  controls.count.dispatchEvent(new Event('change'));
+});
+
+let stopArenaSample = () => {};
+// The coach, your voice and the rest, inside the match card. The picker's card is not on this page.
+export function arenaTools(options) {
+  $('rail').insertBefore($('setupTools'), $('startRow'));
+  $('rail').append($('toolView'));
+  const ids = ['coach', 'my-voice-box', 'call-box', 'diary'].filter($);
+  for (const id of ids) $('toolView').append($(id)), $(id).hidden = true;
+  stopArenaSample = voiceSample($('arenaSample'), $('arenaSampleError'), controls.language);
+  return cardTools($('rail'), { ids: [...ids, 'plan'], opening: stopArenaSample, ...options });
+}
+
+// The stadium behind the match card, with the athlete who was picked.
+let arenaView;
+function openArenaView() {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const [move, turn, me] = pushup ? ['pushup', -1.45, 'man'] : ['squat', 1.25, 'woman'];
+  const who = ['woman', 'man'];
+  const lost = () => { $('workoutGround')?.remove(); arenaView = Promise.resolve(null); }; // the photo stays
+  arenaView = workoutGround([who.map(name => [move, name, '', turn])], calm, lost).then(view => ({
+    show(player) {
+      const busy = !['idle', undefined].includes($('stage').dataset.state);
+      view.pause(busy);
+      if (!busy) view.select(who.indexOf(player === 'me' ? me : player), 1);
+    },
+  })).catch(lost);
+  arenaView.then(view => { view?.show(controls.player.value); $('workoutGround')?.classList.add('shown'); });
+}
+if (!document.body.classList.contains('choosing')) openArenaView();
+
 export function setup({ languages, targets }) {
-  controls.language.replaceChildren(
-    ...Object.entries(languages).map(([code, name]) => new Option(name, code)));
+  controls.language.replaceChildren(...languageOptions(languages));
   controls.count.replaceChildren(...targets.map(n => new Option(n, n)));
   if (pushup) {
     document.querySelectorAll('[data-exercise]').forEach(el => el.textContent = 'Push-ups');
+    $('muscles').textContent = 'Chest, shoulders & arms';
     $('note').textContent = 'Place the camera side-on. Keep your hands and feet visible. Start with straight arms. Video stays on this device.';
   }
   // Only accept presets available in this build of the arena.
@@ -39,6 +131,7 @@ export function setup({ languages, targets }) {
     const value = preset.get(key);
     if ([...select.options].some(option => option.value === value)) select.value = value;
   }
+  showTargets();
 }
 
 // state: 'idle' | 'loading' | 'playing' | 'done'
@@ -46,7 +139,7 @@ export function setState(state) {
   $('stage').dataset.state = state;
   if (state === 'loading' && demoMode && simulator.hidden) showEmptyPitch();
   const busy = state === 'loading' || state === 'playing';
-  if (busy) loadDesk();
+  if (busy) { loadDesk(); stopArenaSample(); }
   $('phase').textContent = {idle:'Ready', loading:'Preparing', playing:demoMode?'Demo':'Live', done:'Finished'}[state];
   $('framing').textContent = state === 'playing' && (demoMode || !simulator.hidden) ? 'Simulated reps' : '';
   if (state === 'loading') window.scrollTo(0,0);
@@ -96,7 +189,7 @@ export function showHint(text) {
 }
 
 export function showBest(best) {
-  $('best').textContent = best ? `Your best set: ${best} ${pushup ? 'push-ups' : 'squats'}` : '';
+  $('best').textContent = best ? `Your best: ${best}` : '';
 }
 
 // '3', '2', '1', 'Go!', or nothing to clear it.
@@ -112,14 +205,17 @@ export function showCountdown(text = '') {
 export function showSimulator(on) {
   simulator.hidden = $('simulation').hidden = !on;
   camera.hidden = on;
-  $('note').hidden = on;
+  $('tips').hidden = on;
   showPlayer();
 }
 
-// The commentators in the box, who move their hands when a line is playing.
+// The commentators in the box. Whoever has the line talks with their hands, and the other one listens.
 let box;
-export function setTalkingHeads(on) { $('wave').classList.toggle('speaking', on);
-  box?.talk(on); }
+// shapes() says how the speaker's mouth is shaped right now.
+export function setTalkingHeads(on, by, shapes) {
+  $('wave').classList.toggle('speaking', on);
+  box?.talk(on ? by : null, shapes);
+}
 let deskLoading = false;
 async function loadDesk() {
   if (box || deskLoading) return;
@@ -299,7 +395,7 @@ export function chooseWorkout() {
   $('previousPair').onclick = () => shift(-1);
   $('nextPair').onclick = () => shift(1);
   document.addEventListener('keydown', e => {
-    if (picked) { if (e.key === 'Escape') closeSetup(); return; }
+    if (picked) { if (e.key === 'Escape' && !tools?.close()) closeSetup(); return; }
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
@@ -309,7 +405,7 @@ export function chooseWorkout() {
   show();
   function fallback() {
     stadium = null;
-    show();
+    if (!picked) show(); // the open card belongs to one of these links
     $('workoutGround')?.remove();
     menu.classList.remove('ready'); menu.classList.add('staticPreview');
   }
@@ -317,12 +413,47 @@ export function chooseWorkout() {
     view.snap(page);
     stadium = view;
     menu.classList.add('ready');
+    if (picked) { // the card was opened while the stadium was loading
+      view.select(page * 2 + [...lineup.children].indexOf(picked));
+      view.setPlayer(player.value);
+    }
   }).catch(fallback);
   const panel = $('workoutSetup'), player = $('pickedPlayer'), language = $('pickedLanguage');
   const reps = $('pickedCount'), proceed = $('openWorkout');
   const config = fetch('/api/config').then(r => r.ok ? r.json() : null).catch(() => null);
+  let tools; // the coach, your voice and the rest, opened inside the card
+  const pickedMove = () => new URL(picked.href).searchParams.get('workout');
+  const repChoice = (n, checked) => choice('repChoice', n, checked);
+  // A plan may ask for a number that is not one of the usual choices.
+  function setTarget(n) {
+    if (![...reps.options].some(option => Number(option.value) === n)) {
+      const after = [...reps.options].findIndex(option => Number(option.value) > n);
+      reps.add(new Option(n, n), after < 0 ? null : after);
+    }
+    reps.value = n;
+    $('repChoices').replaceChildren(...[...reps.options].map(option => repChoice(option.value, option.selected)));
+    updateLink();
+  }
   config.then(options => {
-    if (!demoMode) menu.append(extras(id => (id !== 'call-box' || options?.calls) && `/arena?workout=squat#${id}`));
+    if (demoMode || !options) return;
+    tools = cardTools(panel, {
+      ids: ['coach', 'my-voice-box', ...options.calls ? ['call-box'] : [], 'diary', 'plan'], setTarget, opening: () => { stopSample(); stopPreview(); },
+      now: () => picked && { exercise: exerciseOf(pickedMove()), language: language.value },
+    });
+  });
+  // The coach's set for today, which may be the other exercise.
+  addEventListener('todays-set', async ({ detail: day }) => {
+    tools.close();
+    const other = exerciseOf(pickedMove()) !== day.exercise;
+    if (other) {
+      const spoken = language.value;
+      closeSetup();
+      lineup.children[day.exercise === 'pushups' ? 1 : 0].click();
+      await config;
+      await null; // the card fills itself in once it has the config
+      language.value = spoken;
+    }
+    setTarget(day.reps);
   });
   function updateLink() {
     if (!picked) return;
@@ -332,31 +463,7 @@ export function chooseWorkout() {
     if (!language.parentElement.hidden) url.searchParams.set('lang', language.value);
     proceed.href = url.href;
   }
-  const voice = new Audio(), sample = $('sampleVoice');
-  const native = { hi: 'हिन्दी', en: 'English', bn: 'বাংলা', gu: 'ગુજરાતી', kn: 'ಕನ್ನಡ',
-    mr: 'मराठी', pa: 'ਪੰਜਾਬੀ', ta: 'தமிழ்', te: 'తెలుగు' };
-  function stopSample() {
-    voice.pause();
-    sample.textContent = '▶';
-    sample.setAttribute('aria-label', 'Play voice sample');
-    $('sampleError').textContent = '';
-  }
-  voice.onended = stopSample;
-  sample.onclick = async () => {
-    if (!voice.paused) return stopSample();
-    const code = language.value.split('-')[0];
-    voice.src = '/static/voices/' + code + '.mp3';
-    $('sampleError').textContent = '';
-    sample.textContent = 'Ⅱ';
-    sample.setAttribute('aria-label', 'Pause voice sample');
-    try { await voice.play(); }
-    catch (error) {
-      if (error.name === 'AbortError') return;
-      stopSample();
-      $('sampleError').textContent = 'Sample unavailable';
-    }
-  };
-  window.addEventListener('pagehide', stopSample);
+  const stopSample = voiceSample($('sampleVoice'), $('sampleError'), language);
   const preview = $('setupCamera'), previewBox = $('previewBox');
   let previewRequest = 0;
   function stopPreview() {
@@ -398,12 +505,12 @@ export function chooseWorkout() {
       stadium?.setPlayer(player.value);
     }
     if (e.target.name === 'repChoice') reps.value = e.target.value;
-    if (e.target === language) stopSample();
     $('cameraTips').hidden = player.value !== 'me' || $('meLabel').textContent === 'Demo';
     updateLink();
   });
   function closeSetup() {
     if (!picked) return;
+    tools?.close();
     stopSample();
     stopPreview();
     panel.hidden = true;
@@ -415,13 +522,14 @@ export function chooseWorkout() {
   $('backToPairs').onclick = closeSetup;
   lineup.addEventListener('click', async event => {
     const link = event.target.closest('a.workout');
+    if (picked) return event.preventDefault(); // a double click
     if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey ||
-        event.altKey || event.shiftKey || !stadium || picked) return;
+        event.altKey || event.shiftKey) return;
     event.preventDefault();
     const side = [...lineup.children].indexOf(link);
     const [move, who, title] = pairs[page][side];
     picked = link;
-    stadium.select(page * 2 + side);
+    stadium?.select(page * 2 + side);
     menu.classList.add('focused');
     $('pickedTitle').textContent = title;
     player.replaceChildren(new Option('3D man', 'man'), new Option('3D woman', 'woman'));
@@ -441,6 +549,7 @@ export function chooseWorkout() {
     $('framingTip').textContent = move === 'squat' ? 'Stand side-on with your whole body in view, including your feet.' :
       'Place the camera side-on. Keep your hands and feet in view and start with straight arms.';
     language.parentElement.hidden = reps.parentElement.hidden = true;
+    $('setupTools').hidden = true;
     proceed.textContent = page ? 'Open 3D preview →' : 'Enter the Arena →';
     updateLink();
     panel.hidden = false;
@@ -450,20 +559,10 @@ export function chooseWorkout() {
     const options = await config;
     if (!options || picked !== link) return;
     reps.replaceChildren(...options.targets.map(n => new Option(n, n)));
-    $('repChoices').replaceChildren(...options.targets.map(n => {
-      const label = document.createElement('label'), input = document.createElement('input');
-      input.type = 'radio';
-      input.name = 'repChoice';
-      input.value = n;
-      input.checked = String(n) === reps.value;
-      label.append(input, String(n));
-      return label;
-    }));
+    $('repChoices').replaceChildren(...options.targets.map(n => repChoice(n, String(n) === reps.value)));
+    $('setupTools').hidden = demoMode;
     reps.parentElement.hidden = false;
-    language.replaceChildren(...Object.entries(options.languages).map(([code, name]) => {
-      const local = native[code.split('-')[0]];
-      return new Option(local && local !== 'English' ? local + ' · ' + name : name, code);
-    }));
+    language.replaceChildren(...languageOptions(options.languages));
     language.parentElement.hidden = false;
     updateLink();
   });
@@ -489,7 +588,8 @@ async function workoutGround(pairs, calm, fallback) {
     return athlete;
   }));
   const focus = new T.Vector3(), menu = $('workouts');
-  let page = 0, glide = null, cheer = null, previous = 0, frame;
+  const moves = pairs.flat().map(([move]) => move); // the camera frames each one differently
+  let page = 0, paused = false, glide = null, cheer = null, previous = 0, frame;
   let selected = null, zoom = 0, zoomFrom = 0, zoomStart = 0, closing = false;
   let yaw = 0, pitch = 0, targetYaw = 0, targetPitch = 0, drag;
   // Borrow a rig from a different pair while the setup panel is open.
@@ -535,7 +635,7 @@ async function workoutGround(pairs, calm, fallback) {
     menu.classList.remove('orbiting');
   };
   function draw(now) {
-    const dt = Math.min(0.07, (now - previous) / 1000);
+    const dt = Math.min(0.07, Math.max(0, now - previous) / 1000);
     previous = now;
     const t = glide ? T.MathUtils.clamp((now - glide.start) / glide.duration, 0, 1) : 0;
     const pan = glide ? (glide.to - page) * T.MathUtils.smootherstep(t, 0, 1) : 0;
@@ -575,7 +675,7 @@ async function workoutGround(pairs, calm, fallback) {
       rig.group.visible = true;
       rig.group.position.copy(original.group.position);
       rig.group.rotation.copy(original.group.rotation);
-      rig.still(original.move, original.t, original.done);
+      rig.still(original.move, original.t, original.done, dt);
     }
     const p = cheer === null ? 0 : T.MathUtils.clamp((now - cheer) / 1050, 0, 1);
     if (p === 1) cheer = null;
@@ -585,15 +685,15 @@ async function workoutGround(pairs, calm, fallback) {
     const flat = radius * Math.cos(pitch);
     const subject = selected === null ? null : athletes[selected];
     const cx = T.MathUtils.lerp(x, subject?.group.position.x ?? x, zoom);
-    const cy = T.MathUtils.lerp(y, selected === 1 ? 0.4 : selected === 4 ? 1.3 : selected === 3 || selected === 5 ? 1.18 : 1, zoom);
+    const cy = T.MathUtils.lerp(y, ({ pushup: 0.4, pullup: 1.3, jack: 1.18, skip: 1.18 })[moves[selected]] ?? 1, zoom);
     const portrait = innerWidth <= 700 || innerWidth <= innerHeight;
-    const closeHeight = Math.max(selected === 4 ? 3.55 : 2.95, (portrait ? 2.28 : 4.25) / camera.aspect);
+    const closeHeight = Math.max(moves[selected] === 'pullup' ? 3.55 : 2.95, (portrait ? 2.28 : 4.25) / camera.aspect);
     const range = T.MathUtils.lerp(flat, distance * closeHeight / height, zoom);
     camera.position.set(cx + Math.sin(yaw) * flat, cy + Math.sin(pitch) * radius + zoom * 0.4,
       z + Math.cos(yaw) * range);
     camera.lookAt(cx, cy, z);
     if (zoom) camera.setViewOffset(innerWidth, innerHeight, portrait ? 0 : innerWidth * 0.23 * zoom,
-      portrait ? innerHeight * 0.225 * zoom : 0, innerWidth, innerHeight);
+      portrait ? innerHeight * 0.26 * zoom : 0, innerWidth, innerHeight);
     else if (camera.view?.enabled) camera.clearViewOffset();
     focus.set(cx, 0.85, z);
     ground.look(focus, camera.position);
@@ -613,6 +713,7 @@ async function workoutGround(pairs, calm, fallback) {
     frame = requestAnimationFrame(tick);
   }
   function resize() {
+    if (paused) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1 : 1.35));
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
@@ -622,6 +723,7 @@ async function workoutGround(pairs, calm, fallback) {
   function restart() {
     if (calm.matches && glide) glide.start = -glide.duration;
     cancelAnimationFrame(frame);
+    if (paused) return;
     resize();
     frame = requestAnimationFrame(tick);
   }
@@ -642,10 +744,17 @@ async function workoutGround(pairs, calm, fallback) {
       glide = { start: performance.now(), duration: Math.abs(to - page) > 1 ? 1650 : 1250, to, done };
     },
     setPlayer,
-    select(id) {
+    pause(on) {
+      if (on === paused) return;
+      paused = on;
+      restart();
+    },
+    // near is how close the camera starts, from 0 to 1
+    select(id, near = zoom) {
+      if (id !== null && id === selected && !closing) return;
       if (alternate) setPlayer('me');
       closing = id === null;
-      zoomFrom = zoom;
+      zoomFrom = near;
       zoomStart = performance.now();
       if (!closing) {
         selected = id;

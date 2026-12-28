@@ -153,7 +153,7 @@ function loop(keys, t) {
   });
 }
 // Down, a moment at the bottom, up.
-const dip = t => (t < 0.46 ? ease(t / 0.46) : t < 0.54 ? 1 : 1 - ease((t - 0.54) / 0.46));
+const dip = t => (t < 0.46 ? ease(t / 0.46) : t < 0.54 ? 1 : Math.max(0, 1 - ease((t - 0.54) / 0.46))); // rounding can dip below 0, which has no power of 0.85
 const hanging = (e, sway = 0) => ({ dirs: [V(e * 0.17, -1, 0.07 + sway), V(e * 0.06, -0.96, 0.27 + sway)], hinge: X });
 
 function stand(J, { breath = 0, sway = 0 }) {
@@ -301,14 +301,17 @@ function lunge(J, { t, rep = 0 }) {
 }
 
 // Sitting at the desk in the commentary box, talking with the hands.
-export function commentator(who, { clock, seed = 0, partner = 1, desk = 0.76 }) {
+// voice and listen, from 0 to 1, say who has the line. Without them both chat away on their own.
+export function commentator(who, { clock, seed = 0, partner = 1, desk = 0.76, voice = null, listen = 0, beat = 0, aside = 0 }) { // aside: how far to turn to the other one
   const J = JOINTS[who], wave = (f, p = 0) => Math.sin(clock * f + seed * 3.1 + p);
-  const excited = smoothstep(0.35, 0.9, wave(0.42)), look = smoothstep(0.2, 0.8, wave(0.27, 1.3)) * partner;
+  const excited = voice === null ? smoothstep(0.35, 0.9, wave(0.42)) : voice * (0.75 + 0.25 * wave(1.1));
+  const glance = smoothstep(0.2, 0.8, wave(0.27, 1.3));
+  const look = (voice === null ? glance : mix(glance * 0.5 * (1 - voice), 0.8, listen) + aside) * partner;
   const seat = 0.58;
   const lean = 0.17 + 0.02 * wave(0.5) + 0.06 * excited;
   const chest = turn(lean, 0.1 * look + 0.05 * wave(0.7));
   return solve(who, {
-    root: V(0, seat, 0), pelvis: turn(lean * 0.5), chest, head: turn(0.02 + 0.05 * wave(1.9) * excited, 0.62 * look + 0.07 * wave(0.9, 2)),
+    root: V(0, seat, 0), pelvis: turn(lean * 0.5), chest, head: turn(0.02 + 0.04 * wave(1.9) * excited + 0.15 * beat, 0.62 * look + 0.07 * wave(0.9, 2)),
     feet: both(e => ({ at: V(e * 0.16, J.ankle[1], 0.42), knee: V(e * 0.2, 0.6, 1) })),
     hands: both((e, n) => {
       const talk = excited * (n === (partner > 0 ? 0 : 1) ? 1 : 0); // the other hand stays on the desk
