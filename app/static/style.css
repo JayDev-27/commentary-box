@@ -527,3 +527,7 @@ body:has(#stage[data-state=idle]):not(.choosing) .foot{display:none}
 }
 @media(prefers-reduced-motion:reduce){#workoutGround{transition:none}}
 body.lunge #stage:is([data-state=playing],[data-state=loading]) #score:after{content:"LUNGES"}
+/* Room for the sound and full screen buttons beside the menu on a tablet. */
+@media(min-width:701px) and (max-width:840px){.nav{padding-right:4px}.nav .brand{font-size:18px}.nav li a{padding-inline:7px}}
+/* The last balls roll in from past the edge of a phone. */
+html,body{overflow-x:clip}

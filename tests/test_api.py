@@ -858,6 +858,19 @@ def test_push_ups_get_their_own_commentary(api):
     assert len(asked) == 3 and all("push-ups" in text and "squat" not in text for text in asked)
 
 
+def test_every_line_of_a_hindi_lunge_set_is_written_and_voiced_live(api):
+    fake = FakeSarvam()
+    asked = []
+    write = fake.chat.completions_v2
+    fake.chat = NS(completions_v2=lambda **kw: asked.append(str(kw["messages"])) or write(**kw))
+    response = ask(api(fake), exercise="lunges", language="hi-IN", best=8)
+    assert response.status_code == 200
+    assert "lunges" in asked[0] and "squat" not in asked[0]
+    for cue in response.json()["cues"]:
+        assert f"{cue['id']}:" in asked[0]
+    assert "personal record" in asked[0]
+
+
 def test_unknown_exercises_are_refused(api):
     assert ask(api(FakeSarvam()), exercise="cartwheels").status_code == 422
 

@@ -195,12 +195,23 @@ export function rigChestHeight({ bones, joints }) {
   return heights.includes(null) ? null : Math.max(...heights);
 }
 
+// How high the hips may be at the bottom of a lunge, in leg lengths. The detector saw 0.48 to 0.64
+// in full lunges of our 3D athletes, and 0.73 to 0.81 in half ones.
+const HIPS_LOW = 0.69;
 // One stepping lunge starts and ends with straight legs and feet together.
 // Use leg lengths for scale. World landmarks use downward-positive y.
 export function lungeFrame(points) {
   const angles = kneeAngles(points);
   const legs = LEGS.map(ids => ids.map(i => points?.[i]));
   const missing = { angles, valid: false, hint: 'Show both legs and feet from a slight side angle.' };
+  // Side-on, a standing athlete's near leg hides the far one. Straight and close together is standing.
+  const seen = legs.findIndex(leg => leg.every(visible));
+  if (seen >= 0 && !legs[1-seen].every(visible)) {
+    const [hip, knee, ankle] = legs[seen], other = legs[1-seen][2];
+    const apart = other ? Math.hypot(ankle.x-other.x, ankle.z-other.z) / (distance(hip,knee) + distance(knee,ankle)) : NaN;
+    if (angles[seen] >= 150 && apart < .46)
+      return { valid:true, angles, front:seen, upright:true, split:false, deep:false, hint:'' };
+  }
   if (!legs.flat().every(visible) || !angles.every(Number.isFinite)) return missing;
   const length = legs.reduce((sum,[h,k,a]) => sum + distance(h,k) + distance(k,a), 0) / 2;
   if (length < .2) return missing;
@@ -212,7 +223,7 @@ export function lungeFrame(points) {
   const upright = spread < .46 && Math.min(...angles) >= 150;
   const split = spread >= .52 && Math.abs(lk.y-rk.y) >= .10 * length;
   const deep = split && angles[front] <= 110 && angles[1-front] <= 115 &&
-    floor - rear.y <= .32 * length && floor - (lh.y+rh.y)/2 <= .8 * length;
+    floor - rear.y <= .32 * length && floor - (lh.y+rh.y)/2 <= HIPS_LOW * length;
   return { valid:true, angles, front, upright, split, deep, hint:'' };
 }
 
@@ -232,16 +243,23 @@ export class LungeCounter {
   }
   resetMotion() {
     this.ready = false;
-    this.start = this.lastSeen = this.side = this.bottom = null;
+    this.start = this.lastSeen = this.bottom = null;
+    this.stepped = false;
     this.deep = false;
     this.lowest = 180;
   }
   update(frame, now) {
-    if (this.lastSeen !== null && now - this.lastSeen > 350) this.resetMotion();
+    const lost = this.lastSeen === null ? 0 : now - this.lastSeen;
+    if (lost > 350) {
+      // One leg can hide the other just as a step begins, so a short gap there is fine.
+      const waiting = this.ready && !this.stepped && lost < 1500;
+      this.resetMotion();
+      this.ready = waiting;
+    }
     if (!frame?.valid) return null;
     this.lastSeen = now;
     if (frame.upright) {
-      const attempted = this.side !== null && now - this.start >= MIN_REP_MS && this.lowest <= PARTIAL;
+      const attempted = this.stepped && now - this.start >= MIN_REP_MS && this.lowest <= PARTIAL;
       const counted = this.deep;
       if (attempted) this.squats.push({ angle:this.lowest, seconds:(now-this.start)/1000, counted });
       this.resetMotion();
@@ -255,9 +273,9 @@ export class LungeCounter {
     if (!this.ready) return null;
     this.start ??= now;
     if (!frame.split) { this.bottom = null; return null; }
-    this.side ??= frame.front;
-    if (frame.front !== this.side) { this.resetMotion(); return null; }
-    this.lowest = Math.min(this.lowest, frame.angles[this.side]);
+    // The camera can mix up the two legs for a moment, so a change of front leg does not end the rep.
+    this.stepped = true;
+    this.lowest = Math.min(this.lowest, frame.angles[frame.front]);
     if (frame.deep) {
       this.bottom ??= now;
       if (now - this.bottom >= 65) this.deep = true;

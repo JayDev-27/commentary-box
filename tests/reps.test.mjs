@@ -191,5 +191,23 @@ feedLunge(lungeFrame(together),10);
 feedLunge(standFrame);
 check('lost tracking, fast dips and feet together do not score',lunges.count,2);
 
+// Fully side-on, the near leg hides the far one while standing.
+const behind = stride(0,false).map((pt,i) => i % 2 ? pt : { ...pt, visibility:.2 });
+const sideOn = lungeFrame(behind);
+check('one leg behind the other is still standing',[sideOn.valid,sideOn.upright],[true,true]);
+feedLunge(sideOn,3);
+feedLunge(lungeFrame(null),6);
+feedLunge(leftStep,6);
+feedLunge(sideOn);
+check('side-on lunge counts though the legs overlap',lunges.count,3);
+feedLunge(leftStep,4);
+feedLunge({...leftStep,front:1-leftStep.front},2);
+feedLunge(leftStep,2);
+feedLunge(standFrame);
+check('mixing up the legs for a moment keeps the rep',lunges.count,4);
+const half = stride(0,true).map(pt => pt && { ...pt });
+for (const i of [23,24]) half[i].y -= .12; // hips still high
+check('high hips are not a full lunge',lungeFrame(half).deep,false);
+
 if (failed) throw new Error(`${failed} failed`);
 say('all passed');

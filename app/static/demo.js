@@ -49,7 +49,9 @@ export async function createPushupSimulator(canvas, move = 'pushup') {
       }
       // A partial step reverses on the way down, before the full dip.
       const short = options.depth === 'mixed' ? steps % 2 : options.depth < 1;
-      const t = short ? .29 * Math.sin(Math.PI * phase) : phase;
+      // Stand for a moment before each step: a rep starts and ends standing.
+      const moved = Math.max(0, (phase - .15) / .85);
+      const t = short ? .29 * Math.sin(Math.PI * moved) : moved;
       athlete.still(move, t, steps, dt);
     } else {
       athlete.speed = MOVES.pushup.seconds / options.seconds;
@@ -90,7 +92,7 @@ export async function createPushupSimulator(canvas, move = 'pushup') {
 }
 
 
-// Use the same Hindi recordings and speaker assignments as the live set.
+// Use the Hindi recordings made with Bulbul, as the demo has no key to make its own.
 export async function loadLungeClips(context) {
   const folder = '/static/lunges/';
   const response = await fetch(folder + 'hi.json');

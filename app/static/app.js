@@ -284,11 +284,14 @@ function watch(session) {
       let { angle, clearance } = reading;
       ui.drawPose(seen?.landmarks[0], reading.angles, picture);
       if (lunge) {
-        // A rendered athlete provides exact joint positions even when the
-        // camera detector loses the far knee. Use the image for the overlay.
-        angle = session.sim ? session.sim.lungeFrame : reading;
-        if (session.sim) ui.showReading('Knees: ' + angle.angles.map(a => Math.round(a) + '°').join(' / '));
-        else ui.showHint(reading.hint);
+        const { sim } = session;
+        angle = seen || !sim ? reading : sim.lungeFrame; // no detector: count from the athlete's own joints
+        if (!sim) ui.showHint(reading.hint);
+        else {
+          const real = Math.round(Math.min(...sim.lungeFrame.angles)), bent = Math.min(...angle.angles.filter(Number.isFinite));
+          if (!seen) ui.showReading(`Knee: ${real}°`);
+          else if (Number.isFinite(bent)) ui.showReading(`Knee: AI sees ${Math.round(bent)}°, really ${real}°`);
+        }
       } else if (session.sim) {
         const real = Math.round(pushup ? session.sim.elbow : session.sim.knee), joint = pushup ? 'Elbow' : 'Knee';
         if (seen) {
@@ -343,7 +346,7 @@ function onRep(now) {
     coach.finished(target, exercise);
   }
   umpire.offer(spoken, squats, exercise);
-  if (sim) return ui.showReading(pose && !lunge ? `The AI counted ${target} full ${many}.` : `Simulation complete: ${target} full ${many}.`);
+  if (sim) return ui.showReading(pose ? `The AI counted ${target} full ${many}.` : `Simulation complete: ${target} full ${many}.`);
   const question = cues.get('interview');
   const lastLine = playing;
   if (!question || !lastLine) return;

@@ -8,7 +8,7 @@ read_command: Saaras hears a spoken command, Sarvam Prism decides what it means.
 interview:    all four. Saaras hears the athlete's answer after the set, Prism
               judges the mood, 105B replies in character and Bulbul says it.
 match_report: 105B writes up the set, Sarvam Translate puts it in a friend's language.
-read_plan:    Document AI finds the squats or push-ups in a photo of a workout plan.
+read_plan:    Document AI finds the squats, push-ups or lunges in a photo of a workout plan.
 diary_note:   Dictate turns a spoken note after the set into a tidy diary entry.
 call_link:    a Voice Agent takes a live call; this gets the link for one.
 review:       a Token Factory model rules on the set from its measurements.
@@ -21,7 +21,6 @@ import re
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import httpx
 from sarvamai import RealtimeAudioInput, RealtimeEnd
@@ -154,6 +153,13 @@ def hers(cues):
     return {"shallow", "idle", "interview", *reps[1::2]}
 
 
+def spelled(exercise, language):
+    """How to write the exercise: 105B's Hindi sometimes had "लंग्स", which is lungs."""
+    if exercise == "lunges" and language in ("hi-IN", "mr-IN"):
+        return "Always write lunge and lunges as लंज, never लंग्स. "
+    return ""
+
+
 def written_in(language):
     """How to tell the writer which language and letters to use."""
     script = "the Latin alphabet" if language == "en-IN" else "its own script"
@@ -253,7 +259,7 @@ def write_script(client, language, cues, exercise):
         f"{many} live. Write in natural spoken {written_in(language)}; common "
         "cricket words may stay in English. Write one line for each moment, at "
         "most 8 words, building excitement from first to last. Give no exercise "
-        f"advice except to go lower when a {one} is shallow. {RULES} "
+        f"advice except to go lower when a {one} is shallow. {RULES} {spelled(exercise, language)}"
         # Naming the speaker of each line made Telugu ramble in 6 tries of 8; this never did.
         "The lines are read by two different people, so never mention yourself. Write "
         "only the words that are spoken, with no name or label before them."
@@ -341,21 +347,6 @@ async def follow(client, language, sound, show):
             sending.cancel()
 
 
-def recorded_lunges(target):
-    folder = Path(__file__).parent / "static" / "lunges"
-    stages = {"start": "start", "first": "rep_1", "halfway": f"rep_{(target + 1) // 2}",
-              "last": f"rep_{target - 1}", "finish": f"rep_{target}"}
-    try:
-        tracks = json.loads((folder / "hi.json").read_text(encoding="utf-8"))
-        return {
-            stages[t["name"]]: (t["text"], t["by"], base64.b64encode(
-                (folder / (t["name"] + ".mp3")).read_bytes()).decode("ascii"))
-            for t in tracks
-        }
-    except (OSError, ValueError, KeyError):
-        return {}  # Generate the full set as usual if assets are missing.
-
-
 def build_set(client, language, target, best, clip=None, exercise="squats"):
     """Write and voice a whole set up front, so no line is late during it.
 
@@ -363,22 +354,14 @@ def build_set(client, language, target, best, clip=None, exercise="squats"):
     stays with the usual commentator: nobody interviews themselves.
     """
     cues = plan_cues(target, best, exercise)
-    saved = recorded_lunges(target) if exercise == "lunges" and language == "hi-IN" and not clip else {}
-    if saved and target % 2:
-        cues.pop(f"rep_{target // 2}", None)
-        halfway = (target + 1) // 2
-        cues[f"rep_{halfway}"] = (halfway, "Halfway through the lunges.")
-    remaining = {key: cue for key, cue in cues.items() if key not in saved}
-    lines = write_script(client, language, remaining, exercise)
+    lines = write_script(client, language, cues, exercise)
     by = {
         key: "me" if clip and key != "interview" else "woman" if key in hers(cues) else "man"
         for key in cues
     }
-    for key, (text, speaker, _) in saved.items():
-        lines[key], by[key] = text, speaker
     with ThreadPoolExecutor(max_workers=6 if clip else 4) as pool:
         clips = list(pool.map(
-            lambda key: saved[key][2] if key in saved else speak_as(client, lines[key], language, clip)
+            lambda key: speak_as(client, lines[key], language, clip)
             if by[key] == "me" else speak(client, lines[key], language, by[key]),
             cues,
         ))
@@ -473,6 +456,8 @@ def translate(client, text, source, target):
 def match_report(client, language, friend, target, best, exercise="squats"):
     """Write up a finished set like a sports page, in two languages."""
     many = EXERCISES[exercise][1]
+    # In Tamil letters, Sarvam Translate took lunges for bribes. The English word comes out right.
+    in_english = "Always write the word lunges in English letters, even inside another script. " if exercise == "lunges" else ""
     system = (
         "You write short, playful sports-page notes for a friend about a set of "
         f"{many}, the exercise. Write in simple, natural {written_in(language)}. "
@@ -481,7 +466,7 @@ def match_report(client, language, friend, target, best, exercise="squats"):
         f"what I did, then a friendly dare to my friend to do more {many} than me. "
         f"Say {many}, not reps, runs, score or century. State only the facts given, "
         "and call nothing a record unless the facts do. No idioms, no insults and no exercise "
-        f"advice. {RULES}"
+        f"advice. {in_english}{RULES}"
     )
     facts = f"I finished {target} {many}."
     if target > best > 0:
@@ -495,7 +480,7 @@ def match_report(client, language, friend, target, best, exercise="squats"):
 
 
 def read_plan(client, language, exercise, *upload):
-    """Find the squats or push-ups in a photo or PDF of a workout plan."""
+    """Find the squats, push-ups or lunges in a photo or PDF of a workout plan."""
     data, filename, content_type = upload
     job = client.doc_ai.extract(
         file=[(filename, data, content_type)],
@@ -576,7 +561,7 @@ def review(client, language, squats, exercise="squats"):
         "words may stay in English. verdict: a fun ruling that says plainly what stood out, at most 14 "
         "words. tip: the suggested thing to try next set, friendly, at most 16 words. Use only "
         "what you are told. Use no numbers and do not say how many were done. Nothing "
-        f"medical, and no other exercise advice. {RULES}"
+        f"medical, and no other exercise advice. {spelled(exercise, language)}{RULES}"
         + ("" if language == "en-IN" else " Never write it in English letters.")
     )
     for _ in range(3):

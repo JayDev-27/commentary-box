@@ -2,7 +2,7 @@
 
 # Commentary Box
 
-**Keep a New Year fitness resolution: a coach plans your week, your webcam counts your squats and push-ups, and a cricket-style commentator calls every one live, in your language.**
+**Keep a New Year fitness resolution: a coach plans your week, your webcam counts your squats, push-ups and lunges, and a cricket-style commentator calls every one live, in your language.**
 
 [Try it](https://commentary-box-uvpy.onrender.com) · [Arena](https://commentary-box-uvpy.onrender.com/arena) · [Movements](https://commentary-box-uvpy.onrender.com/movements) · [Report a bug](https://github.com/JayDev-27/commentary-box/issues/new/choose)
 
@@ -41,7 +41,7 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 
 <img src="docs/knee.jpg" width="840" alt="A 3D athlete standing side-on while the site measures the angle of the knee">
 
-The site has three pages. **Home** is a 3D film you scroll through, from the commentary box down to the pitch. **Movements** lets you walk round a man and a woman doing seven exercises. **Arena** is where you do a set: squats, or push-ups, which are counted by your elbows, your body line and how low your chest gets. Both get live commentary, the interview, the match report and the third umpire.
+The site has three pages. **Home** is a 3D film you scroll through, from the commentary box down to the pitch. **Movements** lets you walk round a man and a woman doing seven exercises. **Arena** is where you do a set: squats, push-ups, which are counted by your elbows, your body line and how low your chest gets, or lunges, which are counted by both knees, how far you step and how low your hips get. All three get live commentary, the interview, the match report and the third umpire.
 
 ## Built with Sarvam AI
 
