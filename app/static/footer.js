@@ -1,15 +1,18 @@
 // The footer: a painted village ground under a live sky, drawn in small dithered squares.
 // Our name sets behind the hills. The pointer plays with it: moving it brings the night on little by
-// little, and once it is night, brings the morning back. It leaves a wake of colour, and a click
-// sets off marigolds by day and fireworks by night.
+// little, and once it is night, brings the morning back. It carries
+// a lantern, rustles the leaves and sheds petals, or sparks at night. A click throws
+// marigolds by day and fireworks by night, which gather into our logo before they fall.
+import { MARK } from './site.js';
+
 const SQUARE = 2; // CSS pixels
-const WAKE = 14, BURSTS = 4;
+const SHED = 16, BURSTS = 4, PETALS = 74; // clicks at once, and petals in each
 const JOURNEY = 2600; // CSS pixels the pointer travels from full day to full night
 
 const VERTEX = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }';
 const FRAGMENT = `precision highp float;
 uniform vec2 size, pointer; uniform float time, night, px; uniform sampler2D land, name; uniform vec2 landSize;
-uniform float hour; uniform vec3 wake[${WAKE}], bursts[${BURSTS}]; // x, y and life from 1 to 0; x, y and age in seconds
+uniform float hour; uniform vec3 shed[${SHED}], bursts[${BURSTS}], petals[${PETALS}]; // x, y and age in seconds; place in the logo, and 0 arch, 1 sun or 2 line
 vec3 rainbow(float t) { return .56 + .44 * cos(6.2832 * (t + vec3(0., .36, .62))); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -20,23 +23,8 @@ float bayer8(vec2 a) { return bayer(.25 * a) * .0625 + bayer(.5 * a) * .25 + bay
 void main() {
   vec2 cell = floor(gl_FragCoord.xy), uv = cell / size;
   float aspect = size.x / size.y;
-  // The wake bends the picture, and says how much colour to add
-  float heat = 0.; vec2 bend = vec2(0.);
-  for (int i = 0; i < ${WAKE}; i++) {
-    float life = wake[i].z; if (life <= 0.) continue;
-    vec2 to = (uv - wake[i].xy) * vec2(aspect, 1.); float d = length(to), spread = .1 + .22 * (1. - life);
-    float w = life * exp(-d * d / (spread * spread));
-    heat += w * .42; bend += to / (d + .02) * sin(d * 46. - (1. - life) * 15.) * w * .009;
-  }
-  for (int i = 0; i < ${BURSTS}; i++) {
-    float age = bursts[i].z; if (age > 2.4) continue;
-    vec2 to = (uv - bursts[i].xy) * vec2(aspect, 1.); float d = length(to);
-    float ring = exp(-pow((d - age * .85) * 13., 2.)) * smoothstep(1.7, 0., age);
-    heat += ring * .8; bend -= to / (d + .02) * ring * .035;
-  }
-  heat = min(heat, 1.);
-  vec2 straight = uv; uv += bend / vec2(aspect, 1.);
-  vec3 play = rainbow(uv.x * .9 + uv.y * .6 - time * .13);
+  vec2 near_ = (uv - pointer) * vec2(aspect, 1.);
+  float lantern = exp(-dot(near_, near_) * 22.) * (.94 + .06 * sin(time * 7.) * sin(time * 4.3));
   // Sky, by the hour
   float early = smoothstep(.5, 0., hour), late = smoothstep(.5, 1., hour);
   vec3 low = mix(mix(vec3(.97, .74, .52), vec3(1., .66, .68), early), vec3(1., .5, .22), late);
@@ -53,7 +41,7 @@ void main() {
   // Northern lights at night, in colours the pointer picks
   float veil = noise(vec2(uv.x * 5. + time * .12, time * .1)) + .5 * noise(vec2(uv.x * 13. - time * .2, 4.));
   float drape = smoothstep(.55, .7, uv.y) * smoothstep(1.02, .72, uv.y - .1 * veil) * (.35 + .65 * noise(vec2(uv.x * 60., time * .4)));
-  dark += rainbow(hour * .8 + uv.y * .7 + .3) * drape * veil * .42;
+  dark += rainbow(uv.y * .7 + .7) * drape * veil * .42;
   // The sun crosses the sky with the pointer; lowest at the ends of the day
   vec2 orb = vec2(mix(mix(.26, .74, hour), .72, night), mix(.72 - .62 * (hour - .5) * (hour - .5) * 1.4, .84, night));
   float d = length((uv - orb) * vec2(aspect, 1.));
@@ -62,41 +50,52 @@ void main() {
   dark = mix(dark, vec3(.95, .93, .86), smoothstep(.047, .043, d)) + vec3(.1, .1, .2) * smoothstep(.4, 0., d);
   vec3 col = mix(day, dark, night);
   // Our name, fading as it sinks
-  vec2 split = vec2(.007 * heat, 0.);
-  vec3 word = vec3(texture2D(name, uv - split).a, texture2D(name, uv).a, texture2D(name, uv + split).a) * smoothstep(.44, .58, uv.y);
-  col = mix(col, mix(mix(vec3(1.), vec3(.93, .92, 1.), night), play * 1.25, heat * .55 * night), word);
+  col = mix(col, mix(vec3(1.), vec3(.93, .92, 1.), night), texture2D(name, uv).a * smoothstep(.44, .58, uv.y));
   // The painting covers the width, anchored to the ground
   float la = landSize.x / landSize.y;
   vec2 q = aspect > la ? vec2(uv.x, uv.y * la / aspect + (1. - la / aspect) * .62) : vec2((uv.x - .5) * aspect / la * 1.0 + .5, uv.y);
   if (aspect < la) { float k = max(aspect / la, .5); q = vec2((uv.x - .5) * k + .5, uv.y * k * la / aspect); }
-  float sway = smoothstep(.45, .9, q.y) * (.0016 + .004 * heat) * sin(time * 1.3 + q.y * 22. + q.x * 9.);
+  float sway = smoothstep(.45, .9, q.y) * (.0016 * sin(time * 1.3 + q.y * 22. + q.x * 9.) + .0032 * lantern * sin(time * 6. + q.y * 40.));
   vec4 g = q.y < 1. ? texture2D(land, vec2(q.x + sway, q.y)) : vec4(0.);
   vec3 lit = g.rgb / max(g.a, .001);
   vec3 noon = lit * mix(mix(vec3(1.), vec3(1.06, .97, 1.05), early), vec3(1.12, .84, .74), late);
   vec3 dusk = lit * vec3(.23, .25, .52) + vec3(.012, .012, .05);
   float lamp = smoothstep(.16, 0., length((q - vec2(.832, .41)) * vec2(la, 1.)));
-  dusk += lit * vec3(1.2, .62, .22) * lamp * .9;
+  dusk += lit * vec3(1.2, .62, .22) * lamp * .9 + lit * vec3(1.05, .72, .36) * lantern * .8;
+  noon *= 1. + vec3(.22, .15, .04) * lantern;
   col = mix(col, mix(noon, dusk, night), g.a);
-  // Colour from the wake: the picture's own light and shade, dyed
-  float shade = dot(col, vec3(.3, .59, .11));
-  vec3 dyed = play * mix(.12 + .78 * shade, .38 + 1.05 * shade, night);
-  col = mix(col, dyed, heat * .78 * (1. - word.g * (1. - night))); // our name stays white by day
-  uv = straight;
+  col += mix(vec3(.07, .045, .0), vec3(.13, .08, .03), night) * lantern;
   // Dither to a few steps of each colour
   float steps = 9.;
   col = floor(col * steps + bayer8(cell)) / steps;
-  // What a click sets off
+  // What the pointer sheds on its way
+  for (int i = 0; i < ${SHED}; i++) {
+    float age = shed[i].z; if (age > 1.8) continue;
+    float f = float(i), s = hash(vec2(f, 12.)), turn = age * (2. + 3. * s) + f;
+    vec2 at = shed[i].xy + vec2((s - .5) * .12 * age + .012 * sin(age * 5. + f), .03 * age - (.1 + .06 * s) * age * age) / vec2(aspect, 1.);
+    vec2 e = (uv - at) * vec2(aspect, 1.) * size.y;
+    float r = (4.5 + 3. * s) / px * smoothstep(1.8, .9, age) * smoothstep(0., .1, age);
+    vec2 k = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * e; k.y *= mix(1.8, 1., night);
+    vec3 hue = mix(mix(vec3(.95, .42, .08), vec3(1., .74, .2), step(.5, s)), vec3(1., .86, .5), night);
+    col = mix(col, hue, step(length(k), r * mix(1., .5, night)));
+    col += night * hue * .35 * smoothstep(r * 3., 0., length(e));
+  }
+  // What a click throws: every petal flies to its place in our logo, waits there, then falls
   for (int b = 0; b < ${BURSTS}; b++) {
-    float age = bursts[b].z; if (age > 2.4) continue;
-    for (int i = 0; i < 26; i++) {
-      float f = float(i) + float(b) * 31., a = 6.2832 * hash(vec2(f, 7.)), fast = .16 + .42 * hash(vec2(f, 8.));
-      vec2 at = vec2(cos(a), sin(a)) * fast * (1. - exp(-age * 2.6)) - vec2(0., .17 * age * age);
-      vec2 e = ((uv - bursts[b].xy) * vec2(aspect, 1.) - at) * size.y;
-      float turn = age * (3. + 5. * hash(vec2(f, 9.))) + f, r = (6. + 6. * hash(vec2(f, 5.))) / px * smoothstep(2.4, 1.2, age);
-      vec2 k = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * e; k.y *= mix(1.8, 1., night);
-      vec3 hue = mix(mix(vec3(.95, .42, .08), vec3(1., .74, .2), step(.5, hash(vec2(f, 6.)))), rainbow(hash(vec2(f, 6.)) * .3 + float(b) * .27 + hour), night);
-      col = mix(col, hue, step(length(k), r * mix(1., .5, night)));
-      col += night * hue * .5 * smoothstep(r * 3., 0., length(e)) * smoothstep(2.2, .6, age);
+    float age = bursts[b].z; if (age > 4.) continue;
+    vec2 to = (uv - bursts[b].xy) * vec2(aspect, 1.);
+    if (abs(to.x) > .36 || to.y > .36) continue;
+    for (int i = 0; i < ${PETALS}; i++) {
+      float f = float(i) + float(b) * 31., s = hash(vec2(f, 5.)), kind = petals[i].z, fall = max(0., age - 2.5 - .3 * s);
+      float out_ = 1. - exp(-age * (3. + 2.5 * s)) * cos(age * 5.), curl = 1.6 * exp(-age * 4.) * (s - .5);
+      vec2 at = mat2(cos(curl), -sin(curl), sin(curl), cos(curl)) * petals[i].xy * out_;
+      at += vec2(.05 * sin(fall * 3. + f) * fall, -(.25 + .3 * s) * fall * fall);
+      vec2 e = (to - at) * size.y;
+      float turn = age * 1.2 + f, r = (5.2 + 1.6 * s) / px * smoothstep(4., 3.3, age) * smoothstep(0., .12, age);
+      vec2 k = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * e; k.y *= mix(1.35, 1., night);
+      vec3 hue = kind > 1.5 ? vec3(1.) : kind > .5 ? vec3(.93, .36, .06) : mix(vec3(1., .77, .2), vec3(.72, .78, 1.), night);
+      col = mix(col, hue, step(length(k), r * mix(1., .62, night)));
+      col += night * hue * .3 * smoothstep(r * 2.4, 0., length(e));
     }
   }
   // Marigold petals by day, fireflies by night
@@ -116,6 +115,19 @@ void main() {
   }
   gl_FragColor = vec4(col, 1.);
 }`;
+
+// Our logo as places for petals: along the arch, over the sun, along the line. The centre is 0, 0.
+function logoPetals() {
+  const holder = document.createElement('div');
+  holder.innerHTML = MARK;
+  const arch = holder.querySelector('path'), sun = [13.5, 17.5], places = [];
+  for (let i = 0; i < 44; i++) { const { x, y } = arch.getPointAtLength(arch.getTotalLength() * i / 44); places.push([x, y, 0]); }
+  for (const [count, radius] of [[13, 5.6], [7, 2.8], [1, 0]]) {
+    for (let i = 0; i < count; i++) places.push([sun[0] + radius * Math.cos(i / count * 2 * Math.PI), sun[1] + radius * Math.sin(i / count * 2 * Math.PI), 1]);
+  }
+  for (let i = 0; i < 9; i++) places.push([2.7 + 2.7 * i, 27, 2]);
+  return new Float32Array(places.flatMap(([x, y, kind]) => [(x - 13.5) / 33 * 0.5, (16.5 - y) / 33 * 0.5, kind]));
+}
 
 export async function paint(foot) {
   const canvas = foot.querySelector('canvas'), button = foot.querySelector('.time');
@@ -148,7 +160,8 @@ export async function paint(foot) {
   texture(0, image); texture(1, null);
   gl.uniform1i(u('land'), 0); gl.uniform1i(u('name'), 1); gl.uniform2f(u('landSize'), image.width, image.height); gl.uniform1f(u('px'), SQUARE);
 
-  const at = { hour: u('hour'), wake: u('wake'), bursts: u('bursts') };
+  const at = { hour: u('hour'), bursts: u('bursts'), shed: u('shed') };
+  gl.uniform3fv(u('petals'), logoPetals());
   const word = document.createElement('canvas');
   function resize() {
     const w = Math.round(foot.clientWidth / SQUARE), h = Math.round(foot.clientHeight / SQUARE);
@@ -169,15 +182,12 @@ export async function paint(foot) {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let night = 0, wanted = 0, way = 1, rest = 0, seen = false, last = 0; // way: 1 towards night, -1 towards morning
   const pointer = [-1, -1], goal = [-1, -1];
-  const wake = new Float32Array(WAKE * 3), bursts = new Float32Array(BURSTS * 3).fill(9);
-  let hour = 0.5, tide = 1, step = 0, burst = 0, touched = -1e9;
+  const bursts = new Float32Array(BURSTS * 3).fill(9), shed = new Float32Array(SHED * 3).fill(9);
+  let tide = 1, burst = 0, next = 0, walked = 0;
   const place = e => {
     const box = foot.getBoundingClientRect();
     return [(e.clientX - box.left) / box.width, 1 - (e.clientY - box.top) / box.height];
   };
-  function drop([x, y], strength = 1) { // the oldest point of the wake moves here
-    wake.set([x, y, strength], step * 3); step = (step + 1) % WAKE;
-  }
   function follow(at) {
     goal.splice(0, 2, ...at);
     if (pointer[0] < 0) pointer.splice(0, 2, ...at);
@@ -194,36 +204,35 @@ export async function paint(foot) {
     button.setAttribute('aria-pressed', String(wanted > 0.5));
     button.textContent = wanted > 0.5 ? 'Day match' : 'Night match';
   }
-  let before = [-1, -1], from = null;
+  let from = null;
   foot.addEventListener('pointermove', e => {
-    const at = place(e);
-    if (from && !e.target.closest('.bar')) turn(Math.min(120, Math.hypot(e.clientX - from[0], e.clientY - from[1])));
+    if (from && !e.target.closest('.bar')) {
+      const distance = Math.min(120, Math.hypot(e.clientX - from[0], e.clientY - from[1]));
+      turn(distance);
+      walked += distance;
+      if (walked > 38 && !still.matches) { shed.set([...place(e), 0], next * 3); next = (next + 1) % SHED; walked = 0; }
+    }
     from = [e.clientX, e.clientY];
-    touched = performance.now(); follow(at);
-    if (Math.hypot((at[0] - before[0]) * foot.clientWidth, (at[1] - before[1]) * foot.clientHeight) > 26) { drop(at); before = at; }
+    follow(place(e));
   });
   foot.addEventListener('pointerleave', () => { goal[1] = -1; from = null; });
   foot.addEventListener('click', e => {
     if (e.target.closest('.bar') || still.matches) return;
     const at = place(e);
-    touched = performance.now(); follow(at);
+    follow(at);
     bursts.set([...at, 0], burst * 3); burst = (burst + 1) % BURSTS;
   });
   function draw(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     night = still.matches ? wanted : night + (wanted - night) * (1 - Math.exp(-dt * 3));
     pointer.forEach((v, i) => { pointer[i] += (goal[i] - v) * (1 - Math.exp(-dt * 6)); });
-    // Left alone, it plays by itself, more quietly
-    const idle = now - touched > 4000, t = now / 1000;
-    const wander = [0.5 + 0.38 * Math.sin(t * 0.37), 0.62 + 0.2 * Math.sin(t * 0.83)];
-    if (idle && !still.matches && Math.hypot(wander[0] - before[0], wander[1] - before[1]) > 0.035) { drop(wander, 0.55); before = wander; }
-    if (!still.matches) hour += ((idle ? wander[0] : goal[0]) - hour) * (1 - Math.exp(-dt * (idle ? 0.8 : 3)));
-    for (let i = 2; i < wake.length; i += 3) wake[i] = Math.max(0, wake[i] - dt * 0.62);
     for (let i = 2; i < bursts.length; i += 3) bursts[i] += dt;
+    for (let i = 2; i < shed.length; i += 3) shed[i] += dt;
+    gl.uniform3fv(at.shed, shed);
     // Night comes by way of sunset, and morning by way of dawn
     const between = still.matches ? 0 : 4 * night * (1 - night);
     tide += ((wanted >= night ? 1 : 0) - tide) * (1 - Math.exp(-dt * 2));
-    gl.uniform1f(at.hour, hour + (tide - hour) * between); gl.uniform3fv(at.wake, wake); gl.uniform3fv(at.bursts, bursts);
+    gl.uniform1f(at.hour, 0.5 + (tide - 0.5) * between); gl.uniform3fv(at.bursts, bursts);
     resize();
     gl.uniform1f(u('time'), still.matches ? 8 : now / 1000 % 1000); gl.uniform1f(u('night'), night); gl.uniform2f(u('pointer'), ...pointer);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -22,7 +22,7 @@ One 3D scene. Scrolling moves the camera, nothing jumps.
 4. **The line-up.** The camera tracks along the grass past push-ups, skipping, pull-ups, running, jumping jacks and lunges.
 5. **The voices.** The crowd leaves its seats and writes "well done" in nine scripts. Pick a language and hear a line.
 6. **The stack.** What each Sarvam model does during one set, in the order it happens.
-7. **The footer.** A dithered painting of a village ground, with our name setting behind the hills. Day and night. It plays with the pointer: moving it slowly brings on the night, then the morning again, and leaves a wake of colour. A click throws marigolds by day and fireworks by night. It fills about two thirds of the screen, and the nav steps aside for its links.
+7. **The footer.** A dithered painting of a village ground, with our name setting behind the hills. Day and night. It plays with the pointer: moving it slowly brings on the night, then the morning again. It carries a lantern, rustles the leaves and sheds petals, or sparks at night. A click throws marigolds by day and fireworks by night, which gather into our logo before they fall. It fills about two thirds of the screen, and the nav steps aside for its links.
 
 ## Colour
 
