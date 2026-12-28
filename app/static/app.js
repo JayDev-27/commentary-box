@@ -253,7 +253,7 @@ async function start() {
     ui.showPause(false);
     sim?.begin();
     call('start');
-    if (DEMO && !sim) session.timer = setInterval(() => { if (!session.paused) onRep(performance.now()); }, 1800);
+    if (DEMO && !sim) session.timer = setInterval(() => { if (!session.paused) onRep(performance.now()); }, 1000 * (EXERCISES[exercise].pace ?? 1.8));
   } catch (error) {
     if (game !== session) return;
     stop('idle');
@@ -286,7 +286,8 @@ function dressUp(seen) {
 // What the AI reads from the picture of a 3D athlete, next to the truth.
 function compare(seen, real) {
   const bend = ({ angles }) => Math[exercise === 'jacks' ? 'max' : 'min'](...angles.filter(Number.isFinite));
-  const joint = { pushups: 'Elbow', jacks: 'Arm' }[exercise] ?? 'Knee', truth = `${Math.round(bend(real))}°`;
+  if (EXERCISES[exercise].pace) return ''; // only the count matters
+  const joint = { pushups: 'Elbow', pullups: 'Elbow', jacks: 'Arm' }[exercise] ?? 'Knee', truth = `${Math.round(bend(real))}°`;
   if (!seen) return `${joint}: ${truth}`;
   return Number.isFinite(bend(seen)) ? `${joint}: AI sees ${Math.round(bend(seen))}°, really ${truth}` : '';
 }
@@ -650,6 +651,7 @@ ui.setup(config);
 const hindiDemo = DEMO && ['lunges', 'jacks'].includes(exercise)
   ? import('./demo.js').then(m => m.loadRecordedClips(speaker, exercise)).catch(() => null)
   : null;
+if (EXERCISES[exercise].pace) speed.value = '3.2'; // at the athlete's own pace
 if (hindiDemo) speed.value = '1.9'; // 3.5 seconds per rep leaves room for the final call
 if (!squat && DEMO && !simulated()) player.value = 'man';
 umpire.setup(fetchReview, speakReview);
@@ -660,14 +662,15 @@ if (!DEMO) {
   coach.setup(askCoach, ({ message, audio }, current) => speakNext('coach', message, audio, current), playToday);
 }
 const backdrops = PICKING ? null : background.setup(document.getElementById('backgrounds'), () => Boolean(game));
-report.setup(config.friend_languages);
+report.setup(config.languages);
 const tools = PICKING ? null : ui.arenaTools({
   now: () => ({ exercise, language: language.value }),
   setTarget: pickCount,
   load: async () => ({ askPlan, speakIn, hush }),
 });
 const asked = Number(new URLSearchParams(location.search).get('reps')); // the coach may ask for any number
-if (asked >= 5 && asked <= 30) pickCount(Math.round(asked)); else ui.setReps(0, count.value);
+const [fewest, most] = config.limits[exercise];
+if (asked >= fewest && asked <= most) pickCount(Math.round(asked)); else ui.setReps(0, count.value);
 ui.showBest(getBest());
 ui.setState('idle');
 if (simulated() && !PICKING) choosePlayer(); // the browser remembered it after a reload

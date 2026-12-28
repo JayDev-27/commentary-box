@@ -32,7 +32,7 @@ const STACK = [
   ['Prism', 'Decides', 'Turns what you said into a target. Afterwards it hears whether you are proud, tired or hurt.'],
   ['Sarvam 105B', 'Writes the call', 'The whole set is written before you start, so no line ever arrives late.'],
   ['Bulbul', 'Says it out loud', 'Voices every line, with real sports voices in Hindi and English.'],
-  ['Content Studio', 'Borrows your voice', 'Read one line aloud and your own voice calls the set, in any of nine languages.'],
+  ['Content Studio', 'Borrows your voice', 'Read one line aloud and your own voice calls the set, in English or any of ten Indian languages.'],
   ['Token Factory', 'Umpires', 'An open model rules on your set from the depth and time of each squat.'],
   ['Sarvam Translate', 'Tells a friend', 'Puts your match report in a friend’s language. There are eleven to pick from.'],
   ['Dictate', 'Keeps the diary', 'Say how it went and it becomes a tidy note, kept on your device.'],
@@ -48,6 +48,8 @@ const VOICES = [ // button, the word the crowd spells, its typeface, the line th
   ['pa', 'ਪੰਜਾਬੀ', 'ਸ਼ਾਬਾਸ਼', 'Tiro Gurmukhi', 'ਦਸ squats ਪੂਰੇ, ਬਹੁਤ ਵੱਡਾ ਜਸ਼ਨ!'],
   ['ta', 'தமிழ்', 'சபாஷ்', 'Tiro Tamil', 'பத்து முடிஞ்சது, மாபெரும் வெற்றி கொண்டாட்டம்!'],
   ['te', 'తెలుగు', 'శభాష్', 'Tiro Telugu', 'పది squats సెట్ పూర్తయింది, భారీ celebration!'],
+  ['ml', 'മലയാളം', 'ശാബാഷ്', 'Noto Serif Malayalam', 'പത്ത് squats പൂർത്തിയായി, എന്തൊരു ആഘോഷം!'],
+  ['od', 'ଓଡ଼ିଆ', 'ସାବାସ', 'Noto Serif Oriya', 'ଦଶଟି squats ସରିଲା, କି ଚମତ୍କାର ସେଟ୍!'],
 ];
 const BANTER = [ // a real exchange, written by Sarvam 105B and voiced by Bulbul
   ['box-r1', 'man', 'नौ स्क्वाट पूरे, बस एक बाकी!'], ['box-s1', 'woman', 'सिर्फ एक बचा, पूरा मैदान खड़ा है!'],
@@ -400,3 +402,14 @@ async function film() {
   requestAnimationFrame(loop);
   window.film = { scene, camera, ground, people, frame, stops, renderer, get ratio() { return ratio; }, get slow() { return slow; }, jump: y => { scroll = y; } };
 }
+
+// ---------- The demo video ----------
+
+const demo = $('#demo'), movie = $('#demo video');
+$('#watch').addEventListener('click', () => {
+  movie.src ||= '/static/demo.mp4'; // 30 MB, so only for people who ask for it
+  demo.showModal();
+  movie.play().catch(() => {}); // the play button is there
+});
+demo.addEventListener('close', () => movie.pause());
+demo.addEventListener('click', event => { if (event.target === demo) demo.close(); });

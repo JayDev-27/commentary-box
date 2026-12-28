@@ -95,7 +95,7 @@ export const PUSH_DEPTH = 110;
 export const MAX_CHEST_HEIGHT = 0.72;
 const RIG = { up: 155, depth: 100, chest: 0.5 }; // for the athlete's own joints, which are exact
 // Every exercise we count. move is its name in moves.js and in the address of the page.
-// down is the bend that is deep enough. up: the limb goes up, and its angle is measured down from overhead.
+// down is the bend that is deep enough, if there is one. up: the limb goes up, and its angle is measured down from overhead.
 export const EXERCISES = {
   squats: {
     move: 'squat', one: 'squat', many: 'squats', title: 'Squats', works: 'Thighs & glutes',
@@ -116,6 +116,20 @@ export const EXERCISES = {
     move: 'jack', one: 'jumping jack', many: 'jumping jacks', title: 'Jumping jacks', works: 'Full body & cardio',
     joint: 'arms raised to', down: 30, up: true, enough: 'Full jack', missed: 'not wide enough to count',
     tip: 'Face the camera with hands and feet visible. Jump out, bring both hands together overhead, then jump back with hands by your thighs.',
+  },
+  pullups: {
+    move: 'pullup', one: 'pull-up', many: 'pull-ups', title: 'Pull-ups', works: 'Back & arms',
+    joint: 'elbows bent to', down: 110, enough: 'Chin over', missed: 'chin not over the bar',
+    tip: 'Face the camera with your head, arms and hands in view. Hang with straight arms, pull until your chin is over the bar, then lower all the way.',
+  },
+  // Nothing to measure in these but the count. pace is the seconds one takes.
+  skips: {
+    move: 'skip', one: 'rope jump', many: 'rope jumps', title: 'Skipping', works: 'Calves & cardio', pace: 0.56,
+    tip: 'Face the camera with your feet in view. Jump with both feet, with or without a rope, and keep your hands low.',
+  },
+  steps: {
+    move: 'run', one: 'running step', many: 'running steps', title: 'Running', works: 'Legs, heart & lungs', pace: 0.36,
+    tip: 'Face the camera with your feet in view and run on the spot. Lift your feet well. Every step counts.',
   },
 };
 export const exerciseOf = move => Object.keys(EXERCISES).find(name => EXERCISES[name].move === move);

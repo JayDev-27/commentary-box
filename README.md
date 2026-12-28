@@ -2,9 +2,9 @@
 
 # Commentary Box
 
-**Keep a New Year fitness resolution: a coach plans your week, your webcam counts your squats, push-ups, lunges and jumping jacks, and a cricket-style commentator calls every one live, in your language.**
+**Keep a New Year fitness resolution: a coach plans your week, your webcam counts squats, push-ups, lunges, jumping jacks, pull-ups, skipping and running, and a cricket-style commentator calls every one live, in your language.**
 
-[Try it](https://commentary-box-uvpy.onrender.com) · [Arena](https://commentary-box-uvpy.onrender.com/arena) · [Movements](https://commentary-box-uvpy.onrender.com/movements) · [Report a bug](https://github.com/JayDev-27/commentary-box/issues/new/choose)
+[Try it](https://commentary-box-uvpy.onrender.com) · [Watch the demo](https://commentary-box-uvpy.onrender.com/static/demo.mp4) (95 seconds) · [Arena](https://commentary-box-uvpy.onrender.com/arena) · [Movements](https://commentary-box-uvpy.onrender.com/movements) · [Report a bug](https://github.com/JayDev-27/commentary-box/issues/new/choose)
 
 [![Tests](https://github.com/JayDev-27/commentary-box/actions/workflows/tests.yml/badge.svg)](https://github.com/JayDev-27/commentary-box/actions/workflows/tests.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-3b35b8)](LICENSE)
@@ -28,14 +28,14 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 
 **A set.**
 
-1. Pick a language and a target of 10, 15 or 20 squats, say it ("fifteen squats, let's go"), or show a photo of your workout plan.
+1. Pick a language and a target, such as 10, 15 or 20 squats, say it ("fifteen squats, let's go"), or show a photo of your workout plan.
 2. Sarvam writes and voices the whole set's commentary before you start, so no line arrives late.
 3. 3, 2, 1, Go! Your browser tracks your knees, shows how far each one bends and counts each full squat. The commentator calls the first one, halfway, the pressure moments, the last one and the finish, teases shallow squats and coaxes you back if you stop.
 4. Then comes the post-match interview: the commentator asks how it went, you answer out loud, and it replies to what you said.
 5. Get a match report as a picture to share, written in your language and translated for a friend.
 6. Say how it went, and it goes into your training diary as a tidy note. The diary stays on your device.
 7. Ask the third umpire: see how deep and how quick every squat was, and hear a ruling and one tip.
-8. Call the commentator: a live conversation of up to 3 minutes about your training. Interrupt any time and switch language as you talk. It knows how your last set went.
+8. Call the commentator: a live conversation of up to 3 minutes about your training. Choose whether the man or the woman picks up, interrupt any time and switch language as you talk. They know how your last set went.
 
 **Messy room?** Under Camera background, blur it, stand in our stadium, the commentary box or a village ground, or use your own picture. Your video and your picture stay on your device, and counting still reads the plain camera.
 
@@ -43,7 +43,7 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 
 <img src="docs/knee.jpg" width="840" alt="A 3D athlete standing side-on while the site measures the angle of the knee">
 
-The site has three pages. **Home** is a 3D film you scroll through, from the commentary box down to the pitch. **Movements** lets you walk round a man and a woman doing seven exercises. **Arena** is where you do a set: squats, push-ups, which are counted by your elbows, your body line and how low your chest gets, lunges, which are counted by both knees, how far you step and how low your hips get, or jumping jacks, which are counted by your arms, your feet and the jump itself. All four get live commentary, the interview, the match report and the third umpire.
+The site has three pages. **Home** is a 3D film you scroll through, from the commentary box down to the pitch. **Movements** lets you walk round a man and a woman doing seven exercises. **Arena** is where you do a set: squats, push-ups, which are counted by your elbows, your body line and how low your chest gets, lunges, which are counted by both knees, how far you step and how low your hips get, jumping jacks, which are counted by your arms, your feet and the jump itself, pull-ups, which are counted when your chin gets over the bar and you hang straight again, skipping, which is counted each time both feet leave the ground, and running on the spot, which is counted by each foot. All seven get live commentary, the interview and the match report, and the first five the third umpire.
 
 ## Built with Sarvam AI
 
@@ -55,15 +55,15 @@ The site has three pages. **Home** is a 3D film you scroll through, from the com
 | Write the commentary | Sarvam 105B | `sarvam-105b-conversations` |
 | Voice it, with a man and a woman taking turns | Bulbul | `bulbul:v4-flash` |
 | Translate the match report for a friend | Sarvam Translate | `sarvam-translate:v1` |
-| Find the squats in a workout plan | Document AI (Extract) | `sarvam-vision-v1` |
+| Find the exercise in a workout plan | Document AI (Extract) | `sarvam-vision-v1` |
 | Tidy your spoken diary note | Dictate | `dictate-v1` |
 | Rule on your set from its measurements | Token Factory, with an open model | `deepseekv4.1-flash-1214` |
-| Talk with you on a live call | Voice Agents | agent "Commentary Box" |
+| Talk with you on a live call | Voice Agents | two agents, a man and a woman |
 | Call the set in your own voice | Content Studio (instant voice cloning), checked by Saaras | `/voices/clone` |
 | Light up each word as you read, and stop recording at the end | Saaras Realtime | `saaras:v4` |
 | Interview you after the set | Four together: Saaras hears you, Prism judges your mood, 105B replies, Bulbul speaks | as above |
 
-Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Marathi, Punjabi, Tamil and Telugu. A friend can also read the match report in Malayalam or Odia.
+Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu: the commentary, your own voice, the interview, the coach, the live call and the match report all work in every one.
 
 ## Privacy
 
@@ -83,7 +83,7 @@ python3 -m venv .venv
 cp .env.example .env
 ```
 
-Paste your key into `.env`, never into `.env.example`, which is public. The live call is optional and needs [its own key](https://indus.sarvam.ai/samvaad/settings/api-key) in `SARVAM_VOICE_AGENTS_KEY`, plus your own agent in place of `VOICE_AGENT` in [app/sarvam.py](app/sarvam.py). Without the key, the button is hidden.
+Paste your key into `.env`, never into `.env.example`, which is public. The live call is optional and needs [its own key](https://indus.sarvam.ai/samvaad/settings/api-key) in `SARVAM_VOICE_AGENTS_KEY`, plus your own two agents in place of `VOICE_WORKSPACE` and `VOICE_AGENTS` in [app/sarvam.py](app/sarvam.py). Without the key, the button is hidden.
 
 The coach needs no setting up: the first plan creates its agent in your Sarvam workspace, from the instructions in [app/coach.py](app/coach.py).
 

@@ -5,7 +5,7 @@ export function demoCues(target, exercise) {
     start: 'और खिलाड़ी मैदान पर! पूरा स्टेडियम खड़ा है!',
     rep_1: 'खाता खुल गया! क्या शुरुआत है!',
     [`rep_${Math.floor(target / 2)}`]: 'आधा सफर पूरा! भीड़ झूम रही है!',
-    [`rep_${Math.floor(target * 3 / 4)}`]: (exercise === 'pushups' ? 'बाज़ू' : 'पैर') + ' जल रहे हैं, लेकिन हौसला बुलंद है!',
+    [`rep_${Math.floor(target * 3 / 4)}`]: (['pushups', 'pullups'].includes(exercise) ? 'बाज़ू' : 'पैर') + ' जल रहे हैं, लेकिन हौसला बुलंद है!',
     [`rep_${target - 1}`]: 'बस एक और! सांसें थम गई हैं!',
     [`rep_${target}`]: 'और ये लगा छक्का! सेट पूरा!',
   };
@@ -18,10 +18,13 @@ const VIEWS = {
   pushup: { turn: 1.42, from: 1.27, to: 1.6 },
   lunge: { turn: 1.45, from: 1.27, to: 1.6 },
   jack: { turn: 0, from: -0.32, to: 0.32, height: 1.12 },
+  pullup: { turn: 0.1, from: -0.4, to: 0.4 },
+  skip: { turn: 0.2, from: -0.5, to: 0.5 },
+  run: { turn: 0.35, from: -0.5, to: 0.5 },
 };
 const USUAL = 2.2; // the seconds setting that plays a movement at its own pace
 
-// A 3D athlete doing push-ups, lunges or jumping jacks. Squats have simulator.js.
+// A 3D athlete doing any exercise but squats, which have simulator.js.
 export async function createDrillSimulator(canvas, move) {
   const lunge = move === 'lunge', view = VIEWS[move];
   let phase = 0, steps = 0;
@@ -78,6 +81,7 @@ export async function createDrillSimulator(canvas, move) {
   return {
     canvas, options,
     get pose() { return athlete.pose; },
+    get done() { return lunge ? steps : athlete.done; },
     get clearance() { return rigChestHeight(athlete.pose); },
     get elbow() { return rigElbowAngle(athlete.pose); },
     async show(who) {

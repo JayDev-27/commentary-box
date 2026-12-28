@@ -1,7 +1,7 @@
 /* First light over the ground: what every page shares. See DESIGN.md. */
 :root{
   --ink:#16172b;--slate:#4c4f6b;--paper:#fbfbfe;--haze:#dfe4fb;--indigo:#3b35b8;--ember:#e2712a;--rust:#a8430c;
-  --serif:"Tiro Devanagari Hindi","Tiro Bangla","Noto Serif Gujarati","Tiro Kannada","Tiro Gurmukhi","Tiro Tamil","Tiro Telugu",Georgia,serif;
+  --serif:"Tiro Devanagari Hindi","Tiro Bangla","Noto Serif Gujarati","Tiro Kannada","Tiro Gurmukhi","Tiro Tamil","Tiro Telugu","Noto Serif Malayalam","Noto Serif Oriya",Georgia,serif;
   --sans:"Anek Latin","Anek Devanagari","Anek Bangla","Anek Gujarati","Anek Kannada","Anek Gurmukhi","Anek Tamil","Anek Telugu","Anek Malayalam","Anek Odia",system-ui,sans-serif;
   --edge:clamp(18px,4vw,64px);
   --dawn:linear-gradient(#b9c5f6,#dbe0fa 34%,#f6cfae 72%,#f3b07a);
@@ -92,3 +92,9 @@ a{color:inherit}
   .foot .sarvam img{height:14px;margin-top:-3px}
 }
 @media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}::view-transition-group(*){animation:none!important}}
+
+/* The demo video */
+#demo{width:min(1120px,94vw,calc((100vh - 130px)*16/9));max-width:none;padding:0;border:0;background:none;overflow:visible}
+#demo::backdrop{background:#16172bd9}
+#demo video{display:block;width:100%;aspect-ratio:16/9;border-radius:20px;background:var(--ink)}
+#demo form{display:flex;justify-content:center;margin-top:18px}

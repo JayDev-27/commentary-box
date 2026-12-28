@@ -12,12 +12,18 @@ const el = (tag, props = {}, ...children) => {
 };
 
 const button = el('button', { type: 'button', id: 'call', textContent: 'Call the commentator' });
+const choice = (by, name, checked) => {
+  const radio = el('input', { type: 'radio', name: 'call-voice', value: by, checked });
+  return el('label', {}, radio, el('img', { src: `/static/people/${by}-face.jpg`, alt: '' }), name);
+};
+const voices = el('div', { className: 'setupChoices', id: 'call-voices' }, choice('man', 'Male', true), choice('woman', 'Female', false));
+const pick = el('fieldset', {}, el('legend', { textContent: 'Who picks up?' }), voices);
 const status = el('p', { role: 'status' });
 const talk = el('ul', { id: 'call-lines' });
 const section = el('section', { id: 'call-box' },
   el('h2', { textContent: 'Live call' }),
-  el('p', { textContent: 'Talk with the commentator for up to 3 minutes. Interrupt any time, in any of the nine languages. Your voice goes to Sarvam only during the call.' }),
-  button, status, talk);
+  el('p', { textContent: 'Talk with the commentator for up to 3 minutes. Interrupt any time, in English or any of ten Indian languages. Your voice goes to Sarvam only during the call.' }),
+  pick, button, status, talk);
 
 let current = null; // the call in progress
 
@@ -35,7 +41,7 @@ export async function hangUp(message = '') {
   current = null;
   clearTimeout(call.timer);
   button.textContent = 'Call the commentator';
-  button.disabled = false;
+  button.disabled = pick.disabled = false;
   status.textContent = message;
   try { await call.agent?.stop(); } catch { /* it had already ended */ }
 }
@@ -47,6 +53,8 @@ export function setup(about, before) {
     if (current) return hangUp('Call ended.');
     before();
     const call = current = {};
+    const { value: by } = voices.querySelector(':checked');
+    pick.disabled = true;
     button.textContent = 'Hang up';
     status.textContent = 'Calling…';
     talk.replaceChildren();
@@ -60,7 +68,7 @@ export function setup(about, before) {
       const { language, last_set } = about();
       call.agent = new ConversationAgent({
         // The SDK asks this address for its link. Our server knows the key and which agent to call.
-        baseUrl: '/api/call/',
+        baseUrl: `/api/call/${by}/`,
         apiKey: '',
         config: {
           org_id: '-', workspace_id: '-', app_id: '-',

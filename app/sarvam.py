@@ -8,7 +8,7 @@ read_command: Saaras hears a spoken command, Sarvam Prism decides what it means.
 interview:    all four. Saaras hears the athlete's answer after the set, Prism
               judges the mood, 105B replies in character and Bulbul says it.
 match_report: 105B writes up the set, Sarvam Translate puts it in a friend's language.
-read_plan:    Document AI finds the squats, push-ups, lunges or jumping jacks in a photo of a workout plan.
+read_plan:    Document AI finds the exercise in a photo of a workout plan.
 diary_note:   Dictate turns a spoken note after the set into a tidy diary entry.
 call_link:    a Voice Agent takes a live call; this gets the link for one.
 review:       a Token Factory model rules on the set from its measurements.
@@ -38,6 +38,8 @@ LANGUAGES = {
     "pa-IN": ("Punjabi", "anand_pa_conversation"),
     "ta-IN": ("Tamil", "gokul_ta_narration"),
     "te-IN": ("Telugu", "tarun_te_narration"),
+    "ml-IN": ("Malayalam", "midhun_ml_companion"),
+    "od-IN": ("Odia", "manas_or_customer"),
 }
 # The woman beside him at the desk. No sports voices here, so these are the liveliest ones
 # that Saaras still heard correctly. Bulbul has no Punjabi woman: a Hindi one reads it.
@@ -51,28 +53,39 @@ HER_VOICES = {
     "pa-IN": "ritu_hi_social_lively",
     "ta-IN": "meenakshi_ta_narration",
     "te-IN": "harika_te_stories_dramatic",
+    "ml-IN": "anagha_ml_companion",
+    "od-IN": "rashmita_or_companion",
 }
-# A friend can also read the match report in these.
-FRIEND_LANGUAGES = {
-    **{code: name for code, (name, _) in LANGUAGES.items()},
-    "ml-IN": "Malayalam",
-    "od-IN": "Odia",
-}
-TARGETS = (10, 15, 20)
+# Saaras Realtime and Dictate call Odia or-IN. Everything else we use says od-IN.
+LIVE_CODES = {"od-IN": "or-IN"}
 EXERCISES = {  # one, many
     "squats": ("squat", "squats"),
     "pushups": ("push-up", "push-ups"),
     "lunges": ("lunge", "lunges"),
     "jacks": ("jumping jack", "jumping jacks"),
+    "pullups": ("pull-up", "pull-ups"),
+    "skips": ("rope jump", "rope jumps"),
+    "steps": ("running step", "running steps"),
 }
+FAST = {"skips": 0.56, "steps": 0.36}  # seconds each one takes: too quick to call one by one
 TRIES = 3  # how often to ask again for lines we cannot use
 MIN_TARGET, MAX_TARGET = 5, 30  # a workout plan may ask for any number between these
+LIMITS = {**{name: (MIN_TARGET, MAX_TARGET) for name in EXERCISES}, "skips": (20, 100), "steps": (30, 200)}
+TARGETS = {
+    **{name: (10, 15, 20) for name in EXERCISES},
+    "pullups": (5, 8, 10),
+    "skips": (20, 30, 50),
+    "steps": (30, 50, 100),
+}
 PLAN_SECONDS = 60  # longest wait for Document AI
 IN_A_PLAN = {
     "squats": "squats, स्क्वाट, ஸ்குவாட்",
     "pushups": "push-ups, press-ups, पुश-अप, புஷ்-அப்",
     "lunges": "lunges, लंज, லஞ்ச்",
     "jacks": "jumping jacks, star jumps, जंपिंग जैक्स, ஜம்பிங் ஜாக்ஸ்",
+    "pullups": "pull-ups, chin-ups, पुल-अप, புல்-அப்",
+    "skips": "skipping, jump rope, रस्सी कूद, ஸ்கிப்பிங்",
+    "steps": "running or jogging on the spot, high knees, counted in steps",
 }
 
 
@@ -93,11 +106,13 @@ UMPIRE = {
     "model": "deepseekv4.1-flash-1214",  # got the facts right most often, in about a second
     "reasoning_effort": "none",  # thinking would use up the token limit
 }
-# The live call: https://indus.sarvam.ai/samvaad, agent "Commentary Box". Names, not secrets.
-VOICE_AGENT = (
+# The live call: https://indus.sarvam.ai/samvaad. An agent has one voice, so there are two of them,
+# "Commentary Box" and "Commentary Box Her", with the same instructions. Names, not secrets.
+VOICE_WORKSPACE = (
     "https://apps.sarvam.ai/api/app-runtime/orgs/019e90ca-5318-71dc-b3d1-d783d3be94d4"
-    "/workspaces/019e90ca-5351-7380-97fe-3701df62c212/apps/Commentary--8e9c9fb6-c95c/url"
+    "/workspaces/019e90ca-5351-7380-97fe-3701df62c212"
 )
+VOICE_AGENTS = {"man": "Commentary--8e9c9fb6-c95c", "woman": "Commentary--0749001d-d979"}
 RULES = (
     "Never name real people. Never comment on the athlete's body or looks. "
     "No jokes about betting or match-fixing. No emoji."
@@ -127,6 +142,20 @@ class BadScript(Exception):
     """The model did not return usable commentary."""
 
 
+def quick_moments(target, exercise):
+    """Skips and steps come faster than anyone can speak, so share out as many calls as there is time for."""
+    many = EXERCISES[exercise][1]
+    parts = max(2, min(5, int(target * FAST[exercise] / 3.4)))
+    for part in range(1, parts):
+        rep = target * part // parts
+        if part == parts - 1 and part > 1:
+            yield rep, f"Only {target - rep} {many} left. Last-over tension."
+        elif rep * 2 == target:
+            yield rep, f"Halfway there! {rep} {many} done."
+        else:
+            yield rep, f"{rep} {many} done, the pace is building."
+
+
 def plan_cues(target, best, exercise="squats"):
     """The moments that get a line: id -> (rep that triggers it, what happens)."""
     record = target > best > 0
@@ -138,7 +167,7 @@ def plan_cues(target, best, exercise="squats"):
     }
     moments = [
         (1, f"First {one} done. Off the mark!"),
-        (target // 2, f"Halfway there! {target // 2} {many} done."),
+        (target // 2, f"{'Nearly halfway' if target % 2 else 'Halfway there'}! {target // 2} {many} done."),
         (target * 3 // 4, f"{target * 3 // 4} {many} done, the chase is on, pressure building."),
         (target - 1, f"Only 1 {one} left. Last-ball tension."),
     ]
@@ -148,6 +177,8 @@ def plan_cues(target, best, exercise="squats"):
             moments[1],
             (target - 3, f"Only 3 {many} left. Last-over tension."),
         ]
+    if exercise in FAST:
+        moments = quick_moments(target, exercise)
     for rep, event in moments:
         cues[f"rep_{rep}"] = (rep, event)
     cues[f"rep_{target}"] = (
@@ -164,6 +195,11 @@ def plan_cues(target, best, exercise="squats"):
         cues["shallow"] = (None, "Incomplete jumping jack. Encourage both arms overhead and feet wide together.")
     if exercise == "lunges":
         cues["start"] = (None, "Welcome the athlete. Each completed lunge counts once, either leg.")
+    if exercise == "pullups":
+        cues["start"] = (None, "Welcome the athlete, hanging from the bar and about to begin.")
+        cues["shallow"] = (None, "The chin did not get over the bar, so that one does not count. Tease them kindly to pull higher.")
+    if exercise in FAST:
+        del cues["shallow"]  # there is no such thing as half a skip
     return cues
 
 
@@ -198,10 +234,16 @@ def mixes_scripts(text):
     return len({unicodedata.name(c, "?").split()[0] for c in letters if not c.isascii()} - {"LATIN"}) > 1
 
 
+def babbles(line):
+    """Whether the same word comes four times in a row, such as "wait, wait, wait, wait"."""
+    words = re.sub(r"[,.!?।…]", " ", line.lower()).split()
+    return any(len(set(words[n:n + 4])) == 1 for n in range(len(words) - 3))
+
+
 def makes_sense(client, text, language):
     """Whether this is real language. Now and then 105B writes Punjabi letters that spell nothing.
 
-    Real commentary scored 0.64 or more in all nine languages, gibberish 0.05.
+    Real commentary scored 0.64 or more in every language, gibberish 0.05.
     """
     try:
         real = client.decisions.create(
@@ -224,7 +266,8 @@ def makes_sense(client, text, language):
 def write(client, language, system, prompt, keys, **options):
     """Have a model (Sarvam 105B unless told otherwise) write one line for each key.
 
-    Tries again if it rambles past the token limit, which cuts off the JSON, or writes gibberish.
+    Tries again if it rambles past the token limit, which cuts off the JSON, writes gibberish or
+    says one word over and over.
     """
     for _ in range(TRIES):
         try:
@@ -232,7 +275,7 @@ def write(client, language, system, prompt, keys, **options):
         except BadScript:
             continue
         text = "\n".join(lines.values())
-        if not mixes_scripts(text) and makes_sense(client, text, language):
+        if not any(map(babbles, lines.values())) and not mixes_scripts(text) and makes_sense(client, text, language):
             return lines
     raise BadScript()
 
@@ -274,14 +317,18 @@ def write_once(client, system, prompt, keys, model="sarvam-105b-conversations", 
 
 def write_script(client, language, cues, exercise):
     one, many = EXERCISES[exercise]
-    correction = ("coordinate overhead hands and wide feet on incomplete jumps" if exercise == "jacks"
-                  else f"go lower when a {one} is shallow")
+    correction = {
+        "jacks": " except to coordinate overhead hands and wide feet on incomplete jumps",
+        "pullups": " except to pull higher when the chin is not over the bar",
+        "skips": "",
+        "steps": "",
+    }.get(exercise, f" except to go lower when a {one} is shallow")
     system = (
         "You are a thrilling, funny cricket commentator calling someone's "
         f"{many} live. Write in natural spoken {written_in(language)}; common "
         "cricket words may stay in English. Write one line for each moment, at "
         "most 8 words, building excitement from first to last. Give no exercise "
-        f"advice except to {correction}. {RULES} {spelled(exercise, language)}"
+        f"advice{correction}. {RULES} {spelled(exercise, language)}"
         # Naming the speaker of each line made Telugu ramble in 6 tries of 8; this never did.
         "The lines are read by two different people, so never mention yourself. Write "
         "only the words that are spoken, with no name or label before them."
@@ -289,7 +336,8 @@ def write_script(client, language, cues, exercise):
     moments = "\n".join(f"{key}: {event}" for key, (_, event) in cues.items())
     lines = write(client, language, system, moments, cues)
     # Once in a long while a line still starts with its speaker ("Man: ..."), which would be read out.
-    return {key: re.sub(r"^\s*[^\s:]{1,14}:\s+(?=\S)", "", line) for key, line in lines.items()}
+    # Hindi lines sometimes end with "!.".
+    return {key: re.sub(r"([!?])\.$", r"\1", re.sub(r"^\s*[^\s:]{1,14}:\s+(?=\S)", "", line).strip()) for key, line in lines.items()}
 
 
 def speak(client, text, language, by="man"):
@@ -343,7 +391,7 @@ async def follow(client, language, sound, show):
     """
     async with client.speech_to_text_realtime_streaming.connect(
         model="saaras:v4",
-        language_code=language,
+        language_code=LIVE_CODES.get(language, language),
         stream_type="fast",
         encoding="linear16",
         sample_rate="16000",
@@ -423,7 +471,7 @@ def read_command(client, exercise, *recording):
                 "type": "choice",
                 "instructions": f"How many {many} does the speaker ask for?",
                 "criteria": {
-                    **{str(n): f"Closest to {n} {many}" for n in TARGETS},
+                    **{str(n): f"Closest to {n} {many}" for n in TARGETS[exercise]},
                     "none": "The speaker does not say a number",
                 },
             },
@@ -457,6 +505,7 @@ def interview(client, language, exercise, reps, question, *recording):
         f"finished {reps} {EXERCISES[exercise][1]}. Reply in natural spoken {written_in(language)}"
         "; common cricket words may stay in English. Pick up on "
         "something they actually said without repeating it back, then sign off. "
+        "Do not address them as a man, a woman, a son or a daughter: you do not know. "
         f"At most 25 words, and ask nothing back. {MOODS[mood][1]} Give no exercise advice. {RULES}"
     )
     prompt = f"You asked: {question}\nThey answered: {text}"
@@ -478,8 +527,9 @@ def translate(client, text, source, target):
 def match_report(client, language, friend, target, best, exercise="squats"):
     """Write up a finished set like a sports page, in two languages."""
     many = EXERCISES[exercise][1]
-    # In Tamil letters, Sarvam Translate took lunges for bribes. The English word comes out right.
-    in_english = "Always write the word lunges in English letters, even inside another script. " if exercise == "lunges" else ""
+    # In other letters, Sarvam Translate took lunges for bribes and steps for feet. The English words come out right.
+    in_english = (f"Always write the words {many} in English letters, even inside another script. "
+                  if exercise in ("lunges", "steps", "skips") else "")
     system = (
         "You write short, playful sports-page notes for a friend about a set of "
         f"{many}, the exercise. Write in simple, natural {written_in(language)}. "
@@ -502,7 +552,7 @@ def match_report(client, language, friend, target, best, exercise="squats"):
 
 
 def read_plan(client, language, exercise, *upload):
-    """Find the squats, push-ups, lunges or jumping jacks in a photo or PDF of a workout plan."""
+    """Find one exercise in a photo or PDF of a workout plan."""
     data, filename, content_type = upload
     job = client.doc_ai.extract(
         file=[(filename, data, content_type)],
@@ -523,11 +573,12 @@ def read_plan(client, language, exercise, *upload):
     reps, sets = found.get("reps"), found.get("sets")
     if not found.get("exercise") or not isinstance(reps, int) or reps < 1:
         raise NotInPlan()
+    fewest, most = LIMITS[exercise]
     return {
         "exercise": str(found["exercise"])[:80],
         "reps": reps,
         "sets": sets if isinstance(sets, int) and sets > 0 else 1,
-        "target": max(MIN_TARGET, min(MAX_TARGET, reps)),
+        "target": max(fewest, min(most, reps)),
     }
 
 
@@ -536,7 +587,7 @@ def diary_note(client, language, *recording):
     audio, filename, content_type = recording
     note = client.dictate.transcribe(
         file=(filename, audio, content_type),
-        language_code=language,
+        language_code=LIVE_CODES.get(language, language),
         style={
             "preset": "clean",
             "rules": "A short first-person training diary entry. Keep every fact the speaker "
@@ -556,7 +607,10 @@ def what_stands_out(squats, exercise="squats"):
     shallow = len(squats) - len(full)
     if exercise == "jacks" and shallow:
         return "Some jumping jacks were incomplete. Coordinate wide feet with hands overhead and return together."
+    up = exercise == "pullups"
     if shallow >= 2 and shallow * 5 >= len(squats):
+        if up:
+            return "Several pull-ups stopped with the chin below the bar. Suggest pulling a little higher."
         return f"Several {many} were too shallow to count. Suggest going a little lower."
     third = len(full) // 3
     if third:
@@ -565,6 +619,8 @@ def what_stands_out(squats, exercise="squats"):
             return first, last
 
         first, last = change("angle")
+        if last - first >= 8 and up:
+            return "The pull-ups got lower towards the end. Suggest reaching the same height to the last one."
         if last - first >= 8:
             return f"The {many} got shallower towards the end. Suggest keeping the same depth to the last one."
         first, last = change("seconds")
@@ -573,8 +629,8 @@ def what_stands_out(squats, exercise="squats"):
         if last <= first * 0.7:
             return f"The {many} got faster and rushed towards the end. Suggest keeping them slow and even."
     if full and max(s["angle"] for s in full) - min(s["angle"] for s in full) >= 20:
-        return f"Some {many} were much deeper than others. Suggest reaching the same depth every time."
-    return "Depth and pace were steady from first to last. Suggest keeping exactly that up next set."
+        return f"Some {many} were much {'higher' if up else 'deeper'} than others. Suggest reaching the same {'height' if up else 'depth'} every time."
+    return f"{'Height' if up else 'Depth'} and pace were steady from first to last. Suggest keeping exactly that up next set."
 
 
 def review(client, language, squats, exercise="squats"):
@@ -598,10 +654,10 @@ def review(client, language, squats, exercise="squats"):
     return {**lines, "audio": speak(client, f"{lines['verdict']} {lines['tip']}", language)}
 
 
-def call_link(key):
+def call_link(key, by="man"):
     """A link that starts one live call. It works once, so the browser may have it."""
     answer = httpx.get(
-        VOICE_AGENT, params={"interaction_type": "call"}, headers={"X-API-Key": key}, timeout=15
+        f"{VOICE_WORKSPACE}/apps/{VOICE_AGENTS[by]}/url", params={"interaction_type": "call"}, headers={"X-API-Key": key}, timeout=15
     )
     answer.raise_for_status()
     link = answer.json()

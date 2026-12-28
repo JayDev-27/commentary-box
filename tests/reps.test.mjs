@@ -1,6 +1,7 @@
 // Run with: node tests/reps.test.mjs
 // On a Mac without Node, see the README.
 import { COUNTING, rigPoints } from '../app/static/counting.js';
+import { PullupCounter, RunCounter, SkipCounter, pullupFrame, runFrame, skipFrame } from '../app/static/drills.js';
 import { EXERCISES, exerciseOf, JackCounter, jackFrame, LungeCounter, lungeFrame, simulatorCounter, PushupCounter, pushupFrame, SquatCounter, angleAt, kneeAngle } from '../app/static/reps.js';
 
 let failed = 0;
@@ -261,12 +262,81 @@ for (const [side, x] of [['L', .2], ['R', -.2]]) {
   standing.joints.knees.push({ hip:{x:x/2,y:.9,z:0}, knee:{x:x/2,y:.5,z:0}, ankle:{x:x/2,y:.1,z:0} });
 }
 const stood = rigPoints(standing);
-check('all four exercises can be counted', Object.keys(COUNTING).join(), Object.keys(EXERCISES).join());
+check('every exercise can be counted', Object.keys(COUNTING).join(), Object.keys(EXERCISES).join());
 check('standing knees are straight', Math.round(COUNTING.squats.read(stood, stood, 1).angle), 180);
 check('standing starts a lunge', COUNTING.lunges.read(stood, stood, 1).upright, true);
 check('standing starts a jumping jack', COUNTING.jacks.read(stood, stood, 1).closed, true);
 check('a move finds its exercise', exerciseOf('jack'), 'jacks');
-check('a move we only show has none', exerciseOf('skip'), undefined);
+check('an unknown move has none', exerciseOf('cartwheel'), undefined);
+
+// Pull-ups, in the picture: y grows downwards, and the hands hold the bar at y = 0.
+function hanging(up, nose = up - .22) { // up: height of the shoulders below the bar
+  const points = [], bend = Math.sqrt(Math.max(0, .09 - (up / 2) ** 2)); // two upper-arm lengths of 0.3
+  points[0] = { x: .5, y: nose };
+  for (const i of [0, 1]) {
+    const x = .5 + (i ? -.2 : .2);
+    points[11+i] = { x, y: up };
+    points[13+i] = { x: x + (i ? -bend : bend), y: up / 2 };
+    points[15+i] = { x, y: 0 };
+  }
+  return pullupFrame(points);
+}
+function pull(heights, counter = new PullupCounter()) {
+  const events = [];
+  heights.forEach((up, n) => { const e = counter.update(hanging(up), n * 200); if (e) events.push(e); });
+  return [counter.count, events.join()];
+}
+const dead = .6, over = .05;
+check('chin over the bar counts once, back at the bottom', pull([dead, .5, .35, over, over, .35, .5, dead, dead]).join(), '1,rep');
+check('shoulders level with the bar still count', pull([dead, .4, .15, -.02, -.02, .15, .4, dead]).join(), '1,rep');
+check('one misplaced hand does not spoil a pull-up', (() => {
+  const counter = new PullupCounter();
+  [dead, .4, .2, over, over, over, .2, .4, dead].forEach((up, n) => {
+    const f = hanging(up);
+    counter.update(n === 4 ? { ...f, hands: { ...f.hands, x: f.hands.x + .5 } } : f, n * 180);
+  });
+  return counter.count;
+})(), 1);
+check('a single frame at the top is not enough', pull([dead, .5, .35, over, .35, .5, dead]).join(), '0,shallow');
+check('holding at the top is not a rep yet', pull([dead, .4, over, over, over])[0], 0);
+check('half a pull-up is called short', pull([dead, .5, .4, .4, .5, dead]).join(), '0,shallow');
+check('the nose level with the bar is not enough', pull([dead, .5, .35, .22, .22, .35, .5, dead]).join(), '0,shallow');
+check('hands below the shoulders are not on a bar', pull([-.6, -.4, -.2, -.4, -.6]).join(), '0,');
+check('lifting the hands is a press, not a pull-up', (() => {
+  const counter = new PullupCounter();
+  [0, .3, .6, .3, 0].forEach((lift, n) => {
+    const f = hanging(dead);
+    counter.update({ ...f, hands: { ...f.hands, y: lift } }, n * 200);
+  });
+  return counter.count;
+})(), 0);
+
+// Skipping and running: shoulders at 0.2, hips at 0.5 (a torso of 0.3), feet on the ground at 0.9.
+function onFeet({ jump = 0, left = 0, right = 0, dip = 0, hands = .5 } = {}) {
+  const points = [];
+  for (const i of [0, 1]) {
+    points[11+i] = { x: .5 + (i ? -.08 : .08), y: .2 - jump + dip };
+    points[15+i] = { x: .5 + (i ? -.2 : .2), y: hands - jump };
+    points[23+i] = { x: .5 + (i ? -.06 : .06), y: .5 - jump + dip };
+    points[27+i] = { x: .5 + (i ? -.06 : .06), y: .9 - jump - (i ? right : left) };
+  }
+  return points;
+}
+function tally(Counter, frame, moments, every = 70) {
+  const counter = new Counter();
+  moments.forEach((m, n) => counter.update(frame(onFeet(m)), n * every));
+  return counter.count;
+}
+const hop = [{}, { jump: .03 }, { jump: .05 }, { jump: .03 }, {}, {}];
+check('every hop counts', tally(SkipCounter, skipFrame, [...hop, ...hop, ...hop]), 3);
+check('standing still is not skipping', tally(SkipCounter, skipFrame, Array(12).fill({})), 0);
+check('stepping is not skipping', tally(SkipCounter, skipFrame, [{}, { left: .1 }, {}, { right: .1 }, {}]), 0);
+check('bending the knees is not skipping', tally(SkipCounter, skipFrame, [{}, { dip: .05 }, {}, { dip: .05 }, {}]), 0);
+check('hands overhead are not turning a rope', skipFrame(onFeet({ hands: .05 })).valid, false);
+check('each foot counts when running', tally(RunCounter, runFrame, [{}, { left: .12 }, {}, { right: .12 }, {}, { left: .12 }, {}, { right: .12 }], 180), 4);
+check('lifting one foot again and again is not running', tally(RunCounter, runFrame, [{}, { left: .12 }, {}, { left: .12 }, {}, { left: .12 }], 180), 1);
+check('hopping is not running', tally(RunCounter, runFrame, [...hop, ...hop]), 0);
+check('feet out of view give a hint', Boolean(runFrame(onFeet().slice(0, 25)).hint), true);
 
 if (failed) throw new Error(`${failed} failed`);
 say('all passed');

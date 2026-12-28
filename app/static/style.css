@@ -163,6 +163,8 @@ body:has(#stage:is([data-state=playing],[data-state=loading])) main{padding-bott
 #balls{justify-content:center;width:28%;padding:6px 1.5vw;gap:clamp(4px,.55vw,11px);border-left:1px solid #ffffff70}
 #balls li{width:clamp(10px,1.65vw,28px);height:auto;aspect-ratio:1;border-color:#fff}
 #balls li.in{background:#ffa96a}
+#balls.many{gap:4px}
+#balls.many li{width:clamp(6px,.72vw,12px)}
 #stage[data-state=done] #picture{height:32svh;min-height:160px}
 @media(max-width:959px){
  #arenaTools{gap:5px}
@@ -330,6 +332,7 @@ body.choosing .nav{right:var(--edge)}
 #workoutTitle{position:absolute;top:max(82px,11%);width:100%;font:700 clamp(34px,min(5vw,8vh),88px)/1 Georgia,serif;letter-spacing:-.045em}
 #lineup{position:absolute;inset:29% 10% 10%;display:grid;grid-template-columns:1fr 1fr;transition:opacity .18s}
 .workout{display:flex;flex-direction:column;align-items:center;justify-content:end;color:white;text-decoration:none;gap:1.2vh;min-width:0}
+.workout:only-child{grid-column:1/-1}
 .workout img{width:95%;height:65%;object-fit:contain}
 #workouts.ready .workout img{display:none}
 .workout strong{font:700 clamp(26px,min(3.4vw,5vh),54px)/1 Georgia,serif;letter-spacing:-.035em;text-shadow:0 2px 10px #101128aa}
@@ -399,11 +402,11 @@ body.choosing .nav{right:var(--edge)}
 .setupChoices label{position:relative;flex:1;display:grid;place-items:center;align-content:center;cursor:pointer}
 .setupChoices input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .setupChoices label:has(:focus-visible){outline:3px solid var(--ember);outline-offset:2px}
-:is(#pitchChoices,#arenaChoices) label{height:clamp(78px,13vh,112px);border:1px solid #d2c6b9;border-radius:16px;gap:5px}
-:is(#pitchChoices,#arenaChoices) img{height:clamp(44px,8vh,68px);width:auto;mix-blend-mode:multiply;border-radius:8px}
-:is(#pitchChoices,#arenaChoices) svg{width:34px;height:clamp(44px,8vh,68px);color:var(--indigo)}
-:is(#pitchChoices,#arenaChoices) label:has(:checked){background:#e3e2fb;border-color:var(--indigo);box-shadow:inset 0 0 0 .5px var(--indigo)}
-:is(#pitchChoices,#arenaChoices) label:has(:checked):after{content:"✓" / "";position:absolute;top:6px;right:6px;background:var(--indigo);color:white;border-radius:50%;font:700 13px/21px system-ui;width:21px;text-align:center;pointer-events:none}
+:is(#pitchChoices,#arenaChoices,#call-voices) label{height:clamp(78px,13vh,112px);border:1px solid #d2c6b9;border-radius:16px;gap:5px}
+:is(#pitchChoices,#arenaChoices,#call-voices) img{height:clamp(44px,8vh,68px);width:auto;mix-blend-mode:multiply;border-radius:8px}
+:is(#pitchChoices,#arenaChoices,#call-voices) svg{width:34px;height:clamp(44px,8vh,68px);color:var(--indigo)}
+:is(#pitchChoices,#arenaChoices,#call-voices) label:has(:checked){background:#e3e2fb;border-color:var(--indigo);box-shadow:inset 0 0 0 .5px var(--indigo)}
+:is(#pitchChoices,#arenaChoices,#call-voices) label:has(:checked):after{content:"✓" / "";position:absolute;top:6px;right:6px;background:var(--indigo);color:white;border-radius:50%;font:700 13px/21px system-ui;width:21px;text-align:center;pointer-events:none}
 .voiceChoice{display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center}
 .voiceChoice label,:is(#sampleError,#arenaSampleError){grid-column:1/-1}
 :is(#sampleError,#arenaSampleError):empty{display:none}
@@ -435,8 +438,8 @@ body.choosing .nav{right:var(--edge)}
  :is(#pickedMuscles,#muscles){font-size:13px;text-align:right}
  :is(#workoutSetup,#rail) legend{margin-bottom:4px}
  .sunBreak{display:none}
- :is(#pitchChoices,#arenaChoices) label{height:62px;gap:2px;border-radius:12px}
- :is(#pitchChoices,#arenaChoices) :is(img,svg){height:35px}
+ :is(#pitchChoices,#arenaChoices,#call-voices) label{height:62px;gap:2px;border-radius:12px}
+ :is(#pitchChoices,#arenaChoices,#call-voices) :is(img,svg){height:35px}
  :is(#pickedLanguage,#language),:is(#sampleVoice,#arenaSample),:is(#repChoices,#countChoices) label{height:36px}
  :is(#sampleVoice,#arenaSample){width:36px}
  :is(#cameraTips,#simulation,#tips,#backgrounds) summary{padding:5px}
@@ -473,6 +476,7 @@ body.choosing .nav{right:var(--edge)}
 :where(#toolView)>section button{font:inherit;min-height:50px;border-radius:14px;border:0;padding:4px 22px 0;font-weight:500;color:var(--ink);background:#e8e6fb;cursor:pointer}
 :where(#toolView)>section button:disabled{opacity:.5;cursor:default}
 #toolView select{background-color:white}
+#toolView #call-box>fieldset{width:100%}
 #plan-box button{background:var(--ink);color:white;border-radius:99px}
 :is(#workoutSetup,#rail) #toolView h2{font-size:clamp(26px,2.5vw,34px)}
 #toolView #my-voice-box>button{order:1} /* so its messages show above the buttons, in view */
@@ -485,8 +489,8 @@ body.choosing .nav{right:var(--edge)}
 @media(max-height:820px) and (min-width:701px){
  .sunBreak{display:none}
  :is(#workoutSetup,#rail):not([hidden]){gap:11px}
- :is(#pitchChoices,#arenaChoices) label{height:clamp(66px,11.5vh,92px)}
- :is(#pitchChoices,#arenaChoices) :is(img,svg){height:clamp(36px,6.6vh,54px)}
+ :is(#pitchChoices,#arenaChoices,#call-voices) label{height:clamp(66px,11.5vh,92px)}
+ :is(#pitchChoices,#arenaChoices,#call-voices) :is(img,svg){height:clamp(36px,6.6vh,54px)}
 }
 @media(max-width:700px),(max-aspect-ratio:1/1){
  :is(#workoutSetup,#rail).tooling{max-height:76dvh}

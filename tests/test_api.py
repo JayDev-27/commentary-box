@@ -13,7 +13,7 @@ from sarvamai.core.api_error import ApiError
 from starlette.websockets import WebSocketDisconnect
 
 from app import coach, limits, main
-from app.sarvam import HER_VOICES, LANGUAGES, MAX_TARGET, MIN_TARGET, mixes_scripts, plan_cues, what_stands_out
+from app.sarvam import FAST, HER_VOICES, LANGUAGES, LIMITS, MAX_TARGET, MIN_TARGET, TARGETS, VOICE_AGENTS, mixes_scripts, plan_cues, what_stands_out
 
 
 class FakeSarvam:
@@ -118,6 +118,22 @@ def test_a_speaker_label_is_never_read_out(api):
     cues = {c["id"]: c["text"] for c in ask(api(FakeSarvam(script=json.dumps(script)))).json()["cues"]}
     assert cues["rep_1"] == "पहला squat पूरा!"
     assert cues["start"] == "सेट पूरा: दो स्क्वाट!"  # a colon inside a line stays
+
+
+def test_a_line_that_repeats_one_word_is_written_again(api):
+    fake = FakeSarvam()
+    write, stuck = fake.chat.completions_v2, ["ठहरो, ठहरो, ठहरो, ठहरो, ठहरो!"]
+
+    def sometimes(**kw):
+        result = write(**kw)
+        if stuck:
+            script = json.loads(result.choices[0].message.content)
+            result.choices[0].message.content = json.dumps({**script, "shallow": stuck.pop()})
+        return result
+
+    fake.chat = NS(completions_v2=sometimes)
+    cues = ask(api(fake)).json()["cues"]
+    assert not stuck and all("ठहरो" not in cue["text"] for cue in cues)
 
 
 def test_the_two_commentators_share_the_set(api):
@@ -456,7 +472,7 @@ def test_report_mentions_a_record_only_when_it_is_one(api, best, record):
     assert ("personal record" in fake.chat_call["messages"][1]["content"]) is record
 
 
-@pytest.mark.parametrize("change", [{"friend": "fr-FR"}, {"language": "ml-IN"}, {"target": 31}])
+@pytest.mark.parametrize("change", [{"friend": "fr-FR"}, {"language": "fr-FR"}, {"target": 31}])
 def test_report_rejects_bad_input(api, change):
     assert report(api(FakeSarvam()), **change).status_code == 422
 
@@ -610,6 +626,15 @@ def test_live_call_gives_the_browser_a_link_and_not_the_key(monkeypatch):
     assert asked[0][1]["headers"] == {"X-API-Key": "voice-key"} and asked[0][0].startswith("https://apps.sarvam.ai/")
 
 
+def test_a_live_call_can_be_with_the_man_or_the_woman(monkeypatch):
+    asked = voice_agent(monkeypatch)
+    client = TestClient(main.app)
+    for who in VOICE_AGENTS:
+        assert client.get(LINK.replace("/call/", f"/call/{who}/")).status_code == 200
+    assert VOICE_AGENTS["man"] != VOICE_AGENTS["woman"]
+    assert [url.split("/")[-2] for url, _ in asked] == [VOICE_AGENTS["man"], VOICE_AGENTS["woman"]]
+
+
 @pytest.mark.parametrize("status,body", [(401, {}), (500, {}), (200, {"url": "x"}), (200, [])])
 def test_live_call_that_does_not_connect(monkeypatch, status, body):
     voice_agent(monkeypatch, status, body)
@@ -629,6 +654,17 @@ def test_live_calls_are_off_without_their_key(monkeypatch):
     assert client.get(LINK).status_code == 503
     voice_agent(monkeypatch)
     assert client.get("/api/config").json()["calls"] is True
+
+
+def test_odia_has_another_name_in_dictate_and_realtime(api, monkeypatch):
+    fake = FakeSarvam()
+    files = {"audio": ("n.webm", b"x", "audio/webm")}
+    assert api(fake).post("/api/note", data={"language": "od-IN"}, files=files).status_code == 200
+    assert fake.note_call["language_code"] == "or-IN"
+    heard = FakeLive()
+    with live(api, monkeypatch, heard).websocket_connect("/api/listen?language=od-IN") as page:
+        page.send_bytes(b"")
+    assert heard.asked["language_code"] == "or-IN"
 
 
 def test_daily_limit_stops_calls_to_sarvam(api, monkeypatch):
@@ -872,7 +908,7 @@ def test_push_ups_get_their_own_commentary(api):
     assert len(asked) == 3 and all("push-ups" in text and "squat" not in text for text in asked)
 
 
-@pytest.mark.parametrize("exercise,many", [("lunges", "lunges"), ("jacks", "jumping jacks")])
+@pytest.mark.parametrize("exercise,many", [("lunges", "lunges"), ("jacks", "jumping jacks"), ("pullups", "pull-ups")])
 def test_every_line_of_a_hindi_set_is_written_and_voiced_live(api, exercise, many):
     fake = FakeSarvam()
     asked = []
@@ -884,6 +920,31 @@ def test_every_line_of_a_hindi_set_is_written_and_voiced_live(api, exercise, man
     for cue in response.json()["cues"]:
         assert f"{cue['id']}:" in asked[0]
     assert "personal record" in asked[0]
+
+
+@pytest.mark.parametrize("exercise", FAST)
+def test_skips_and_steps_leave_time_for_each_line(exercise):
+    for target in range(LIMITS[exercise][0], LIMITS[exercise][1] + 1):
+        cues = plan_cues(target, 0, exercise)
+        reps = [rep for rep, _ in cues.values() if rep]
+        assert reps[-1] == target and "shallow" not in cues
+        assert all((b - a) * FAST[exercise] >= 3 for a, b in zip([0] + reps, reps))
+
+
+@pytest.mark.parametrize("exercise", LIMITS)
+def test_every_exercise_has_its_own_targets(api, exercise):
+    client = api(FakeSarvam())
+    fewest, most = LIMITS[exercise]
+    assert all(fewest <= target <= most for target in TARGETS[exercise])
+    assert client.get("/api/config").json()["targets"][exercise] == list(TARGETS[exercise])
+    assert ask(client, exercise=exercise, target=TARGETS[exercise][-1]).status_code == 200
+    for target in (fewest - 1, most + 1):
+        assert ask(client, exercise=exercise, target=target).status_code == 422
+
+
+def test_short_pull_ups_are_told_to_go_higher():
+    tip = what_stands_out(squats([90] * 3) + [{"angle": 130, "seconds": 2, "counted": False}] * 2, "pullups")
+    assert "higher" in tip and "lower" not in tip
 
 
 def test_unknown_exercises_are_refused(api):

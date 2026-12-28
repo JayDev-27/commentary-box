@@ -33,7 +33,7 @@ function describe() {
   counter = state.move === 'squat' ? new SquatCounter() : null;
   $('name').textContent = name; $('works').textContent = works; $('tip').textContent = tip;
   $('watched').textContent = counter ? `Knee angle. Bend past ${DOWN}° and the squat counts.` : `${{ elbow: 'Elbow', arm: 'Arm' }[WATCH[state.move]?.[0]] ?? 'Knee'} angle, as it moves.`;
-  const counted = exerciseOf(state.move) ?? 'squats'; // the rest are only shown
+  const counted = exerciseOf(state.move);
   $('try').href = `/arena?workout=${EXERCISES[counted].move}`;
   $('try').textContent = `Do a set of ${EXERCISES[counted].many}`;
   for (const b of $('picks').children) b.setAttribute('aria-pressed', String(b.dataset.move === state.move));

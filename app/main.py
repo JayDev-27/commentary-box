@@ -13,7 +13,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile, We
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sarvam_managed_agents import APIError as AgentError
 from sarvam_managed_agents import APIConnectionError, SarvamManagedAgents
 from sarvamai import AsyncSarvamAI, SarvamAI
@@ -23,10 +23,9 @@ from app.coach import NoSuchPlan, change_week, plan_week
 from app.limits import take
 from app.sarvam import (
     EXERCISES,
-    FRIEND_LANGUAGES,
     LANGUAGES,
+    LIMITS,
     MAX_TARGET,
-    MIN_TARGET,
     TARGETS,
     BadScript,
     NothingHeard,
@@ -60,12 +59,19 @@ Exercise = Literal[tuple(EXERCISES)]
 class SetRequest(BaseModel):
     exercise: Exercise = "squats"
     language: Literal[tuple(LANGUAGES)]
-    target: int = Field(ge=MIN_TARGET, le=MAX_TARGET)
+    target: int
     best: int = Field(0, ge=0, le=1000)
+
+    @model_validator(mode="after")
+    def in_range(self):
+        fewest, most = LIMITS[self.exercise]
+        if not fewest <= self.target <= most:
+            raise ValueError(f"target must be {fewest} to {most}")
+        return self
 
 
 class ReportRequest(SetRequest):
-    friend: Literal[tuple(FRIEND_LANGUAGES)]
+    friend: Literal[tuple(LANGUAGES)]
 
 
 class Squat(BaseModel):
@@ -112,6 +118,12 @@ class ChangeRequest(BaseModel):
     day: int = Field(1, ge=1, le=7)
     weekday: Weekday
     best: Best = Best()
+
+
+def check_reps(exercise, reps):
+    fewest, most = LIMITS[exercise]
+    if not fewest <= reps <= most:
+        raise HTTPException(422, f"Choose {fewest} to {most} for this exercise.")
 
 
 def api_key():
@@ -206,8 +218,8 @@ def arena():
 def config():
     return {
         "languages": {code: name for code, (name, _) in LANGUAGES.items()},
-        "friend_languages": FRIEND_LANGUAGES,
         "targets": TARGETS,
+        "limits": LIMITS,
         "calls": bool(voice_key()),
         "key_set": bool(os.environ.get("SARVAM_API_KEY", "").strip()),
     }
@@ -269,11 +281,12 @@ def my_set(
     audio: UploadFile = File(...),
     consent: Literal["yes"] = Form(...),
     language: Literal[tuple(LANGUAGES)] = Form(...),
-    target: int = Form(..., ge=MIN_TARGET, le=MAX_TARGET),
+    target: int = Form(...),
     best: int = Form(0, ge=0, le=1000),
     exercise: Exercise = Form("squats"),
 ):
     """A set called in the player's own voice. The clip is not kept."""
+    check_reps(exercise, target)
     return {"cues": call("voices", build_set, language, target, best, voice_clip(audio), exercise)}
 
 
@@ -290,7 +303,7 @@ def third_umpire(request: ReviewRequest):
     return call("reviews", review, request.language, squats, request.exercise)
 
 
-# The browser SDK adds the rest of this path itself. We ignore it: there is one agent to call.
+# The page says whom to call, man/ or woman/, and the browser SDK adds the rest of this path itself.
 @app.get("/api/call/{path:path}")
 def live_call(path: str, response: Response):
     key = voice_key()
@@ -299,7 +312,7 @@ def live_call(path: str, response: Response):
     count("calls")
     response.headers["Cache-Control"] = "no-store"
     try:
-        return call_link(key)
+        return call_link(key, "woman" if path.startswith("woman/") else "man")
     except (httpx.HTTPError, ValueError, KeyError) as error:
         log.warning("No link for a live call: %s", type(error).__name__)
         raise HTTPException(502, "The commentator didn't pick up. Try again.")
@@ -326,10 +339,11 @@ def command(audio: UploadFile = File(...), exercise: Exercise = Form("squats")):
 def answer(
     audio: UploadFile = File(...),
     language: Literal[tuple(LANGUAGES)] = Form(...),
-    reps: int = Form(..., ge=MIN_TARGET, le=MAX_TARGET),
+    reps: int = Form(...),
     question: str = Form(..., min_length=1, max_length=300),
     exercise: Exercise = Form("squats"),
 ):
+    check_reps(exercise, reps)
     return call("interviews", interview, language, exercise, reps, question, *recording(audio))
 
 

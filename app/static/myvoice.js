@@ -23,6 +23,8 @@ export const READ = {
   'pa-IN': 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਦੋਸਤੋ, ਮੈਦਾਨ ਵਿੱਚ ਤੁਹਾਡਾ ਸਵਾਗਤ ਹੈ! ਦਰਸ਼ਕ ਤਿਆਰ ਹਨ, ਅਤੇ ਅੱਜ ਹਰ ਸਕੁਐਟ ਦੀ ਕਮੈਂਟਰੀ ਮੇਰੀ ਹੈ!',
   'ta-IN': 'வணக்கம் நண்பர்களே, மைதானத்துக்கு வரவேற்கிறோம்! ரசிகர்கள் தயார், இன்னைக்கு ஒவ்வொரு ஸ்குவாட்டுக்கும் நானே கமெண்டரி சொல்லப் போறேன்!',
   'te-IN': 'నమస్కారం మిత్రులారా, మైదానానికి స్వాగతం! ప్రేక్షకులు సిద్ధంగా ఉన్నారు, ఈరోజు ప్రతి స్క్వాట్‌కి కామెంటరీ నేనే చెప్తాను!',
+  'ml-IN': 'നമസ്കാരം കൂട്ടുകാരേ, ഗ്രൗണ്ടിലേക്ക് സ്വാഗതം! കാണികൾ റെഡിയാണ്, ഇന്ന് ഓരോ സ്ക്വാറ്റിനും കമന്ററി പറയുന്നത് ഞാൻ തന്നെ!',
+  'od-IN': 'ନମସ୍କାର ବନ୍ଧୁମାନେ, ପଡ଼ିଆକୁ ସ୍ୱାଗତ! ଦର୍ଶକ ପ୍ରସ୍ତୁତ, ଆଜି ପ୍ରତ୍ୟେକ ସ୍କ୍ୱାଟ୍ ର କମେଣ୍ଟ୍ରି ମୁଁ ନିଜେ କରିବି!',
 };
 
 const el = (tag, props = {}, ...children) => {
@@ -44,7 +46,7 @@ const usual = el('button', { type: 'button', textContent: 'Remove my voice', hid
 const status = el('p', { role: 'status' });
 const section = el('section', { id: 'my-voice-box' },
   el('h2', { textContent: 'Be your own commentator' }),
-  el('p', { textContent: 'Read this aloud, as excited as you can. Each word lights up as Sarvam hears it, and the recording stops by itself. Your sets are then called in your voice, in any of the nine languages.' }),
+  el('p', { textContent: 'Read this aloud, as excited as you can. Each word lights up as Sarvam hears it, and the recording stops by itself. Your sets are then called in your voice, in English or any of ten Indian languages.' }),
   el('label', {}, 'Read it in', reading), line, consent, button, usual, status);
 
 const KEY = 'commentary-box-voice';

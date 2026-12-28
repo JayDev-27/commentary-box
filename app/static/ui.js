@@ -31,7 +31,7 @@ for (const card of cards) {
 
 // A language in its own script, then in English.
 const NATIVE = { hi: 'हिन्दी', en: 'English', bn: 'বাংলা', gu: 'ગુજરાતી', kn: 'ಕನ್ನಡ',
-  mr: 'मराठी', pa: 'ਪੰਜਾਬੀ', ta: 'தமிழ்', te: 'తెలుగు' };
+  mr: 'मराठी', pa: 'ਪੰਜਾਬੀ', ta: 'தமிழ்', te: 'తెలుగు', ml: 'മലയാളം', od: 'ଓଡ଼ିଆ' };
 const languageOptions = languages => Object.entries(languages).map(([code, name]) => {
   const local = NATIVE[code.split('-')[0]];
   return new Option(local && local !== 'English' ? local + ' · ' + name : name, code);
@@ -104,7 +104,8 @@ export function arenaTools(options) {
 let arenaView;
 function openArenaView() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const [turn, me] = { squat: [1.25, 'woman'], pushup: [-1.45, 'man'], lunge: [1.25, 'man'], jack: [0, 'woman'] }[move];
+  const [turn, me] = { squat: [1.25, 'woman'], pushup: [-1.45, 'man'], lunge: [1.25, 'man'], jack: [0, 'woman'],
+    pullup: [0.15, 'man'], skip: [-0.25, 'woman'], run: [0.5, 'man'] }[move];
   const who = ['woman', 'man'];
   const lost = () => { $('workoutGround')?.remove(); arenaView = Promise.resolve(null); }; // the photo stays
   arenaView = workoutGround([who.map(name => [move, name, '', turn])], calm, lost).then(view => ({
@@ -120,10 +121,11 @@ if (!document.body.classList.contains('choosing')) openArenaView();
 
 export function setup({ languages, targets }) {
   controls.language.replaceChildren(...languageOptions(languages));
-  controls.count.replaceChildren(...targets.map(n => new Option(n, n)));
+  controls.count.replaceChildren(...targets[exerciseOf(move)].map(n => new Option(n, n)));
   document.querySelectorAll('[data-exercise]').forEach(el => { el.textContent = now.title; });
   $('muscles').textContent = now.works;
   $('note').textContent = `${now.tip} Your video stays on this device.`;
+  $('depth-choice').hidden = !now.down;
   $('score').dataset.unit = now.many.split(' ').at(-1);
   // Only accept presets available in this build of the arena.
   const preset = new URLSearchParams(location.search);
@@ -170,6 +172,7 @@ export function setReps(count, target) {
   $('target').textContent = `/ ${target}`;
   const left = Math.max(0, target - count);
   $('remaining').textContent = left === 1 ? '1 rep remaining' : `${left} reps remaining`;
+  balls.classList.toggle('many', target > 20);
   balls.style.setProperty('--columns', Math.max(1, Math.min(10, target)));
 }
 
@@ -238,9 +241,9 @@ export function showReading(text) {
 }
 
 // Ember as soon as it is deep enough to count, white until then.
-const depthColor = angle => (angle <= now.down ? '#ff8a3c' : angle <= PARTIAL ? '#ffd0a3' : '#ffffff');
+const depthColor = angle => (angle <= (now.down ?? 0) ? '#ff8a3c' : angle <= PARTIAL ? '#ffd0a3' : '#ffffff');
 const LIMBS = [[11, 13, 15], [12, 14, 16], [11, 23], [12, 24], [11, 12], [23, 24], [27, 31], [28, 32]];
-const JOINTS = move === 'jack' ? JACK_ARMS : move === 'pushup' ? ARMS : [[23, 25, 27], [24, 26, 28]]; // hip, knee, ankle
+const JOINTS = move === 'jack' ? JACK_ARMS : ['pushup', 'pullup'].includes(move) ? ARMS : [[23, 25, 27], [24, 26, 28]]; // hip, knee, ankle
 const TRAIL = 14; // frames of knee movement to show
 let trails = [[], []];
 
@@ -284,7 +287,7 @@ export function drawPose(points, angles = [null, null], picture = camera) {
 
   // The leg nearer the camera is drawn last, and only it is labelled when they overlap.
   const [left, right] = JOINTS.map(chain => chain[1]);
-  if (move === 'jack' || move === 'pushup') for (const leg of [[23,25,27],[24,26,28]]) line(leg.map(at), 'rgba(255,255,255,.7)', 2.5);
+  if (JOINTS[0][0] !== 23 || move === 'jack') for (const leg of [[23,25,27],[24,26,28]]) line(leg.map(at), 'rgba(255,255,255,.7)', 2.5);
   const order = points[left].z > points[right].z ? [0, 1] : [1, 0];
   const apart = Math.hypot(at(left)[0] - at(right)[0], at(left)[1] - at(right)[1]) > 110 * u;
   for (const side of order) {
@@ -353,29 +356,28 @@ function showEmptyPitch() {
     .catch(() => { emptyPitch = null; });
 }
 
-// Count supported exercises and preview the rest.
 export function chooseWorkout() {
   const menu = $('workouts'), lineup = $('lineup');
   const pairs = [
     [['squat', 'woman', 'Squats', 1.25], ['pushup', 'man', 'Push-ups', -1.45]],
     [['lunge', 'man', 'Lunges', 1.25], ['jack', 'woman', 'Jumping jacks', -0.1]],
     [['pullup', 'man', 'Pull-ups', 0.15], ['skip', 'woman', 'Skipping', -0.25]],
+    [['run', 'man', 'Running', 0.5]],
   ];
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let page = 0, stadium, picked;
   const index = n => (n + pairs.length) % pairs.length;
-  function destination(move, who) {
-    if (!exerciseOf(move)) return '/movements?move=' + move + '&who=' + who;
+  function destination(move) {
     const set = new URL(location.href);
     set.searchParams.set('workout', move);
     if (move !== 'squat') set.pathname = '/arena';
     return set.pathname + set.search;
   }
   function show() {
-    lineup.innerHTML = pairs[page].map(([move, who, title]) => `
-      <a class="workout" href="${destination(move, who)}">
+    lineup.innerHTML = pairs[page].map(([move, , title]) => `
+      <a class="workout" href="${destination(move)}">
         <img src="/static/people/${move}.webp" alt="">
-        <strong>${title}</strong><span>${exerciseOf(move) ? 'Start set' : '3D preview'} →</span>
+        <strong>${title}</strong><span>Start set →</span>
       </a>`).join('');
     $('pairIndex').innerHTML = pairs.map((_, i) => `<i class="${i === page ? 'active' : ''}"></i>`).join('');
     menu.classList.remove('moving');
@@ -461,7 +463,7 @@ export function chooseWorkout() {
   function updateLink() {
     if (!picked) return;
     const url = new URL(picked.href);
-    url.searchParams.set(!pickedMove() ? 'who' : 'player', player.value);
+    url.searchParams.set('player', player.value);
     if (!reps.parentElement.hidden) url.searchParams.set('reps', reps.value);
     if (!language.parentElement.hidden) url.searchParams.set('lang', language.value);
     proceed.href = url.href;
@@ -479,7 +481,7 @@ export function chooseWorkout() {
   window.addEventListener('pagehide', stopPreview);
   $('pitchChoices').addEventListener('click', async event => {
     // Me can already be selected when the setup opens.
-    if (event.target.value !== 'me' || demoMode || !pickedMove() || preview.srcObject) return;
+    if (event.target.value !== 'me' || demoMode || preview.srcObject) return;
     const request = ++previewRequest;
     previewBox.hidden = false;
     $('previewStatus').textContent = 'Waiting for camera permission…';
@@ -530,39 +532,34 @@ export function chooseWorkout() {
         event.altKey || event.shiftKey) return;
     event.preventDefault();
     const side = [...lineup.children].indexOf(link);
-    const [move, who, title] = pairs[page][side];
+    const { title, works, tip } = EXERCISES[exerciseOf(pairs[page][side][0])];
     picked = link;
-    const previewOnly = !pickedMove();
     stadium?.select(page * 2 + side);
     menu.classList.add('focused');
     $('pickedTitle').textContent = title;
-    player.replaceChildren(new Option('3D man', 'man'), new Option('3D woman', 'woman'));
-    if (!previewOnly) player.prepend(new Option(demoMode ? 'Demo' : 'Me, on camera', 'me'));
-    player.value  = previewOnly ? who : 'me';
-    const number = page * 2 + side;
-    $('pickedIndex').textContent = '0' + (number + 1) + ' / 06';
-    $('pickedMuscles').textContent = ['Thighs & glutes', 'Chest, shoulders & arms', 'Legs & balance',
-      'Full body & cardio', 'Back & arms', 'Calves & cardio'][number];
+    player.replaceChildren(new Option(demoMode ? 'Demo' : 'Me, on camera', 'me'), new Option('3D man', 'man'), new Option('3D woman', 'woman'));
+    player.value = 'me';
+    $('pickedIndex').textContent = `0${page * 2 + side + 1} / 0${pairs.flat().length}`;
+    $('pickedMuscles').textContent = works;
     $('meLabel').textContent = demoMode ? 'Demo' : 'Me';
     for (const radio of $('pitchChoices').querySelectorAll('input')) {
-      radio.parentElement.hidden = previewOnly && radio.value === 'me';
       radio.checked = radio.value === player.value;
     }
     $('cameraTips').open = false;
-    $('cameraTips').hidden = previewOnly || demoMode;
-    $('framingTip').textContent = EXERCISES[exerciseOf(move)]?.tip ?? '';
+    $('cameraTips').hidden = demoMode;
+    $('framingTip').textContent = tip;
     language.parentElement.hidden = reps.parentElement.hidden = true;
     $('setupTools').hidden = true;
-    proceed.textContent  = previewOnly ? 'Open 3D preview →' : 'Enter the Arena →';
+    proceed.textContent = 'Enter the Arena →';
     updateLink();
     panel.hidden = false;
     panel.scrollTop = 0;
     $('backToPairs').focus({ preventScroll: true });
-    if (previewOnly) return;
     const options = await config;
     if (!options || picked !== link) return;
-    reps.replaceChildren(...options.targets.map(n => new Option(n, n)));
-    $('repChoices').replaceChildren(...options.targets.map(n => repChoice(n, String(n) === reps.value)));
+    const targets = options.targets[pickedExercise()];
+    reps.replaceChildren(...targets.map(n => new Option(n, n)));
+    $('repChoices').replaceChildren(...targets.map(n => repChoice(n, String(n) === reps.value)));
     $('setupTools').hidden = demoMode;
     reps.parentElement.hidden = false;
     language.replaceChildren(...languageOptions(options.languages));
@@ -661,7 +658,7 @@ async function workoutGround(pairs, calm, fallback) {
       const slot = Math.floor(i / 2);
       athlete.group.visible = slot === page || (glide !== null && Math.abs(slot - page - pan) < 1.05);
       if (!athlete.group.visible) continue;
-      const side = i % 2 ? 1 : -1;
+      const side = pairs[slot].length < 2 ? 0 : i % 2 ? 1 : -1;
       athlete.group.position.set((slot - 1) * step + side * width * (narrow ? 0.25 : 0.2), 0, z);
       if (selected !== null && selected !== i && zoom > 0.45) {
         athlete.group.visible = false;

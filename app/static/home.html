@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <meta name="theme-color" content="#b9c5f6">
-<meta name="description" content="Exercise in front of your camera and hear it called live, like cricket, in nine Indian languages. Built with Sarvam AI.">
+<meta name="description" content="Exercise in front of your camera and hear it called live, like cricket, in ten Indian languages and English. Built with Sarvam AI.">
 <title>Commentary Box: your workout, called live like cricket</title>
 <link rel="icon" href="/static/mark.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A script's letters download only when they are used. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&family=Tiro+Bangla&family=Noto+Serif+Gujarati:wght@400&family=Tiro+Kannada&family=Tiro+Gurmukhi&family=Tiro+Tamil&family=Tiro+Telugu&family=Anek+Latin:wght@400..700&family=Anek+Devanagari:wght@400..700&family=Anek+Bangla:wght@400..700&family=Anek+Gujarati:wght@400..700&family=Anek+Kannada:wght@400..700&family=Anek+Gurmukhi:wght@400..700&family=Anek+Tamil:wght@400..700&family=Anek+Telugu:wght@400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&family=Tiro+Bangla&family=Noto+Serif+Gujarati:wght@400&family=Tiro+Kannada&family=Tiro+Gurmukhi&family=Tiro+Tamil&family=Tiro+Telugu&family=Noto+Serif+Malayalam:wght@400&family=Noto+Serif+Oriya:wght@400&family=Anek+Latin:wght@400..700&family=Anek+Devanagari:wght@400..700&family=Anek+Bangla:wght@400..700&family=Anek+Gujarati:wght@400..700&family=Anek+Kannada:wght@400..700&family=Anek+Gurmukhi:wght@400..700&family=Anek+Tamil:wght@400..700&family=Anek+Telugu:wght@400..700&display=swap">
 <link rel="stylesheet" href="/static/site.css">
 <link rel="stylesheet" href="/static/home.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
@@ -30,6 +30,7 @@
     <p>Keep your New Year resolution. A coach plans your week, your camera counts them, and the box calls them live, like cricket, in your language.</p>
     <div class="actions">
       <a class="pill" href="/arena">Enter the arena</a>
+      <button class="pill light" id="watch" type="button">Watch the demo</button>
       <button class="pill light" id="listen" type="button">Hear the box</button>
     </div>
   </section>
@@ -54,7 +55,7 @@
   <section id="moves" aria-label="Movements"></section>
 
   <section class="step wide" data-key="voices">
-    <div><h2>Well done, in nine languages.</h2>
+    <div><h2>Well done, in eleven languages.</h2>
     <p id="said" aria-live="polite">Pick one. The crowd spells it, the commentator says it.</p>
     <div id="languages" role="group" aria-label="Languages"></div></div>
   </section>
@@ -72,6 +73,10 @@
     <div class="actions"><a class="pill" href="/arena">Enter the arena</a><a class="pill light" href="/movements">Walk round the movements</a></div></div>
   </section>
 </main>
+<dialog id="demo" aria-label="Demo video">
+  <video controls playsinline preload="none" poster="/static/demo.jpg"></video>
+  <form method="dialog"><button class="pill light">Close</button></form>
+</dialog>
 <footer class="foot"></footer>
 <script type="module" src="/static/site.js"></script>
 <script type="module" src="/static/home.js"></script>
