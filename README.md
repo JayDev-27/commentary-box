@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-light.svg">
+  <img src="app/static/mark.svg" width="96" alt="Commentary Box logo: an arched window with an orange sun in it">
+</picture>
+
 # Commentary Box
 
 **Keep a New Year fitness resolution: a coach plans your week, your webcam counts squats, push-ups, lunges, jumping jacks, pull-ups, skipping and running, and a cricket-style commentator calls every one live, in your language.**
@@ -30,8 +35,8 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 
 1. Pick a language and a target, such as 10, 15 or 20 squats, say it ("fifteen squats, let's go"), or show a photo of your workout plan.
 2. Sarvam writes and voices the whole set's commentary before you start, so no line arrives late.
-3. 3, 2, 1, Go! Your browser tracks your knees, shows how far each one bends and counts each full squat. The commentator calls the first one, halfway, the pressure moments, the last one and the finish, teases shallow squats and coaxes you back if you stop.
-4. Then comes the post-match interview: the commentator asks how it went, you answer out loud, and it replies to what you said.
+3. 3, 2, 1, Go! Your browser follows your joints, shows the angle it measures and counts each full rep. Two commentators call the first one, halfway, the pressure moments, the last one and the finish, and count the reps in between aloud (skipping and running are too quick for that). They tease half reps and coax you back if you stop.
+4. The result and the setup for your next set sit side by side on a laptop, so Go again is one click. Then comes the post-match interview: the commentator asks how it went, you answer out loud, and it replies to what you said.
 5. Get a match report as a picture to share, written in your language and translated for a friend.
 6. Say how it went, and it goes into your training diary as a tidy note. The diary stays on your device.
 7. Ask the third umpire: see how deep and how quick every squat was, and hear a ruling and one tip.
@@ -39,7 +44,11 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 
 **Messy room?** Under Camera background, blur it, stand in our stadium, the commentary box or a village ground, or use your own picture. Your video and your picture stay on your device, and counting still reads the plain camera.
 
-**No camera?** In the [Arena](https://commentary-box-uvpy.onrender.com/arena), choose the 3D man or the 3D woman. They do the set on our ground, and the same AI watches the picture and counts. You can change the speed and depth, walk around the athlete, and compare the angle the AI sees with the real one.
+**No camera?** In the [Arena](https://commentary-box-uvpy.onrender.com/arena), choose the 3D man or the 3D woman. They do the set on our ground, and the same AI watches the picture and counts. You can change the speed and depth, walk around the athlete, and compare the angle the AI sees with the real one. The interview and the match report work for their sets too; the diary keeps only your own.
+
+**No connection to Sarvam?** The set still runs, called by commentators recorded in all eleven languages.
+
+<img src="docs/set.jpg" width="840" alt="A set in progress: the 3D man doing squats on the left, the commentator and the score, 7 of 10, on the right">
 
 <img src="docs/knee.jpg" width="840" alt="A 3D athlete standing side-on while the site measures the angle of the knee">
 

@@ -1,9 +1,10 @@
 // The footer: a painted village ground under a live sky, drawn in small dithered squares.
-// Our name sets behind the hills and night falls on request. The pointer plays with it: left to
-// right it runs the hours from dawn to sunset, it leaves a wake of colour, and a click sets off
-// marigolds by day and fireworks by night.
+// Our name sets behind the hills. The pointer plays with it: moving it brings the night on little by
+// little, and once it is night, brings the morning back. It leaves a wake of colour, and a click
+// sets off marigolds by day and fireworks by night.
 const SQUARE = 2; // CSS pixels
 const WAKE = 14, BURSTS = 4;
+const JOURNEY = 2600; // CSS pixels the pointer travels from full day to full night
 
 const VERTEX = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }';
 const FRAGMENT = `precision highp float;
@@ -166,10 +167,10 @@ export async function paint(foot) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, word);
   }
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  let night = 0, wanted = 0, seen = false, last = 0;
+  let night = 0, wanted = 0, way = 1, rest = 0, seen = false, last = 0; // way: 1 towards night, -1 towards morning
   const pointer = [-1, -1], goal = [-1, -1];
   const wake = new Float32Array(WAKE * 3), bursts = new Float32Array(BURSTS * 3).fill(9);
-  let hour = 0.5, step = 0, burst = 0, touched = -1e9;
+  let hour = 0.5, tide = 1, step = 0, burst = 0, touched = -1e9;
   const place = e => {
     const box = foot.getBoundingClientRect();
     return [(e.clientX - box.left) / box.width, 1 - (e.clientY - box.top) / box.height];
@@ -181,13 +182,27 @@ export async function paint(foot) {
     goal.splice(0, 2, ...at);
     if (pointer[0] < 0) pointer.splice(0, 2, ...at);
   }
-  let before = [-1, -1];
+  // Moving the pointer turns the day. At either end it stays a moment, then runs the other way.
+  function turn(distance) {
+    const now = performance.now();
+    if (still.matches || now < rest) return;
+    wanted = Math.min(1, Math.max(0, wanted + way * distance / JOURNEY));
+    if (wanted === (way > 0 ? 1 : 0)) { way = -way; rest = now + 1200; }
+    label();
+  }
+  function label() {
+    button.setAttribute('aria-pressed', String(wanted > 0.5));
+    button.textContent = wanted > 0.5 ? 'Day match' : 'Night match';
+  }
+  let before = [-1, -1], from = null;
   foot.addEventListener('pointermove', e => {
     const at = place(e);
+    if (from && !e.target.closest('.bar')) turn(Math.min(120, Math.hypot(e.clientX - from[0], e.clientY - from[1])));
+    from = [e.clientX, e.clientY];
     touched = performance.now(); follow(at);
     if (Math.hypot((at[0] - before[0]) * foot.clientWidth, (at[1] - before[1]) * foot.clientHeight) > 26) { drop(at); before = at; }
   });
-  foot.addEventListener('pointerleave', () => { goal[1] = -1; });
+  foot.addEventListener('pointerleave', () => { goal[1] = -1; from = null; });
   foot.addEventListener('click', e => {
     if (e.target.closest('.bar') || still.matches) return;
     const at = place(e);
@@ -205,7 +220,10 @@ export async function paint(foot) {
     if (!still.matches) hour += ((idle ? wander[0] : goal[0]) - hour) * (1 - Math.exp(-dt * (idle ? 0.8 : 3)));
     for (let i = 2; i < wake.length; i += 3) wake[i] = Math.max(0, wake[i] - dt * 0.62);
     for (let i = 2; i < bursts.length; i += 3) bursts[i] += dt;
-    gl.uniform1f(at.hour, hour); gl.uniform3fv(at.wake, wake); gl.uniform3fv(at.bursts, bursts);
+    // Night comes by way of sunset, and morning by way of dawn
+    const between = still.matches ? 0 : 4 * night * (1 - night);
+    tide += ((wanted >= night ? 1 : 0) - tide) * (1 - Math.exp(-dt * 2));
+    gl.uniform1f(at.hour, hour + (tide - hour) * between); gl.uniform3fv(at.wake, wake); gl.uniform3fv(at.bursts, bursts);
     resize();
     gl.uniform1f(u('time'), still.matches ? 8 : now / 1000 % 1000); gl.uniform1f(u('night'), night); gl.uniform2f(u('pointer'), ...pointer);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -213,9 +231,8 @@ export async function paint(foot) {
   }
   button.hidden = false;
   button.addEventListener('click', () => {
-    wanted = 1 - wanted;
-    button.setAttribute('aria-pressed', String(Boolean(wanted)));
-    button.textContent = wanted ? 'Day match' : 'Night match';
+    wanted = wanted > 0.5 ? 0 : 1; way = wanted ? -1 : 1; rest = performance.now() + 1200;
+    label();
     if (still.matches) requestAnimationFrame(draw);
   });
   new IntersectionObserver(([entry]) => {

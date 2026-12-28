@@ -520,7 +520,7 @@ body:not(.choosing) #workoutGround:not(.shown),body:has(#stage:not([data-state=i
 #simulation :is(select,input){min-height:0;height:42px}
 #simulation select{background-color:white}
 #simulation p{grid-column:1/-1;padding:0;font-size:15px;color:var(--slate)}
-#startRow{display:flex;gap:8px;padding-top:8px;margin-top:-8px;background:linear-gradient(#fbf2e600,#fbf2e6 14px)}
+#startRow{display:flex;gap:8px;padding-top:8px;margin-top:-8px;background:linear-gradient(#fbf2e600,#fbf2e6 14px);box-shadow:0 38px #fbf2e6}
 #startRow button{min-height:50px;border-radius:99px;font:600 19px/1.1 var(--sans);padding:3px 20px 0}
 #startRow #go{flex:1 1 55%}
 #startRow #talk{flex:0 1 auto;font-size:16px;font-weight:500;background:#e3e2fb}
@@ -530,8 +530,15 @@ body:has(#stage[data-state=idle]):not(.choosing) .foot{display:none}
 /* What the commentators' desk has to say before a set, as a caption over the stadium */
 #stage[data-state=idle] #board{position:fixed;z-index:2;left:var(--edge);bottom:26px;max-width:min(46vw,560px);border:0;border-radius:18px;background:#16172bea;box-shadow:0 10px 30px #16172b50}
 #stage[data-state=idle] #words{padding:13px 20px 10px}
-/* After a set the card joins the page, under the result */
+/* After a set the card joins the page: under the result on a phone, beside it where there is room */
 #stage:not([data-state=idle])~#rail{position:relative;inset:auto;transform:none;max-height:none;width:min(100%,570px)}
+@media(min-width:960px) and (min-aspect-ratio:1/1){
+ #ground:has(#stage[data-state=done]){grid-template-columns:minmax(0,calc(max(310px,100dvh - 275px)*4/3 + 8px)) clamp(360px,34vw,430px);justify-content:center;gap:20px}
+ #stage[data-state=done]:has(#next:not([hidden]))~#rail #talk{display:none} /* the result has the same button */
+ #stage[data-state=done]~#rail{width:100%;max-height:calc(100dvh - 104px)}
+ #stage[data-state=done] #picture{height:calc(100dvh - 280px);min-height:200px}
+ [data-state=done] #picture:has(#simulator[hidden])::after{font-size:clamp(40px,5.4vw,96px)}
+}
 @media(max-width:700px),(max-aspect-ratio:1/1){
  #stage[data-state=idle] #board{top:116px;bottom:auto;right:var(--edge);max-width:none}
  #startRow button{min-height:42px;font-size:17px;padding-inline:14px}
