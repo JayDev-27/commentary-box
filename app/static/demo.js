@@ -1,4 +1,4 @@
-import { rigElbowAngle, rigChestHeight } from './reps.js';
+import { rigLungeFrame, rigElbowAngle, rigChestHeight } from './reps.js';
 // Sample lines for /?demo=1, so the page can be designed without a key or a camera.
 export function demoCues(target, exercise) {
   const lines = {
@@ -13,7 +13,9 @@ export function demoCues(target, exercise) {
 }
 
 // Measure the rendered elbows, independently of the camera overlay.
-export async function createPushupSimulator(canvas) {
+export async function createPushupSimulator(canvas, move = 'pushup') {
+  const lunge = move === 'lunge';
+  let phase = 0, steps = 0;
   const [T, { makeGround, makeRenderer }, { makeAthlete }, { MOVES }] = await Promise.all([
     import('three'), import('./ground.js'), import('./person.js'), import('./moves.js'),
   ]);
@@ -22,7 +24,7 @@ export async function createPushupSimulator(canvas) {
   renderer.setSize(1120, 840, false);
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 4/3, 0.1, 400);
   const ground = makeGround(renderer, scene, { crowd: 1, blades: 50000 });
-  const [start, radius, height] = MOVES.pushup.look;
+  const [start, radius, height] = MOVES[move].look;
   const focus = new T.Vector3(5, height, 3);
   const people = new Map();
   let athlete, frame, last, clock = 0, turn = start + .3, drag;
@@ -40,11 +42,22 @@ export async function createPushupSimulator(canvas) {
     const dt = Math.max(0, Math.min(.1, (now - last) / 1000));
     last = now;
     clock += dt;
-    athlete.speed = MOVES.pushup.seconds / options.seconds;
-    // The squat simulator's 52% dip already bends a push-up elbow to 94°.
-    const partial = options.depth === 'mixed' ? athlete.done % 2 : options.depth < 1;
-    athlete.depth = partial ? .32 : 1;
-    athlete.update(dt);
+    if (lunge) {
+      if (athlete.running) {
+        phase += dt / options.seconds;
+        if (phase >= 1) { phase -= 1; steps++; }
+      }
+      // A partial step reverses on the way down, before the full dip.
+      const short = options.depth === 'mixed' ? steps % 2 : options.depth < 1;
+      const t = short ? .29 * Math.sin(Math.PI * phase) : phase;
+      athlete.still(move, t, steps, dt);
+    } else {
+      athlete.speed = MOVES.pushup.seconds / options.seconds;
+      // The squat simulator's 52% dip already bends a push-up elbow to 94°.
+      const partial = options.depth === 'mixed' ? athlete.done % 2 : options.depth < 1;
+      athlete.depth = partial ? .32 : 1;
+      athlete.update(dt);
+    }
     camera.position.set(5 + Math.sin(turn)*radius, height + .36, 3 + Math.cos(turn)*radius);
     camera.lookAt(focus);
     ground.look(focus, camera.position);
@@ -54,6 +67,7 @@ export async function createPushupSimulator(canvas) {
   }
   return {
     canvas, options,
+    get lungeFrame() { return rigLungeFrame(athlete.pose); },
     get clearance() { return rigChestHeight(athlete.pose); },
     get elbow() { return rigElbowAngle(athlete.pose); },
     async show(who) {
@@ -64,12 +78,33 @@ export async function createPushupSimulator(canvas) {
       athlete.group.position.set(5,0,3);
       athlete.running = false;
       athlete.depth = 1;
-      athlete.still('pushup',0);
+      phase = steps = 0;
+      athlete.still(move,0);
       scene.add(athlete.group);
     },
     open() { cancelAnimationFrame(frame); last = performance.now(); draw(last); },
     close() { cancelAnimationFrame(frame); },
-    begin() { athlete.depth = 1; athlete.still('pushup', 0); athlete.done = 0; athlete.running = true; },
+    begin() { phase = steps = 0; athlete.depth = 1; athlete.still(move, 0); athlete.done = 0; athlete.running = true; },
     halt() { athlete.running = false; },
   };
+}
+
+
+// Use the same Hindi recordings and speaker assignments as the live set.
+export async function loadLungeClips(context) {
+  const folder = '/static/lunges/';
+  const response = await fetch(folder + 'hi.json');
+  if (!response.ok) throw new Error('Lunge commentary unavailable');
+  const tracks = await response.json();
+  return Promise.all(tracks.map(async track => {
+    const audio = await fetch(folder + track.name + '.mp3');
+    if (!audio.ok) throw new Error('Missing lunge clip');
+    return { ...track, clip: await context.decodeAudioData(await audio.arrayBuffer()) };
+  }));
+}
+
+export function lungeCues(tracks, target) {
+  const ids = { start: 'start', first: 'rep_1', halfway: 'rep_' + Math.ceil(target / 2),
+    last: 'rep_' + (target - 1), finish: 'rep_' + target };
+  return tracks.map(track => ({ ...track, id: ids[track.name] }));
 }

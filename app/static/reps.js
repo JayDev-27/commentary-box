@@ -98,6 +98,7 @@ const RIG = { up: 155, depth: 100, chest: 0.5 }; // for the athlete's own joints
 export const EXERCISES = {
   squats: { one: 'squat', many: 'squats', joint: 'knees', down: DOWN },
   pushups: { one: 'push-up', many: 'push-ups', joint: 'elbows', down: PUSH_DEPTH },
+  lunges: { one: 'lunge', many: 'lunges', joint: 'knees', down: 110 },
 };
 const visible = p => p && (p.visibility ?? 1) >= MIN_VISIBILITY &&
   [p.x, p.y, p.z].every(Number.isFinite);
@@ -192,4 +193,75 @@ export function rigChestHeight({ bones, joints }) {
     joints.knees[i].hip, joints.knees[i].ankle, 1
   ));
   return heights.includes(null) ? null : Math.max(...heights);
+}
+
+// One stepping lunge starts and ends with straight legs and feet together.
+// Use leg lengths for scale. World landmarks use downward-positive y.
+export function lungeFrame(points) {
+  const angles = kneeAngles(points);
+  const legs = LEGS.map(ids => ids.map(i => points?.[i]));
+  const missing = { angles, valid: false, hint: 'Show both legs and feet from a slight side angle.' };
+  if (!legs.flat().every(visible) || !angles.every(Number.isFinite)) return missing;
+  const length = legs.reduce((sum,[h,k,a]) => sum + distance(h,k) + distance(k,a), 0) / 2;
+  if (length < .2) return missing;
+  const [[lh,lk,la],[rh,rk,ra]] = legs;
+  const spread = Math.hypot(la.x-ra.x, la.z-ra.z) / length;
+  const floor = Math.max(la.y,ra.y);
+  const front = lk.y <= rk.y ? 0 : 1;
+  const rear = legs[1-front][1];
+  const upright = spread < .46 && Math.min(...angles) >= 150;
+  const split = spread >= .52 && Math.abs(lk.y-rk.y) >= .10 * length;
+  const deep = split && angles[front] <= 110 && angles[1-front] <= 115 &&
+    floor - rear.y <= .32 * length && floor - (lh.y+rh.y)/2 <= .8 * length;
+  return { valid:true, angles, front, upright, split, deep, hint:'' };
+}
+
+export function rigLungeFrame(pose) {
+  const points = [];
+  pose.joints.knees.forEach(({hip,knee,ankle},side) => {
+    [hip,knee,ankle].forEach(({x,y,z},i) => { points[LEGS[side][i]] = {x,y:-y,z}; });
+  });
+  return lungeFrame(points);
+}
+
+export class LungeCounter {
+  constructor() {
+    this.count = 0;
+    this.squats = []; // shared replay format
+    this.resetMotion();
+  }
+  resetMotion() {
+    this.ready = false;
+    this.start = this.lastSeen = this.side = this.bottom = null;
+    this.deep = false;
+    this.lowest = 180;
+  }
+  update(frame, now) {
+    if (this.lastSeen !== null && now - this.lastSeen > 350) this.resetMotion();
+    if (!frame?.valid) return null;
+    this.lastSeen = now;
+    if (frame.upright) {
+      const attempted = this.side !== null && now - this.start >= MIN_REP_MS && this.lowest <= PARTIAL;
+      const counted = this.deep;
+      if (attempted) this.squats.push({ angle:this.lowest, seconds:(now-this.start)/1000, counted });
+      this.resetMotion();
+      this.ready = true;
+      this.lastSeen = now;
+      if (!attempted) return null;
+      if (!counted) return 'shallow';
+      this.count++;
+      return 'rep';
+    }
+    if (!this.ready) return null;
+    this.start ??= now;
+    if (!frame.split) { this.bottom = null; return null; }
+    this.side ??= frame.front;
+    if (frame.front !== this.side) { this.resetMotion(); return null; }
+    this.lowest = Math.min(this.lowest, frame.angles[this.side]);
+    if (frame.deep) {
+      this.bottom ??= now;
+      if (now - this.bottom >= 65) this.deep = true;
+    } else this.bottom = null;
+    return null;
+  }
 }

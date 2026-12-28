@@ -18,8 +18,9 @@
 <body class="choosing">
 <script>
 const workout = new URLSearchParams(location.search).get('workout');
+if (workout === 'lunge') document.body.classList.add('lunge');
 if (workout === 'pushup') document.body.classList.add('pushup');
-if (['squat','pushup'].includes(workout) || location.hash.length > 1)
+if (['squat','pushup','lunge'].includes(workout) || location.hash.length > 1)
   document.body.classList.remove('choosing');
 </script>
 <nav class="nav" aria-label="Main"></nav>

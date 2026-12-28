@@ -6,6 +6,7 @@ import { DOWN, PARTIAL, ARMS, PUSH_DEPTH } from './reps.js';
 
 const $ = id => document.getElementById(id);
 
+export const lunge = document.body.classList.contains('lunge');
 export const pushup = document.body.classList.contains('pushup');
 export const controls = {
   pause: $('pauseSet'), stop: $('stopSet'), mute: $('mute'),
@@ -103,7 +104,7 @@ export function arenaTools(options) {
 let arenaView;
 function openArenaView() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const [move, turn, me] = pushup ? ['pushup', -1.45, 'man'] : ['squat', 1.25, 'woman'];
+  const [move, turn, me] = lunge ? ['lunge', 1.25, 'man'] : pushup ? ['pushup', -1.45, 'man'] : ['squat', 1.25, 'woman'];
   const who = ['woman', 'man'];
   const lost = () => { $('workoutGround')?.remove(); arenaView = Promise.resolve(null); }; // the photo stays
   arenaView = workoutGround([who.map(name => [move, name, '', turn])], calm, lost).then(view => ({
@@ -120,6 +121,11 @@ if (!document.body.classList.contains('choosing')) openArenaView();
 export function setup({ languages, targets }) {
   controls.language.replaceChildren(...languageOptions(languages));
   controls.count.replaceChildren(...targets.map(n => new Option(n, n)));
+  if (lunge) {
+    document.querySelectorAll('[data-exercise]').forEach(el => el.textContent = 'Lunges');
+    $('muscles').textContent = 'Legs & balance';
+    $('note').textContent = 'Show both feet from a slight side angle. Step out, lower and return to standing. Each leg counts as one rep.';
+  }
   if (pushup) {
     document.querySelectorAll('[data-exercise]').forEach(el => el.textContent = 'Push-ups');
     $('muscles').textContent = 'Chest, shoulders & arms';
@@ -364,17 +370,17 @@ export function chooseWorkout() {
   let page = 0, stadium, picked;
   const index = n => (n + pairs.length) % pairs.length;
   function destination(move, who) {
-    if (!['squat','pushup'].includes(move)) return '/movements?move=' + move + '&who=' + who;
+    if (!['squat','pushup','lunge'].includes(move)) return '/movements?move=' + move + '&who=' + who;
     const set = new URL(location.href);
     set.searchParams.set('workout', move);
-    if (move === 'pushup') set.pathname = '/arena';
+    if (move !== 'squat') set.pathname = '/arena';
     return set.pathname + set.search;
   }
   function show() {
     lineup.innerHTML = pairs[page].map(([move, who, title]) => `
       <a class="workout" href="${destination(move, who)}">
         <img src="/static/people/${move}.webp" alt="">
-        <strong>${title}</strong><span>${page === 0 ? 'Start set' : '3D preview'} →</span>
+        <strong>${title}</strong><span>${['squat','pushup','lunge'].includes(move) ? 'Start set' : '3D preview'} →</span>
       </a>`).join('');
     $('pairIndex').innerHTML = pairs.map((_, i) => `<i class="${i === page ? 'active' : ''}"></i>`).join('');
     menu.classList.remove('moving');
@@ -438,13 +444,17 @@ export function chooseWorkout() {
     if (demoMode || !options) return;
     tools = cardTools(panel, {
       ids: ['coach', 'my-voice-box', ...options.calls ? ['call-box'] : [], 'diary', 'plan'], setTarget, opening: () => { stopSample(); stopPreview(); },
-      now: () => picked && { exercise: exerciseOf(pickedMove()), language: language.value },
+      now: () => picked && { exercise: (pickedMove() === 'lunge' ? 'lunges' : exerciseOf(pickedMove())), language: language.value },
     });
   });
   // The coach's set for today, which may be the other exercise.
   addEventListener('todays-set', async ({ detail: day }) => {
     tools.close();
-    const other = exerciseOf(pickedMove()) !== day.exercise;
+    if (pickedMove() === 'lunge') {
+      location.assign('/arena?workout=' + (day.exercise === 'pushups' ? 'pushup' : 'squat') + '&reps=' + day.reps);
+      return;
+    }
+    const other = (pickedMove() === 'lunge' ? 'lunges' : exerciseOf(pickedMove())) !== day.exercise;
     if (other) {
       const spoken = language.value;
       closeSetup();
@@ -458,7 +468,7 @@ export function chooseWorkout() {
   function updateLink() {
     if (!picked) return;
     const url = new URL(picked.href);
-    url.searchParams.set(page ? 'who' : 'player', player.value);
+    url.searchParams.set(!pickedMove() ? 'who' : 'player', player.value);
     if (!reps.parentElement.hidden) url.searchParams.set('reps', reps.value);
     if (!language.parentElement.hidden) url.searchParams.set('lang', language.value);
     proceed.href = url.href;
@@ -476,7 +486,7 @@ export function chooseWorkout() {
   window.addEventListener('pagehide', stopPreview);
   $('pitchChoices').addEventListener('click', async event => {
     // Me can already be selected when the setup opens.
-    if (event.target.value !== 'me' || demoMode || page || preview.srcObject) return;
+    if (event.target.value !== 'me' || demoMode || !pickedMove() || preview.srcObject) return;
     const request = ++previewRequest;
     previewBox.hidden = false;
     $('previewStatus').textContent = 'Waiting for camera permission…';
@@ -529,33 +539,34 @@ export function chooseWorkout() {
     const side = [...lineup.children].indexOf(link);
     const [move, who, title] = pairs[page][side];
     picked = link;
+    const previewOnly = !pickedMove();
     stadium?.select(page * 2 + side);
     menu.classList.add('focused');
     $('pickedTitle').textContent = title;
     player.replaceChildren(new Option('3D man', 'man'), new Option('3D woman', 'woman'));
-    if (!page) player.prepend(new Option(demoMode ? 'Demo' : 'Me, on camera', 'me'));
-    player.value = page ? who : 'me';
+    if (!previewOnly) player.prepend(new Option(demoMode ? 'Demo' : 'Me, on camera', 'me'));
+    player.value  = previewOnly ? who : 'me';
     const number = page * 2 + side;
     $('pickedIndex').textContent = '0' + (number + 1) + ' / 06';
     $('pickedMuscles').textContent = ['Thighs & glutes', 'Chest, shoulders & arms', 'Legs & balance',
       'Full body & cardio', 'Back & arms', 'Calves & cardio'][number];
     $('meLabel').textContent = demoMode ? 'Demo' : 'Me';
     for (const radio of $('pitchChoices').querySelectorAll('input')) {
-      radio.parentElement.hidden = !!page && radio.value === 'me';
+      radio.parentElement.hidden = previewOnly && radio.value === 'me';
       radio.checked = radio.value === player.value;
     }
     $('cameraTips').open = false;
-    $('cameraTips').hidden = !!page || demoMode;
-    $('framingTip').textContent = move === 'squat' ? 'Stand side-on with your whole body in view, including your feet.' :
+    $('cameraTips').hidden = previewOnly || demoMode;
+    $('framingTip').textContent = move === 'lunge' ? 'Show both feet. Step out and return to standing. Each leg counts once.' : move === 'squat' ? 'Stand side-on with your whole body in view, including your feet.' :
       'Place the camera side-on. Keep your hands and feet in view and start with straight arms.';
     language.parentElement.hidden = reps.parentElement.hidden = true;
     $('setupTools').hidden = true;
-    proceed.textContent = page ? 'Open 3D preview →' : 'Enter the Arena →';
+    proceed.textContent  = previewOnly ? 'Open 3D preview →' : 'Enter the Arena →';
     updateLink();
     panel.hidden = false;
     panel.scrollTop = 0;
     $('backToPairs').focus({ preventScroll: true });
-    if (page) return;
+    if (previewOnly) return;
     const options = await config;
     if (!options || picked !== link) return;
     reps.replaceChildren(...options.targets.map(n => new Option(n, n)));

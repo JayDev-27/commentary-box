@@ -526,3 +526,4 @@ body:has(#stage[data-state=idle]):not(.choosing) .foot{display:none}
  #startRow button{min-height:42px;font-size:17px;padding-inline:14px}
 }
 @media(prefers-reduced-motion:reduce){#workoutGround{transition:none}}
+body.lunge #stage:is([data-state=playing],[data-state=loading]) #score:after{content:"LUNGES"}
