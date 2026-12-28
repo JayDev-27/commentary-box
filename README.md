@@ -71,6 +71,8 @@ Your video stays on your device. These are sent to Sarvam: your goal, the change
 
 Your voice recording stays in your browser tab until you close the tab or remove it. We do not store it, and we do not save it as a voice at Sarvam.
 
+To share the day's sets out fairly, the server counts them per visitor under a scrambled form of your internet address, and forgets it after two days.
+
 ## Setup
 
 You need Python 3.9 or later and a [Sarvam API key](https://indus.sarvam.ai/key-management).
@@ -93,13 +95,13 @@ Then start the app and open http://localhost:8000:
 .venv/bin/uvicorn app.main:app --reload
 ```
 
-No key or camera? Open http://localhost:8000/arena?demo=1 for a pretend set with sample lines and only the countdown beeps.
+No key or camera? Open http://localhost:8000/arena?demo=1 for a pretend set with recorded commentary.
 
 ## Put it online
 
 [render.yaml](render.yaml) sets up a free [Render](https://render.com) web service and a small store for the daily count. In Render, choose New, then Blueprint, pick this repository and paste a Sarvam key when asked.
 
-Every visitor shares one daily limit, which resets at midnight IST: 50 sets, 100 spoken commands, 50 interviews, 50 match reports, 30 workout plans, 100 diary notes, 50 umpire reviews, 20 sets in your own voice, 60 voice recordings followed live, 60 plans or changes from the coach and 10 live calls. Change it with `DAILY_SETS`, `DAILY_COMMANDS`, `DAILY_INTERVIEWS`, `DAILY_REPORTS`, `DAILY_PLANS`, `DAILY_NOTES`, `DAILY_REVIEWS`, `DAILY_VOICES`, `DAILY_READINGS`, `DAILY_WEEKS` and `DAILY_CALLS`. A free server sleeps after 15 idle minutes and takes about a minute to wake. During the hackathon [awake.yml](.github/workflows/awake.yml) visits ours every few minutes to prevent that; in a copy of this repository it does nothing.
+Every visitor shares one daily limit, which resets at midnight IST: 200 sets (at most 40 for one visitor), 100 spoken commands, 50 interviews, 50 match reports, 30 workout plans, 100 diary notes, 50 umpire reviews, 20 sets in your own voice, 60 voice recordings followed live, 60 plans or changes from the coach and 10 live calls. Change it with `DAILY_SETS`, `DAILY_COMMANDS`, `DAILY_INTERVIEWS`, `DAILY_REPORTS`, `DAILY_PLANS`, `DAILY_NOTES`, `DAILY_REVIEWS`, `DAILY_VOICES`, `DAILY_READINGS`, `DAILY_WEEKS` and `DAILY_CALLS`. A turn that Sarvam could not answer is given back. When there is no live commentary, for this or any other reason, the set still runs with calls recorded in all eleven languages. A free server sleeps after 15 idle minutes and takes about a minute to wake. During the hackathon [awake.yml](.github/workflows/awake.yml) wakes ours if it stopped, and [awake.py](app/awake.py) then keeps it up; in a copy of this repository it does nothing.
 
 ## Tests
 
@@ -137,6 +139,8 @@ GitHub runs both on every push to `main`.
 | [app/sarvam.py](app/sarvam.py) | Every call to Sarvam |
 | [app/coach.py](app/coach.py) | The team coach: its instructions, and the checks on every plan |
 | [app/limits.py](app/limits.py) | The daily limits |
+| [app/awake.py](app/awake.py) | Keeps the free server awake during the hackathon |
+| [scripts/record_calls.py](scripts/record_calls.py) | Records the numbers and spare lines in every language, with Bulbul |
 | [scripts/dub.py](scripts/dub.py) | Dubs a video into another language with Sarvam's Dubbing API |
 | [app/static/](app/static) | The pages, the 3D and the counting, in plain JavaScript with no build step |
 | [tests/](tests) | Tests for the server, the rep counters and following a reading |

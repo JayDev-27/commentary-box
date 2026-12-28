@@ -6,11 +6,19 @@
 <meta name="theme-color" content="#b9c5f6">
 <meta name="description" content="Exercise in front of your camera and hear it called live, like cricket, in ten Indian languages and English. Built with Sarvam AI.">
 <title>Commentary Box: your workout, called live like cricket</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Commentary Box: your workout, called live like cricket">
+<meta property="og:description" content="Exercise in front of your camera and hear it called live, like cricket, in ten Indian languages and English. Built with Sarvam AI.">
+<meta property="og:url" content="https://commentary-box-uvpy.onrender.com/">
+<meta property="og:image" content="https://commentary-box-uvpy.onrender.com/static/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/static/mark.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- A script's letters download only when they are used. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&family=Tiro+Bangla&family=Noto+Serif+Gujarati:wght@400&family=Tiro+Kannada&family=Tiro+Gurmukhi&family=Tiro+Tamil&family=Tiro+Telugu&family=Noto+Serif+Malayalam:wght@400&family=Noto+Serif+Oriya:wght@400&family=Anek+Latin:wght@400..700&family=Anek+Devanagari:wght@400..700&family=Anek+Bangla:wght@400..700&family=Anek+Gujarati:wght@400..700&family=Anek+Kannada:wght@400..700&family=Anek+Gurmukhi:wght@400..700&family=Anek+Tamil:wght@400..700&family=Anek+Telugu:wght@400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&family=Tiro+Bangla&family=Noto+Serif+Gujarati:wght@400&family=Tiro+Kannada&family=Tiro+Gurmukhi&family=Tiro+Tamil&family=Tiro+Telugu&family=Noto+Serif+Malayalam:wght@400&family=Noto+Serif+Oriya:wght@400&family=Anek+Latin:wght@400..700&family=Anek+Devanagari:wght@400..700&family=Anek+Bangla:wght@400..700&family=Anek+Gujarati:wght@400..700&family=Anek+Kannada:wght@400..700&family=Anek+Gurmukhi:wght@400..700&family=Anek+Tamil:wght@400..700&family=Anek+Telugu:wght@400..700&family=Anek+Malayalam:wght@400..700&family=Anek+Odia:wght@400..700&display=swap">
 <link rel="stylesheet" href="/static/site.css">
 <link rel="stylesheet" href="/static/home.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
@@ -18,6 +26,7 @@
 <body>
 <nav class="nav" aria-label="Main"></nav>
 <div id="film" aria-hidden="true">
+  <picture><source media="(max-aspect-ratio:1/1)" srcset="/static/dawn-tall.webp"><img id="still" src="/static/dawn.webp" alt="" fetchpriority="high"></picture>
   <canvas id="scene"></canvas>
   <div id="mist"></div>
   <svg id="trace"><path class="bones"/><path class="bend"/><g class="joints"></g><text></text></svg>
@@ -27,7 +36,7 @@
 <main id="journey">
   <section class="hero" data-key="box">
     <h1>Every rep deserves a commentator.</h1>
-    <p>Keep your New Year resolution. A coach plans your week, your camera counts them, and the box calls them live, like cricket, in your language.</p>
+    <p>Keep your New Year resolution. A coach plans your week, your camera counts your reps, and the box calls them live, like cricket, in your language.</p>
     <div class="actions">
       <a class="pill" href="/arena">Enter the arena</a>
       <button class="pill light" id="watch" type="button">Watch the demo</button>

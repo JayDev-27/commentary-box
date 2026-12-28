@@ -6,6 +6,14 @@
 <meta name="theme-color" content="#dfe4fb">
 <meta name="description" content="Do a set in front of your camera, or watch a 3D athlete do one, and hear it called live.">
 <title>Arena: Commentary Box</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Arena: Commentary Box">
+<meta property="og:description" content="Do a set in front of your camera, or watch a 3D athlete do one, and hear it called live.">
+<meta property="og:url" content="https://commentary-box-uvpy.onrender.com/arena">
+<meta property="og:image" content="https://commentary-box-uvpy.onrender.com/static/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/static/mark.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,14 +42,16 @@ if (document.body.dataset.move || location.hash.length > 1) document.body.classL
     <div class="sunBreak" aria-hidden="true"><svg viewBox="0 0 56 28"><path fill="currentColor" d="M14 27a14 14 0 0 1 28 0Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M1 26h9m36 0h9M4 16l8 3m32 0 8-3M10 8l6 6m24 0 6-6M18 3l4 8m12 0 4-8M28 0v9"/></svg></div>
     <fieldset><legend>Who’s on the pitch?</legend><select id="pickedPlayer" hidden aria-label="Player"></select>
       <div id="pitchChoices" class="setupChoices">
-        <label><input type="radio" name="pitchChoice" value="me"><svg viewBox="0 0 36 28" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="22" height="20" rx="3"/><path d="M24 11l10-6v18l-10-6Z"/></svg><span id="meLabel">Me</span></label>
-        <label><input type="radio" name="pitchChoice" value="man"><img src="/static/people/man-face.jpg" alt="">Male</label>
-        <label><input type="radio" name="pitchChoice" value="woman"><img src="/static/people/woman-face.jpg" alt="">Female</label>
+        <label><input type="radio" name="pitchChoice" value="me"><svg viewBox="0 0 36 28" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="22" height="20" rx="3"/><path d="M24 11l10-6v18l-10-6Z"/></svg><span id="meLabel">My camera</span></label>
+        <label><input type="radio" name="pitchChoice" value="man"><img src="/static/people/man-face.jpg" alt="">Watch him</label>
+        <label><input type="radio" name="pitchChoice" value="woman"><img src="/static/people/woman-face.jpg" alt="">Watch her</label>
       </div>
+      <p class="noCamera">No camera? Watch our 3D athlete instead.</p>
     </fieldset>
     <div id="previewBox" hidden>
       <video id="setupCamera" playsinline muted hidden aria-label="Your camera preview"></video>
       <span id="previewStatus" role="status"></span>
+      <button type="button" id="watchInstead" hidden>Watch our athlete instead</button>
       <button type="button" id="closePreview" aria-label="Close camera preview">×</button>
     </div>
     <div class="voiceChoice" hidden><label for="pickedLanguage">Commentary language</label><select id="pickedLanguage"></select>
@@ -84,6 +94,7 @@ if (document.body.dataset.move || location.hash.length > 1) document.body.classL
         <div id="words">
           <p id="line" aria-live="polite"></p>
           <p id="hint" role="status"></p>
+          <button id="next" type="button" hidden></button>
         </div>
         <ol id="balls" aria-hidden="true"></ol>
         <p id="remaining"></p>
@@ -97,10 +108,11 @@ if (document.body.dataset.move || location.hash.length > 1) document.body.classL
         <fieldset id="players">
           <legend>Who’s on the pitch?</legend>
           <div id="arenaChoices" class="setupChoices">
-            <label><input type="radio" name="who" value="me" checked><svg viewBox="0 0 36 28" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="22" height="20" rx="3"/><path d="M24 11l10-6v18l-10-6Z"/></svg>Me</label>
-            <label><input type="radio" name="who" value="man"><img src="/static/people/man-face.jpg" alt="">Male</label>
-            <label><input type="radio" name="who" value="woman"><img src="/static/people/woman-face.jpg" alt="">Female</label>
+            <label><input type="radio" name="who" value="me" checked><svg viewBox="0 0 36 28" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="22" height="20" rx="3"/><path d="M24 11l10-6v18l-10-6Z"/></svg>My camera</label>
+            <label><input type="radio" name="who" value="man"><img src="/static/people/man-face.jpg" alt="">Watch him</label>
+            <label><input type="radio" name="who" value="woman"><img src="/static/people/woman-face.jpg" alt="">Watch her</label>
           </div>
+          <p class="noCamera">No camera? Watch our 3D athlete instead.</p>
         </fieldset>
         <select id="player" hidden aria-label="Player">
           <option value="me">Me, on camera</option>

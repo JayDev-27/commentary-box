@@ -13,7 +13,7 @@ services:
       - key: SARVAM_VOICE_AGENTS_KEY
         sync: false # optional, for the live call
       - key: DAILY_SETS
-        value: "50"
+        value: "200"
       - key: DAILY_COMMANDS
         value: "100"
       - key: REDIS_URL

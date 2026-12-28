@@ -4,6 +4,9 @@ body{background:var(--dawn) fixed}
 #film>*{position:absolute;inset:0;width:100%;height:100%}
 #scene{opacity:0;transition:opacity 1.6s}
 .ready #scene{opacity:1}
+/* The first view as a photo, until the 3D is ready to take over */
+#still{width:100%;height:100%;object-fit:cover}
+.ready #still{visibility:hidden;transition:visibility 0s 1.6s}
 /* Morning mist behind the words keeps them readable over anything */
 #mist{opacity:var(--mist,0);background:radial-gradient(86% 96% at var(--from,0%) 52%,#f4f3fef2 0,#f1f0fdd4 36%,#eeeefc00 70%)}
 #mist[data-from=low]{background:linear-gradient(#eeeefc00 34%,#f3f2fde8 62%,#f4f3fef7)}
@@ -72,9 +75,10 @@ main{position:relative;z-index:1}
 .flat .last{color:inherit;background:none}
 .flat .last .pill.light{background:var(--ink)}
 /* No 3D: the words on the dawn sky */
-.flat #film{display:none}
+.flat #film{position:absolute;height:100svh;mask:linear-gradient(#000 70%,#0000)}
+.flat #film>:not(picture){display:none}
 .flat .travel{display:none}
 .flat .step{justify-content:center}
 .flat .step.right>div{margin-left:0}
 .flat .step,.flat #moves .step,.flat #stack article{min-height:auto;padding-block:9svh}
-.flat .reading,.flat #listen{display:none}
+.flat .reading{display:none}

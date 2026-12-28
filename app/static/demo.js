@@ -1,15 +1,8 @@
 import { rigElbowAngle, rigChestHeight } from './reps.js';
-// Sample lines for /?demo=1, so the page can be designed without a key or a camera.
-export function demoCues(target, exercise) {
-  const lines = {
-    start: 'और खिलाड़ी मैदान पर! पूरा स्टेडियम खड़ा है!',
-    rep_1: 'खाता खुल गया! क्या शुरुआत है!',
-    [`rep_${Math.floor(target / 2)}`]: 'आधा सफर पूरा! भीड़ झूम रही है!',
-    [`rep_${Math.floor(target * 3 / 4)}`]: (['pushups', 'pullups'].includes(exercise) ? 'बाज़ू' : 'पैर') + ' जल रहे हैं, लेकिन हौसला बुलंद है!',
-    [`rep_${target - 1}`]: 'बस एक और! सांसें थम गई हैं!',
-    [`rep_${target}`]: 'और ये लगा छक्का! सेट पूरा!',
-  };
-  return Object.entries(lines).map(([id, text]) => ({ id, text }));
+// The recorded lines in static/calls, each put on its rep. For /?demo=1 and for when Sarvam cannot be reached.
+export function spareCues({ start, first, halfway, last, finish, shallow, idle }, target) {
+  const calls = { start, rep_1: first, [`rep_${Math.floor(target / 2)}`]: halfway, [`rep_${target - 1}`]: last, [`rep_${target}`]: finish, shallow, idle };
+  return Object.entries(calls).map(([id, line]) => ({ id, ...line }));
 }
 
 // The angle to film each exercise from, and how far round it the player may drag the picture.

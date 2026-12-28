@@ -12,7 +12,7 @@ from sarvam_managed_agents import APIConnectionError, NotFoundError, RateLimitEr
 from sarvamai.core.api_error import ApiError
 from starlette.websockets import WebSocketDisconnect
 
-from app import coach, limits, main
+from app import awake, coach, limits, main
 from app.sarvam import FAST, HER_VOICES, LANGUAGES, LIMITS, MAX_TARGET, MIN_TARGET, TARGETS, VOICE_AGENTS, mixes_scripts, plan_cues, what_stands_out
 
 
@@ -472,6 +472,13 @@ def test_report_mentions_a_record_only_when_it_is_one(api, best, record):
     assert ("personal record" in fake.chat_call["messages"][1]["content"]) is record
 
 
+def test_report_on_an_athlete_does_not_claim_the_set(api):
+    fake = FakeSarvam()
+    report(api(fake), watched=True, best=8)
+    system, facts = (message["content"] for message in fake.chat_call["messages"])
+    assert "watched" in system and "watched a 3D athlete finish 10 squats" in facts and "record" not in facts
+
+
 @pytest.mark.parametrize("change", [{"friend": "fr-FR"}, {"language": "fr-FR"}, {"target": 31}])
 def test_report_rejects_bad_input(api, change):
     assert report(api(FakeSarvam()), **change).status_code == 422
@@ -674,6 +681,24 @@ def test_daily_limit_stops_calls_to_sarvam(api, monkeypatch):
     assert [ask(client).status_code for _ in range(4)] == [200, 200, 429, 429]
     assert len(fake.spoken) == 2 * 9
     assert say(client).status_code == 200  # commands are counted separately
+
+
+def test_one_visitor_cannot_use_up_the_day(api, monkeypatch):
+    monkeypatch.setitem(limits.EACH, "sets", 2)
+    client = api(FakeSarvam())
+    def sets(visitor):
+        body = {"language": "hi-IN", "target": 10}
+        return client.post("/api/set", json=body, headers={"x-forwarded-for": f"{visitor}, 10.0.0.1"}).status_code
+    assert [sets("1.1.1.1") for _ in range(3)] == [200, 200, 429]
+    assert sets("2.2.2.2") == 200
+    assert not any("1.1.1.1" in key for key in limits.local)  # addresses are never stored
+
+
+def test_a_set_sarvam_did_not_make_is_not_counted(api, monkeypatch):
+    monkeypatch.setenv("DAILY_SETS", "1")
+    assert ask(api(FakeSarvam(error=httpx.ReadTimeout("slow")))).status_code == 504
+    assert ask(api(FakeSarvam(error=ApiError(status_code=402)))).status_code == 503
+    assert ask(api(FakeSarvam())).status_code == 200
 
 
 def test_limit_resets_the_next_day(monkeypatch):
@@ -957,3 +982,34 @@ def test_a_plan_can_be_read_for_push_ups(api):
         "/api/plan", data={"language": "hi-IN", "exercise": "pushups"}, files={"plan": ("p.png", PNG, "image/png")}
     )
     assert response.status_code == 200 and "squat" not in fake.plan_call["schema"]
+
+
+def test_a_wrong_address_shows_a_page_to_people_and_a_message_to_scripts():
+    client = TestClient(main.app)
+    page = client.get("/nowhere", headers={"accept": "text/html"})
+    assert page.status_code == 404 and "out of the ground" in page.text
+    assert client.get("/api/nowhere", headers={"accept": "text/html"}).json() == {"detail": "Not Found"}
+    assert client.get("/static/nowhere.js").json() == {"detail": "Not Found"}
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_has_recorded_calls(language):
+    pack = json.loads((main.STATIC / "calls" / f"{language.split('-')[0]}.json").read_text())
+    assert len(pack["numbers"]) == MAX_TARGET - 1
+    assert set(pack["lines"]) == {"start", "first", "halfway", "last", "finish", "shallow", "idle"}
+    for call in [*pack["lines"].values(), *pack["numbers"]]:
+        assert call["by"] in ("man", "woman") and call["text"] and len(base64.b64decode(call["audio"])) > 1000
+
+
+def test_the_server_visits_itself_only_on_render(monkeypatch):
+    visited = []
+
+    async def visit(address):
+        visited.append(address)
+
+    monkeypatch.setattr(awake, "visit", visit)
+    for address in ("", "https://example.onrender.com"):
+        monkeypatch.setenv("RENDER_EXTERNAL_URL", address)
+        with TestClient(main.app) as client:
+            client.get("/api/config")
+    assert visited == ["https://example.onrender.com"]

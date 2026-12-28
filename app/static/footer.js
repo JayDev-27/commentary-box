@@ -211,6 +211,7 @@ export async function paint(foot) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (seen && !still.matches) requestAnimationFrame(draw);
   }
+  button.hidden = false;
   button.addEventListener('click', () => {
     wanted = 1 - wanted;
     button.setAttribute('aria-pressed', String(Boolean(wanted)));

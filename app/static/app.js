@@ -14,6 +14,8 @@ import { mouthShapes } from './lips.js';
 const IDLE_MS = 7000;
 const NUDGE_GAP_MS = 10000; // never nag more often than this
 const SPEECH_MS = 8000; // longest recording
+const CUES_MS = 25000; // longest wait for commentary before the recorded calls take over
+const VOICE_CUES_MS = 60000; // copying a voice takes longer
 const VOICE_MS = 20000; // longest recording of the player's voice; it normally stops itself
 const exercise = exerciseOf(ui.move);
 const { many } = EXERCISES[exercise];
@@ -25,6 +27,7 @@ const BEST_KEY = bestKey(exercise);
 // The workout picker opens some of our sections inside its card, and no set is played there.
 const PICKING = document.body.classList.contains('choosing');
 const DEMO = new URLSearchParams(location.search).has('demo');
+const NO_3D = "This browser can't show 3D. Use your camera instead.";
 
 const speaker = new AudioContext();
 const output = speaker.createGain();
@@ -71,13 +74,17 @@ function decode(audio) {
 function call(id) {
   const cue = game.cues.get(id);
   if (cue) say(id, cue.text, cue.clip, cue.by);
+  return Boolean(cue);
 }
 
 // by: 'man' or 'woman' at the desk, or 'me' in the player's own voice.
 function say(id, text, clip, by = 'man') {
   ui.showLine(text, id);
   silence();
-  if (!clip) return;
+  if (clip) play(clip, by);
+}
+
+function play(clip, by) {
   playing = speaker.createBufferSource();
   playing.buffer = clip;
   playing.connect(output);
@@ -87,6 +94,34 @@ function say(id, text, clip, by = 'man') {
   const began = speaker.currentTime + (speaker.outputLatency || 0), shape = mouthShapes(clip);
   ui.setTalkingHeads(true, by, () => shape(speaker.currentTime - began));
   clipPlaying.finished.then(() => { if (playing === clipPlaying) ui.setTalkingHeads(false); });
+}
+
+// Reps without a line of their own are counted aloud. If somebody is just finishing a line, the number waits for them.
+async function countAloud(rep) {
+  const session = game, number = session.numbers?.[rep - 1], now = performance.now();
+  if (!number) return;
+  if (playing && !playing.over) await playing.finished;
+  if (game === session && session.reps === rep && !session.paused && performance.now() - now < 900) play(number.clip, number.by);
+}
+
+// Calls recorded with Bulbul for every language: the numbers, and lines for when Sarvam cannot be reached.
+const recorded = {};
+function recordedCalls(spoken) {
+  return recorded[spoken] ??= fetch(`/static/calls/${spoken.split('-')[0]}.json`)
+    .then(res => { if (!res.ok) throw new Error('No recorded calls'); return res.json(); })
+    .catch(error => { delete recorded[spoken]; throw error; });
+}
+
+async function recordedCues(target) {
+  const { lines } = await recordedCalls(language.value);
+  const { spareCues } = await import('./demo.js');
+  return Promise.all(spareCues(lines, target).map(async cue => ({ ...cue, clip: await decode(cue.audio) })));
+}
+
+async function recordedNumbers(target) {
+  if (many === 'rope jumps' || many === 'running steps') return []; // too quick to count aloud
+  const { numbers } = await recordedCalls(language.value);
+  return Promise.all(numbers.slice(0, target - 1).map(async ({ by, audio }) => ({ by, clip: await decode(audio) })));
 }
 
 // In the player's own voice if they recorded it, or the usual one if that does not work out.
@@ -116,14 +151,32 @@ async function askForSet(set) {
   });
 }
 
-async function loadCues(target) {
+// Written and voiced for this set, or the recorded calls if that fails. A set always starts.
+async function loadCues(session) {
+  let timer;
+  const tooLong = new Promise((_, fail) => { timer = setTimeout(() => fail(new Error('No commentary yet')), myVoice.voice() ? VOICE_CUES_MS : CUES_MS); });
+  try {
+    return await Promise.race([writtenCues(session.target), tooLong]);
+  } catch (error) {
+    console.warn('Using the recorded calls:', error.message);
+    session.note = 'Recorded commentary this time.';
+    return recordedCues(session.target).catch(() => {
+      session.note = 'No commentary this time. Your reps still count.';
+      return [];
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function writtenCues(target) {
   if (DEMO) {
     const demo = await import('./demo.js');
     if (language.value === 'hi-IN') {
       const tracks = await hindiDemo;
       if (tracks) return demo.recordedCues(tracks, target);
     }
-    return demo.demoCues(target, exercise);
+    return recordedCues(target);
   }
   const { cues } = await askForSet({ language: language.value, target, best: getBest(), exercise });
   return Promise.all(cues.map(async cue => ({ ...cue, clip: await decode(cue.audio) })));
@@ -131,7 +184,9 @@ async function loadCues(target) {
 
 async function openCamera(session) {
   const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } })
-    .catch(() => { throw new Error('Allow the camera so we can count your reps.'); });
+    .catch(() => {
+      throw Object.assign(new Error('We cannot use your camera. Allow it and press Start set, or watch one of our athletes.'), { noCamera: true });
+    });
   if (game !== session) return stream.getTracks().forEach(t => t.stop());
   session.stream = stream;
   ui.camera.srcObject = stream;
@@ -167,7 +222,10 @@ async function countdown(session) {
   return game === session;
 }
 
+const shows3D = () => Boolean(document.createElement('canvas').getContext('webgl2'));
+
 async function openSimulator() {
+  if (!simulator && !shows3D()) throw new Error(NO_3D);
   const who = player.value;
   simulator ??= (squat
     ? import('./simulator.js').then(m => m.createSimulator(ui.simulator))
@@ -197,7 +255,7 @@ async function choosePlayer() {
     sim.open();
     ui.showHint('');
   } catch {
-    if (player.value === who) ui.showHint('Could not start the simulator. It needs the internet and a browser with 3D graphics.');
+    if (player.value === who) ui.showHint(shows3D() ? 'Could not load the athlete. Check your internet, or use your camera.' : NO_3D);
   } finally {
     if (player.value === who && !game) ui.controls.go.disabled = false;
   }
@@ -229,14 +287,20 @@ async function start() {
   ui.showHint('');
   try {
     speaker.resume();
-    const [cues, pose, sim] = await Promise.all([
-      loadCues(target),
+    keepAwake(session);
+    // The player first: a set that cannot start must not use up one of the day's commentaries.
+    const sim = session.simulated ? await openSimulator() : DEMO ? null : await openCamera(session);
+    if (game !== session) return;
+    const [cues, pose, numbers] = await Promise.all([
+      loadCues(session),
       DEMO ? null : loadPose().catch(() => { if (session.simulated) return null; throw new Error('Could not load the rep counter. Check your internet.'); }),
-      session.simulated ? openSimulator() : DEMO ? null : openCamera(session),
+      recordedNumbers(target).catch(() => []), // the set is fine without them
     ]);
     if (pose && !sim) await background.ready().catch(() => backdrops.fail());
     if (game !== session) return;
     session.cues = new Map(cues.map(cue => [cue.id, cue]));
+    session.numbers = numbers;
+    ui.showHint(session.note ?? '');
     ui.setState('playing');
     if (sim || !DEMO) {
       session.sim = sim;
@@ -258,7 +322,18 @@ async function start() {
     if (game !== session) return;
     stop('idle');
     ui.showHint(error.message);
+    if (error.noCamera && shows3D()) ui.offer('Watch our athlete instead', () => {
+      player.value = 'woman';
+      choosePlayer();
+      start();
+    });
   }
+}
+
+// Phones dim their screen when nobody touches it, which is all through a set.
+async function keepAwake(session) {
+  const lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  if (game === session) session.lock = lock; else lock?.release();
 }
 
 // What the AI sees in this frame. A simulated set can go on without it.
@@ -298,11 +373,18 @@ function watch(session) {
   const step = () => {
     if (game !== session) return;
     const now = performance.now();
-    if (session.paused) return requestAnimationFrame(step);
+    if (session.paused) { before = now; return requestAnimationFrame(step); } // a pause is not part of the rep
     const frame = session.sim ? now : ui.camera.currentTime;
     if (frame !== lastFrame) {
       lastFrame = frame;
-      const seen = look(session, picture, now);
+      let seen;
+      try {
+        seen = look(session, picture, now);
+      } catch (error) {
+        console.error(error);
+        stop('idle');
+        return ui.showHint('The counter stopped. Press Start set to go again.');
+      }
       if (!session.sim && background.on()) dressUp(seen);
       background.release(seen);
       const world = seen?.worldLandmarks[0];
@@ -314,7 +396,7 @@ function watch(session) {
         const joints = rigPoints(sim.pose), real = read(joints, joints, 1);
         ui.showReading(compare(seen && reading, real));
         if (!seen) reading = pushup || squat ? { ...real, angle: pushup ? sim.elbow : sim.knee, clearance: sim.clearance } : real;
-      } else ui.showHint(reading.hint ?? (reading.angle === null ? 'Step back so I can see your legs.' : ''));
+      } else ui.showHint(reading.hint ?? (reading.angle === null ? 'Step back so I can see your legs.' : session.live ? '' : session.note ?? ''));
       // The athlete slows down with the picture on a slow computer, so its clock does too.
       time += session.sim ? Math.min(100, now - before) : now - before;
       before = now;
@@ -341,23 +423,24 @@ function onRep(now) {
   game.reps += 1;
   game.lastMove = now;
   ui.setReps(game.reps, game.target);
-  call(`rep_${game.reps}`);
+  if (!call(`rep_${game.reps}`)) countAloud(game.reps);
   if (game.reps < game.target) return;
   const oldBest = getBest();
-  const { cues, target, sim, pose } = game;
+  const { cues, target, sim, pose, note = '' } = game;
   const mine = !DEMO && !sim; // a simulated set is not the player's own
   if (mine && target > oldBest) saveBest(target);
   ui.showBest(getBest());
   const spoken = language.value;
   const { squats } = game.counter;
   stop('done', false);
+  ui.showHint(note);
+  if (!DEMO) report.offer({ language: spoken, target, best: mine ? oldBest : 0, exercise, watched: !mine });
   if (mine) {
-    report.offer({ language: spoken, target, best: oldBest, exercise });
     diary.add(target, spoken, exercise);
     coach.finished(target, exercise);
   }
   umpire.offer(spoken, squats, exercise);
-  if (sim) return ui.showReading(pose ? `The AI counted ${target} full ${many}.` : `Simulation complete: ${target} full ${many}.`);
+  if (sim) ui.showReading(pose ? `The AI counted ${target} full ${many}.` : `Simulation complete: ${target} full ${many}.`);
   const question = cues.get('interview');
   const lastLine = playing;
   if (!question || !lastLine) return;
@@ -365,14 +448,15 @@ function onRep(now) {
     // Skip it if they have already moved on to a new set or a voice command.
     if (playing !== lastLine || game || recorder?.state === 'recording') return;
     say('interview', question.text, question.clip, question.by);
-    interview = { question: question.text, reps: target, language: spoken };
+    interview = { question: question.text, reps: target, language: spoken, watched: !mine };
     inviteAnswer();
   };
 }
 
 function inviteAnswer(problem = '') {
   talk.textContent = 'Answer the commentator';
-  ui.showHint(problem || 'Post-match interview! Tap "Answer the commentator" and talk.');
+  ui.showHint(problem || (interview.watched ? 'Post-match interview! Our athlete is out of breath, so speak for them.' : 'Post-match interview! Tap the button and talk.'));
+  ui.offer('Answer the commentator', () => talk.click());
 }
 
 function stop(state, quiet = true) {
@@ -381,6 +465,7 @@ function stop(state, quiet = true) {
   game?.sim?.halt();
   ui.showCountdown();
   game?.stream?.getTracks().forEach(t => t.stop());
+  game?.lock?.release();
   ui.camera.srcObject = null;
   backdrop.clear();
   ui.drawPose();
@@ -579,6 +664,7 @@ function pickCount(target) {
   count.value = target;
   ui.showTargets();
   ui.setReps(0, target);
+  ui.showHint(''); // whatever it said about the old target
 }
 
 // What the plan asks for: how many reps to set up, and a sentence about it.
@@ -674,10 +760,19 @@ if (asked >= fewest && asked <= most) pickCount(Math.round(asked)); else ui.setR
 ui.showBest(getBest());
 ui.setState('idle');
 if (simulated() && !PICKING) choosePlayer(); // the browser remembered it after a reload
-count.addEventListener('change', () => ui.setReps(0, count.value));
-if (DEMO) ui.showHint(hindiDemo && language.value === 'hi-IN'
-  ? 'Hindi demo: start a set to hear five calls for ' + many + '.' : `Demo: pretend ${many} and sample lines.`);
+count.addEventListener('change', () => { ui.setReps(0, count.value); ui.showHint(''); });
+if (DEMO) ui.showHint(`Demo: pretend ${many} and recorded commentary.`);
 else if (!config.key_set) ui.showHint('No API key yet. Add SARVAM_API_KEY to .env and restart, or open /?demo=1.');
+
+// Everything was chosen in the picker, so go straight to the countdown. A browser that wants a tap
+// before it plays any sound shows the card instead.
+if (ui.straightIn) {
+  const address = new URL(location.href);
+  address.searchParams.delete('go');
+  history.replaceState(null, '', address); // a reload does not start another set
+  const audible = await Promise.race([speaker.resume().then(() => true), new Promise(done => setTimeout(done, 600))]);
+  if (audible) start(); else ui.showCard();
+}
 
 // Arrived by a link to one of the parts in the card.
 if (location.hash.length > 1) tools?.open(location.hash.slice(1));

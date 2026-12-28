@@ -9,8 +9,9 @@ from typing import List, Literal, Optional
 import httpx
 import redis
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
@@ -18,9 +19,11 @@ from sarvam_managed_agents import APIError as AgentError
 from sarvam_managed_agents import APIConnectionError, SarvamManagedAgents
 from sarvamai import AsyncSarvamAI, SarvamAI
 from sarvamai.core.api_error import ApiError
+from starlette.exceptions import HTTPException as AnyHTTPException
 
+from app.awake import stay_awake
 from app.coach import NoSuchPlan, change_week, plan_week
-from app.limits import take
+from app.limits import give_back, take
 from app.sarvam import (
     EXERCISES,
     LANGUAGES,
@@ -43,7 +46,7 @@ from app.sarvam import (
 
 load_dotenv()
 log = logging.getLogger("commentary_box")
-app = FastAPI(title="Commentary Box")
+app = FastAPI(title="Commentary Box", lifespan=stay_awake)
 
 STATIC = Path(__file__).parent / "static"
 MAX_AUDIO_BYTES = 2 * 1024 * 1024
@@ -72,6 +75,7 @@ class SetRequest(BaseModel):
 
 class ReportRequest(SetRequest):
     friend: Literal[tuple(LANGUAGES)]
+    watched: bool = False  # our 3D athlete did the set, not the player
 
 
 class Squat(BaseModel):
@@ -146,10 +150,19 @@ def voice_key():
     return os.environ.get("SARVAM_VOICE_AGENTS_KEY", "").strip()
 
 
-def count(kind):
+def visitor_of(request):
+    """The address a visitor comes from. Render puts it in this header.
+
+    It can be faked, so it only shares out the day's turns. The daily limit protects the credits.
+    """
+    sent = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return sent or (request.client.host if request.client else "")
+
+
+def count(kind, visitor=""):
     """Use one of today's turns, or say why there is none."""
     try:
-        allowed = take(kind)
+        allowed = take(kind, visitor)
     except redis.RedisError as error:
         log.error("Cannot check the daily limit: %s", error)
         raise HTTPException(503, "The commentator is unavailable. Try again soon.")
@@ -157,10 +170,17 @@ def count(kind):
         raise HTTPException(429, "The commentator is done for today. Come back tomorrow!")
 
 
-def call(kind, work, *args):
+def not_used(kind):
+    try:
+        give_back(kind)
+    except redis.RedisError as error:
+        log.warning("Could not give a turn back: %s", error)
+
+
+def call(kind, work, *args, visitor=""):
     """Run a Sarvam task within the daily limit, with messages for the page."""
     client = get_client()
-    count(kind)
+    count(kind, visitor)
     try:
         return work(client, *args)
     except NothingHeard:
@@ -176,9 +196,11 @@ def call(kind, work, *args):
         raise HTTPException(502, f"{who} lost the notes. Try again.")
     except (httpx.TransportError, APIConnectionError) as error:
         log.warning("Sarvam did not answer: %r", error)
+        not_used(kind)
         raise HTTPException(504, "The commentator didn't answer. Try again.")
     except ApiError as error:
         log.warning("Sarvam API error %s: %s", error.status_code, error.body)
+        not_used(kind)
         if error.status_code == 429:
             raise HTTPException(429, "Too many requests. Wait a moment.")
         if error.status_code == 402:
@@ -195,6 +217,15 @@ async def check_for_updates(request, call_next):
     response = await call_next(request)
     response.headers.setdefault("Cache-Control", "no-cache")
     return response
+
+
+@app.exception_handler(AnyHTTPException)
+async def lost(request, error):
+    """People get a page. Our own scripts get the message."""
+    wants_page = request.method == "GET" and "text/html" in request.headers.get("accept", "")
+    if error.status_code == 404 and wants_page and not request.url.path.startswith("/api/"):
+        return FileResponse(STATIC / "404.html", status_code=404)
+    return await http_exception_handler(request, error)
 
 
 @app.get("/")
@@ -226,8 +257,11 @@ def config():
 
 
 @app.post("/api/set")
-def new_set(request: SetRequest):
-    return {"cues": call("sets", build_set, request.language, request.target, request.best, None, request.exercise)}
+def new_set(request: SetRequest, http: Request):
+    cues = call(
+        "sets", build_set, request.language, request.target, request.best, None, request.exercise, visitor=visitor_of(http)
+    )
+    return {"cues": cues}
 
 
 def voice_clip(upload):
@@ -293,7 +327,7 @@ def my_set(
 @app.post("/api/report")
 def report(request: ReportRequest):
     return call(
-        "reports", match_report, request.language, request.friend, request.target, request.best, request.exercise
+        "reports", match_report, request.language, request.friend, request.target, request.best, request.exercise, request.watched
     )
 
 

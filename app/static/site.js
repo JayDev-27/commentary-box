@@ -48,7 +48,7 @@ if (foot) {
     <canvas aria-hidden="true"></canvas>
     <div class="bar">
       <p>Powered by <a class="sarvam" href="https://www.sarvam.ai"><img src="/static/sarvam/wordmark-light.svg" width="632" height="100" alt="Sarvam AI"></a> Made by team Timedivers</p>
-      <button class="time" type="button" aria-pressed="false">Night match</button>
+      <button class="time" type="button" aria-pressed="false" hidden>Night match</button>
       <a href="/">Home</a><a href="/movements">Movements</a><a href="/arena">Arena</a>
       <a href="${REPO}">Code</a><a href="https://www.sarvam.ai/year-end-hackathon">Sarvam Year-End Hackathon</a>
     </div>`;

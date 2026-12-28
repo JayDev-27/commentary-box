@@ -117,7 +117,13 @@ function openArenaView() {
   })).catch(lost);
   arenaView.then(view => { view?.show(controls.player.value); $('workoutGround')?.classList.add('shown'); });
 }
-if (!document.body.classList.contains('choosing')) openArenaView();
+// The picker's Start set goes straight to the countdown, so the stadium behind the card can wait.
+export let straightIn = !document.body.classList.contains('choosing') && new URLSearchParams(location.search).has('go');
+if (!document.body.classList.contains('choosing') && !straightIn) openArenaView();
+export function showCard() {
+  straightIn = false;
+  setState('idle');
+}
 
 export function setup({ languages, targets }) {
   controls.language.replaceChildren(...languageOptions(languages));
@@ -134,14 +140,26 @@ export function setup({ languages, targets }) {
     if ([...select.options].some(option => option.value === value)) select.value = value;
   }
   showTargets();
+  $('rail').classList.add('filled');
+}
+
+// One thing to do next, right under what the commentators say. Any new state takes it away.
+export function offer(text, action) {
+  const button = $('next');
+  button.textContent = text;
+  button.hidden = false;
+  button.onclick = action;
+  button.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 // state: 'idle' | 'loading' | 'playing' | 'done'
 export function setState(state) {
   $('stage').dataset.state = state;
+  $('next').hidden = true;
   if (state === 'loading' && demoMode && simulator.hidden) showEmptyPitch();
   const busy = state === 'loading' || state === 'playing';
-  if (busy) { loadDesk(); stopArenaSample(); }
+  if (busy) { loadDesk(); stopArenaSample(); straightIn = false; }
+  if (state === 'idle' && !straightIn && !arenaView) openArenaView();
   $('phase').textContent = {idle:'Ready', loading:'Preparing', playing:demoMode?'Demo':'Live', done:'Finished'}[state];
   $('framing').textContent = state === 'playing' && (demoMode || !simulator.hidden) ? 'Simulated reps' : '';
   if (state === 'loading') window.scrollTo(0,0);
@@ -153,6 +171,7 @@ export function setState(state) {
 
 export function setTalking(on) {
   controls.talk.textContent = on ? 'Done talking' : 'Say it instead';
+  if (on) $('next').textContent = 'Done talking'; else $('next').hidden = true;
 }
 
 export function setReps(count, target) {
@@ -466,13 +485,16 @@ export function chooseWorkout() {
     url.searchParams.set('player', player.value);
     if (!reps.parentElement.hidden) url.searchParams.set('reps', reps.value);
     if (!language.parentElement.hidden) url.searchParams.set('lang', language.value);
+    url.searchParams.set('go', '1');
     proceed.href = url.href;
   }
   const stopSample = voiceSample($('sampleVoice'), $('sampleError'), language);
   const preview = $('setupCamera'), previewBox = $('previewBox');
   let previewRequest = 0;
+  $('watchInstead').onclick = () => $('pitchChoices').querySelector('[value=woman]').click();
   function stopPreview() {
     previewRequest++;
+    $('watchInstead').hidden = true;
     preview.srcObject?.getTracks().forEach(track => track.stop());
     preview.srcObject = null;
     preview.hidden = previewBox.hidden = true;
@@ -500,7 +522,8 @@ export function chooseWorkout() {
       if (request !== previewRequest) return;
       stopPreview();
       previewBox.hidden = false;
-      $('previewStatus').textContent = 'Camera unavailable. Check permission and tap Me to retry.';
+      $('previewStatus').textContent = 'We cannot use your camera. Allow it and tap My camera again, or watch one of our athletes.';
+      $('watchInstead').hidden = !stadium;
     }
   });
   panel.addEventListener('change', e => {
@@ -541,7 +564,7 @@ export function chooseWorkout() {
     player.value = 'me';
     $('pickedIndex').textContent = `0${page * 2 + side + 1} / 0${pairs.flat().length}`;
     $('pickedMuscles').textContent = works;
-    $('meLabel').textContent = demoMode ? 'Demo' : 'Me';
+    $('meLabel').textContent = demoMode ? 'Demo' : 'My camera';
     for (const radio of $('pitchChoices').querySelectorAll('input')) {
       radio.checked = radio.value === player.value;
     }
@@ -550,7 +573,7 @@ export function chooseWorkout() {
     $('framingTip').textContent = tip;
     language.parentElement.hidden = reps.parentElement.hidden = true;
     $('setupTools').hidden = true;
-    proceed.textContent = 'Enter the Arena →';
+    proceed.textContent = 'Start set →';
     updateLink();
     panel.hidden = false;
     panel.scrollTop = 0;

@@ -15,7 +15,7 @@ const el = (tag, props = {}, ...children) => {
 };
 
 const friend = el('select', { id: 'friend' });
-const make = el('button', { type: 'button', id: 'make-report', textContent: 'Write my match report' });
+const make = el('button', { type: 'button', id: 'make-report', textContent: 'Write the match report' });
 const share = el('button', { type: 'button', id: 'share-report', textContent: 'Share it', hidden: true });
 const status = el('p', { role: 'status' });
 const card = el('canvas', { id: 'report-card', hidden: true });
@@ -132,7 +132,7 @@ make.addEventListener('click', async () => {
   const mine = set;
   clear();
   make.disabled = true;
-  status.textContent = 'Writing your match report…';
+  status.textContent = 'Writing the match report…';
   try {
     const res = await fetch('/api/report', {
       method: 'POST',
@@ -163,7 +163,7 @@ share.addEventListener('click', async () => {
   const file = new File([blob], 'match-report.png', { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      return await navigator.share({ files: [file], text: `Beat my score: https://${SITE}` });
+      return await navigator.share({ files: [file], text: `${set?.watched ? 'Hear a workout called live' : 'Beat my score'}: https://${SITE}` });
     } catch (error) {
       if (error.name === 'AbortError') return; // they closed the share menu
     }

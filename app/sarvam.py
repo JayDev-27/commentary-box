@@ -524,8 +524,11 @@ def translate(client, text, source, target):
     ).translated_text
 
 
-def match_report(client, language, friend, target, best, exercise="squats"):
-    """Write up a finished set like a sports page, in two languages."""
+def match_report(client, language, friend, target, best, exercise="squats", watched=False):
+    """Write up a finished set like a sports page, in two languages.
+
+    watched: our 3D athlete did it and the player only looked on, so the report must not claim it for them.
+    """
     many = EXERCISES[exercise][1]
     # In other letters, Sarvam Translate took lunges for bribes and steps for feet. The English words come out right.
     in_english = (f"Always write the words {many} in English letters, even inside another script. "
@@ -533,15 +536,19 @@ def match_report(client, language, friend, target, best, exercise="squats"):
     system = (
         "You write short, playful sports-page notes for a friend about a set of "
         f"{many}, the exercise. Write in simple, natural {written_in(language)}. "
-        "Speak as the player, in the first person, without showing "
-        "gender. The headline is at most 6 words. The report is 2 short sentences: "
-        f"what I did, then a friendly dare to my friend to do more {many} than me. "
-        f"Say {many}, not reps, runs, score or century. State only the facts given, "
+        + ("Speak as somebody who watched a computer-made 3D athlete do the set, without showing "
+           "gender. The headline is at most 6 words. The report is 2 short sentences: "
+           f"what the 3D athlete did, then a friendly dare to my friend to do more {many} than the athlete, not than me. "
+           if watched else
+           "Speak as the player, in the first person, without showing "
+           "gender. The headline is at most 6 words. The report is 2 short sentences: "
+           f"what I did, then a friendly dare to my friend to do more {many} than me. ")
+        + f"Say {many}, not reps, runs, score or century. State only the facts given, "
         "and call nothing a record unless the facts do. No idioms, no insults and no exercise "
         f"advice. {in_english}{RULES}"
     )
-    facts = f"I finished {target} {many}."
-    if target > best > 0:
+    facts = f"I watched a 3D athlete finish {target} {many}." if watched else f"I finished {target} {many}."
+    if target > best > 0 and not watched:
         facts += f" That is my new personal record. My old one was {best}."
     lines = write(client, language, system, facts, ["headline", "report"])
     with ThreadPoolExecutor(max_workers=2) as pool:

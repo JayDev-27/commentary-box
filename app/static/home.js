@@ -94,6 +94,43 @@ function measure() {
   }
 }
 
+// What the 3D scene adds to the sound, once it is there
+const show = { desk: null, picked: 0, chosen: false, spell() {}, cheer() {} };
+const press = index => [...$('#languages').children].forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+
+// ---------- Sound ----------
+
+const caption = $('#caption'), voice = new Audio();
+let playing = 0;
+const lipsOf = async file => mouthShapes(await new OfflineAudioContext(1, 1, 24000).decodeAudioData(await (await fetch(file)).arrayBuffer()));
+const speak = (name, text, lang, who = '') => new Promise(done => {
+  voice.onended = voice.onpause = voice.onerror = () => { show.desk?.talk(null); caption.classList.remove('on'); done(); };
+  voice.src = `/static/voices/${name}.mp3`;
+  show.desk?.talk(who);
+  if (who) lipsOf(voice.src).then(shape => { if (show.desk?.talking === who) show.desk.talk(who, () => shape(voice.currentTime)); }).catch(() => {}); // without it, the hands still talk
+  caption.textContent = text; caption.lang = lang; caption.classList.toggle('on', Boolean(who)); // the languages show their own
+  voice.play().catch(voice.onerror);
+});
+$('#listen').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  if (playing) { playing = 0; voice.pause(); return; }
+  const mine = playing = performance.now();
+  button.textContent = 'Stop';
+  for (const [name, who, text] of BANTER) { if (playing === mine) await speak(name, text, 'hi', who); }
+  playing = 0; show.cheer();
+  button.textContent = 'Hear the box';
+});
+$('#languages').addEventListener('click', async event => {
+  const index = VOICES.findIndex(v => v[0] === event.target.dataset.code);
+  if (index < 0) return;
+  show.chosen = true; playing = 0;
+  const [code, , , , line] = VOICES[index];
+  $('#said').textContent = line; $('#said').lang = code;
+  press(index);
+  if (index !== show.picked) show.spell(index);
+  await speak(code, line, code);
+});
+
 const flat = () => document.documentElement.classList.add('flat');
 const canvas = $('#scene');
 let renderer;
@@ -283,23 +320,24 @@ async function film() {
   // ---------- The crowd as letters and petals ----------
 
   const flower = mandalaPoints(STACK.length, { most: 44000 }); // worked out now, so the first flight there does not stutter
-  let shape = '', wave = -9, picked = 0, chosen = false, turnAt = 0;
+  let shape = '', wave = -9, turnAt = 0;
   async function spell(index) {
-    const [code, , word, family] = VOICES[index];
+    const [, , word, family] = VOICES[index];
     await document.fonts.load(`400 200px "${family}"`, word);
     if (shape === 'petals') return;
     ground.crowd.form(wordPoints(word, { family: `"${family}"`, weight: 400, wide: innerWidth < innerHeight ? 30 : 74, at: [0, innerWidth < innerHeight ? 30 : 31, -34] }));
     crowd.span.value = innerWidth < innerHeight ? 12 : 26;
     if (!shape) crowd.swap.value = 1; // still in their seats, so go straight to this word
     shape = 'word';
-    picked = index;
-    for (const button of $('#languages').children) button.setAttribute('aria-pressed', String(button.dataset.code === code));
+    show.picked = index;
+    press(index);
   }
+  Object.assign(show, { desk, spell, cheer() { wave = 0; } });
   let spelling = false;
   function shapes(dt, time) {
     const voices = amount('voices', 0.8), petals = Math.max(amount('above', 0.75), amount('ring', 1));
     if (petals > voices && shape !== 'petals') { ground.crowd.form(flower); if (!shape) crowd.swap.value = 1; shape = 'petals'; }
-    if (voices > petals && shape !== 'word' && !spelling) { spelling = true; shape = shape === 'petals' ? 'free' : shape; spell(picked).finally(() => { spelling = false; }); }
+    if (voices > petals && shape !== 'word' && !spelling) { spelling = true; shape = shape === 'petals' ? 'free' : shape; spell(show.picked).finally(() => { spelling = false; }); }
     const wanted = Math.max(smooth(0.05, 0.75, voices), smooth(0.05, 0.6, petals));
     crowd.leave.value += (wanted - crowd.leave.value) * (1 - Math.exp(-dt * 4));
     crowd.swap.value = Math.min(1, crowd.swap.value + dt / 1.5);
@@ -307,45 +345,13 @@ async function film() {
     ring += ((near.ring >= 0 ? near.ring : ring) - ring) * (1 - Math.exp(-dt * 6));
     crowd.lit.value = near.name === 'ring' ? ring : 99;
     // A new language every few seconds until somebody picks one
-    if (voices > 0.6 && !chosen && !calm) {
+    if (voices > 0.6 && !show.chosen && !calm) {
       turnAt ||= time + 4.5;
-      if (time > turnAt) { turnAt = time + 4.5; spell((picked + 1) % VOICES.length); }
+      if (time > turnAt) { turnAt = time + 4.5; spell((show.picked + 1) % VOICES.length); }
     } else turnAt = 0;
     wave += dt * 1.15;
     crowd.wave.value = calm ? -9 : wave;
   }
-
-  // ---------- Sound ----------
-
-  const caption = $('#caption'), voice = new Audio();
-  let playing = 0;
-  const lipsOf = async file => mouthShapes(await new OfflineAudioContext(1, 1, 24000).decodeAudioData(await (await fetch(file)).arrayBuffer()));
-  const speak = (name, text, lang, who = '') => new Promise(done => {
-    voice.onended = voice.onpause = voice.onerror = () => { desk.talk(null); caption.classList.remove('on'); done(); };
-    voice.src = `/static/voices/${name}.mp3`;
-    desk.talk(who);
-    if (who) lipsOf(voice.src).then(shape => { if (desk.talking === who) desk.talk(who, () => shape(voice.currentTime)); }).catch(() => {}); // without it, the hands still talk
-    caption.textContent = text; caption.lang = lang; caption.classList.toggle('on', Boolean(who)); // the languages show their own
-    voice.play().catch(voice.onerror);
-  });
-  $('#listen').addEventListener('click', async event => {
-    const button = event.currentTarget;
-    if (playing) { playing = 0; voice.pause(); return; }
-    const mine = playing = performance.now();
-    button.textContent = 'Stop';
-    for (const [name, who, text] of BANTER) { if (playing === mine) await speak(name, text, 'hi', who); }
-    playing = 0; wave = 0;
-    button.textContent = 'Hear the box';
-  });
-  $('#languages').addEventListener('click', async event => {
-    const index = VOICES.findIndex(v => v[0] === event.target.dataset.code);
-    if (index < 0) return;
-    chosen = true; playing = 0;
-    const [code, , , , line] = VOICES[index];
-    $('#said').textContent = line; $('#said').lang = code;
-    if (index !== picked) spell(index);
-    await speak(code, line, code);
-  });
 
   // ---------- Every frame ----------
 
@@ -407,7 +413,7 @@ async function film() {
 
 const demo = $('#demo'), movie = $('#demo video');
 $('#watch').addEventListener('click', () => {
-  movie.src ||= '/static/demo.mp4'; // 30 MB, so only for people who ask for it
+  movie.src ||= '/static/demo.mp4'; // 9 MB, so only for people who ask for it
   demo.showModal();
   movie.play().catch(() => {}); // the play button is there
 });

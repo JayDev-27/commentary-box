@@ -1,5 +1,6 @@
 # Our free Render server falls asleep after 15 quiet minutes, and waking takes about a minute.
-# This keeps it ready for judges and visitors. Delete it after the hackathon.
+# The server visits itself to stay awake (see app/awake.py). GitHub runs this only every few hours,
+# so it is here to wake the server if it has stopped. Delete it after the hackathon.
 name: Keep the site awake
 
 on:
@@ -13,6 +14,6 @@ jobs:
   visit:
     if: github.repository == 'JayDev-27/commentary-box'
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 8
     steps:
-      - run: curl --fail --silent --show-error --max-time 100 --retry 1 --output /dev/null https://commentary-box-uvpy.onrender.com/api/config
+      - run: curl --fail --silent --show-error --max-time 100 --retry 12 --retry-all-errors --retry-delay 15 --output /dev/null https://commentary-box-uvpy.onrender.com/api/config

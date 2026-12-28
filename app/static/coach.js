@@ -23,7 +23,7 @@ const style = el('style', { textContent: `
 #coach .dark:hover:enabled{background:var(--indigo)}
 #coach .ideas{display:flex;flex-wrap:wrap;gap:8px;width:100%}
 #coach .ideas button{min-height:44px;padding:3px 16px 0;border-radius:99px;font-size:16px}
-#coach .pep{font:400 26px/1.3 var(--serif);color:var(--ink)}
+#coach .pep{scroll-margin-top:60px;font:400 26px/1.3 var(--serif);color:var(--ink)}
 #coach ol{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;width:100%;margin:4px 0}
 #coach li{display:grid;align-content:start;gap:4px;padding:14px 12px;border-radius:14px;background:#fff;overflow-wrap:anywhere}
 #coach li[data-rest]{background:#ffffff70}
@@ -148,6 +148,7 @@ async function fetchPlan(ask, speak, waiting, path, body, keep) {
     };
     save();
     status.textContent = '';
+    pep.scrollIntoView({ block: 'start', behavior: 'smooth' }); // the answer is above the box they typed in
   } catch (error) {
     status.textContent = error.message;
     return false;
