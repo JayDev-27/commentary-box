@@ -206,6 +206,7 @@ export function showSimulator(on) {
   simulator.hidden = $('simulation').hidden = !on;
   camera.hidden = on;
   $('tips').hidden = on;
+  $('backgrounds').hidden = on || demoMode;
   showPlayer();
 }
 

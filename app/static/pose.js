@@ -12,6 +12,15 @@ export function loadPose() {
   return landmarker;
 }
 
+// Whether to also mark which pixels are the player, for a background. It costs time, so only when asked.
+let cutting = false;
+export async function cutOut(on) {
+  const model = await loadPose();
+  if (cutting === on) return;
+  await model.setOptions({ outputSegmentationMasks: on });
+  cutting = on;
+}
+
 async function create() {
   const { FilesetResolver, PoseLandmarker } = await import(`${CDN}/vision_bundle.mjs`);
   const files = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);

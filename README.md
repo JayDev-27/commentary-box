@@ -2,7 +2,7 @@
 
 # Commentary Box
 
-**Keep a New Year fitness resolution: a coach plans your week, your webcam counts your squats, push-ups and lunges, and a cricket-style commentator calls every one live, in your language.**
+**Keep a New Year fitness resolution: a coach plans your week, your webcam counts your squats, push-ups, lunges and jumping jacks, and a cricket-style commentator calls every one live, in your language.**
 
 [Try it](https://commentary-box-uvpy.onrender.com) · [Arena](https://commentary-box-uvpy.onrender.com/arena) · [Movements](https://commentary-box-uvpy.onrender.com/movements) · [Report a bug](https://github.com/JayDev-27/commentary-box/issues/new/choose)
 
@@ -37,11 +37,13 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 7. Ask the third umpire: see how deep and how quick every squat was, and hear a ruling and one tip.
 8. Call the commentator: a live conversation of up to 3 minutes about your training. Interrupt any time and switch language as you talk. It knows how your last set went.
 
+**Messy room?** Under Camera background, blur it, stand in our stadium, the commentary box or a village ground, or use your own picture. Your video and your picture stay on your device, and counting still reads the plain camera.
+
 **No camera?** In the [Arena](https://commentary-box-uvpy.onrender.com/arena), choose the 3D man or the 3D woman. They do the set on our ground, and the same AI watches the picture and counts. You can change the speed and depth, walk around the athlete, and compare the angle the AI sees with the real one.
 
 <img src="docs/knee.jpg" width="840" alt="A 3D athlete standing side-on while the site measures the angle of the knee">
 
-The site has three pages. **Home** is a 3D film you scroll through, from the commentary box down to the pitch. **Movements** lets you walk round a man and a woman doing seven exercises. **Arena** is where you do a set: squats, push-ups, which are counted by your elbows, your body line and how low your chest gets, or lunges, which are counted by both knees, how far you step and how low your hips get. All three get live commentary, the interview, the match report and the third umpire.
+The site has three pages. **Home** is a 3D film you scroll through, from the commentary box down to the pitch. **Movements** lets you walk round a man and a woman doing seven exercises. **Arena** is where you do a set: squats, push-ups, which are counted by your elbows, your body line and how low your chest gets, lunges, which are counted by both knees, how far you step and how low your hips get, or jumping jacks, which are counted by your arms, your feet and the jump itself. All four get live commentary, the interview, the match report and the third umpire.
 
 ## Built with Sarvam AI
 
@@ -137,13 +139,13 @@ GitHub runs both on every push to `main`.
 | [app/limits.py](app/limits.py) | The daily limits |
 | [scripts/dub.py](scripts/dub.py) | Dubs a video into another language with Sarvam's Dubbing API |
 | [app/static/](app/static) | The pages, the 3D and the counting, in plain JavaScript with no build step |
-| [tests/](tests) | Tests for the server, the squat counter and following a reading |
+| [tests/](tests) | Tests for the server, the rep counters and following a reading |
 | [DESIGN.md](DESIGN.md) | The look of the site |
 | [TEAM.md](TEAM.md) | Who does what, and the plan |
 
-To add an exercise to the 3D athletes, add an entry to `MOVES` in [moves.js](app/static/moves.js).
+To add an exercise to the 3D athletes, add an entry to `MOVES` in [moves.js](app/static/moves.js). To count one, see "More exercises" in [TEAM.md](TEAM.md).
 
-Squats are counted with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser. The pages are set in [Tiro](https://github.com/TiroTypeworks/Indigo) and [Anek](https://github.com/EkType/Anek), two type families drawn for Indian scripts, loaded from Google Fonts. The 3D uses [three.js](https://threejs.org); its two people are invented, and [people/README.md](app/static/people/README.md) says how they were made.
+Reps are counted, and backgrounds cut out, with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser. The pages are set in [Tiro](https://github.com/TiroTypeworks/Indigo) and [Anek](https://github.com/EkType/Anek), two type families drawn for Indian scripts, loaded from Google Fonts. The 3D uses [three.js](https://threejs.org); its two people are invented, and [people/README.md](app/static/people/README.md) says how they were made.
 
 ## Contributors
 

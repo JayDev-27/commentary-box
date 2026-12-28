@@ -8,6 +8,7 @@ import * as umpire from './umpire.js';
 import * as callIn from './call.js';
 import * as myVoice from './myvoice.js';
 import * as coach from './coach.js';
+import * as background from './background.js';
 import { mouthShapes } from './lips.js';
 
 const IDLE_MS = 7000;
@@ -211,6 +212,7 @@ function setSimulation() {
 
 async function start() {
   callIn.hangUp();
+  backdrops?.stop();
   const target = Number(count.value);
   const session = game = { target, cues: new Map(), counter: new Counter(), reps: 0, lastNudge: 0, simulated: simulated() };
   interview = null;
@@ -232,6 +234,7 @@ async function start() {
       DEMO ? null : loadPose().catch(() => { if (session.simulated) return null; throw new Error('Could not load the rep counter. Check your internet.'); }),
       session.simulated ? openSimulator() : DEMO ? null : openCamera(session),
     ]);
+    if (pose && !sim) await background.ready().catch(() => backdrops.fail());
     if (game !== session) return;
     session.cues = new Map(cues.map(cue => [cue.id, cue]));
     ui.setState('playing');
@@ -269,6 +272,17 @@ function look(session, picture, now) {
   }
 }
 
+// Draw the player's background over the camera, or go back to the plain picture if that is too much here.
+function dressUp(seen) {
+  try {
+    if (backdrop.paint(seen, ui.camera)) return;
+    backdrops.fail('The background was too slow on this device, so you have the plain camera.');
+  } catch {
+    backdrops.fail();
+  }
+  backdrop.clear();
+}
+
 // What the AI reads from the picture of a 3D athlete, next to the truth.
 function compare(seen, real) {
   const bend = ({ angles }) => Math[exercise === 'jacks' ? 'max' : 'min'](...angles.filter(Number.isFinite));
@@ -288,6 +302,8 @@ function watch(session) {
     if (frame !== lastFrame) {
       lastFrame = frame;
       const seen = look(session, picture, now);
+      if (!session.sim && background.on()) dressUp(seen);
+      background.release(seen);
       const world = seen?.worldLandmarks[0];
       const { sim } = session, aspect = (picture.videoWidth || picture.width) / (picture.videoHeight || picture.height);
       let reading = read(seen?.landmarks[0], world, aspect);
@@ -365,6 +381,7 @@ function stop(state, quiet = true) {
   ui.showCountdown();
   game?.stream?.getTracks().forEach(t => t.stop());
   ui.camera.srcObject = null;
+  backdrop.clear();
   ui.drawPose();
   game = null;
   if (quiet) silence();
@@ -627,6 +644,7 @@ talk.addEventListener('click', () => {
   command().catch(error => { ui.setTalking(false); ui.showHint(error.message); });
 });
 
+const backdrop = background.painter(document.getElementById('backdrop'));
 const config = await api('/api/config');
 ui.setup(config);
 const hindiDemo = DEMO && ['lunges', 'jacks'].includes(exercise)
@@ -641,6 +659,7 @@ if (!DEMO) {
   myVoice.setup(takeVoice, config.languages);
   coach.setup(askCoach, ({ message, audio }, current) => speakNext('coach', message, audio, current), playToday);
 }
+const backdrops = PICKING ? null : background.setup(document.getElementById('backgrounds'), () => Boolean(game));
 report.setup(config.friend_languages);
 const tools = PICKING ? null : ui.arenaTools({
   now: () => ({ exercise, language: language.value }),

@@ -5,7 +5,7 @@ import { makeFinish } from './finish.js';
 import { makeGround, makeRenderer } from './ground.js';
 import { MOVES } from './moves.js';
 import { makeAthlete } from './person.js';
-import { DOWN, SquatCounter, angleAt } from './reps.js';
+import { DOWN, EXERCISES, SquatCounter, angleAt, exerciseOf } from './reps.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -33,6 +33,9 @@ function describe() {
   counter = state.move === 'squat' ? new SquatCounter() : null;
   $('name').textContent = name; $('works').textContent = works; $('tip').textContent = tip;
   $('watched').textContent = counter ? `Knee angle. Bend past ${DOWN}° and the squat counts.` : `${{ elbow: 'Elbow', arm: 'Arm' }[WATCH[state.move]?.[0]] ?? 'Knee'} angle, as it moves.`;
+  const counted = exerciseOf(state.move) ?? 'squats'; // the rest are only shown
+  $('try').href = `/arena?workout=${EXERCISES[counted].move}`;
+  $('try').textContent = `Do a set of ${EXERCISES[counted].many}`;
   for (const b of $('picks').children) b.setAttribute('aria-pressed', String(b.dataset.move === state.move));
   for (const b of $('who').children) b.setAttribute('aria-pressed', String(b.dataset.who === state.who));
 }

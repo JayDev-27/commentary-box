@@ -14,41 +14,27 @@ Each file has one owner. Need a change in the other person's file? Message them.
 | Day | JayDev-27 | Arxana04 |
 | -- | -- | -- |
 | Sat 26 | Done: real squats counted, app online with a daily limit, post-match interview, match report to share, 3D simulator, countdown, workout plans, diary, third umpire, live call | Run `/?demo=1`, design the stadium look and scoreboard |
-| Sun 27 | New design: 3D home page, movements page, arena; test full sets on a phone | Camera backgrounds: blur, virtual and custom |
-| Mon 28 | Fix what testers find | Push-ups, then jumping jacks, then lunges: counting and commentary. Get five people to try the app |
+| Sun 27 | New design: 3D home page, movements page, arena; test full sets on a phone | Arena redesign and push-up counting |
+| Mon 28 | Done: camera backgrounds, one shared table of exercises. Fix what testers find | Done: push-ups, lunges and jumping jacks, counted and called. Get five people to try the app |
 | Tue 29 | README, dub the demo video into Hindi with Sarvam Content Studio, final submission by 8 PM | Record and post the demo video by 5 PM |
 
 Together: listen to the commentary in every language you speak, and ask a native speaker about the rest.
 
 ## Arxana04's work, in order
 
-### 1. Camera backgrounds (Sun 27)
+### 1. Camera backgrounds: built, needs real testing
 
-A **Camera settings** button in the arena, with these choices:
+JayDev-27 built these on Mon 28, in `background.js`. Still to do: a real set on a laptop and a phone with each choice.
 
-- None (the default)
-- Blur: light or strong
-- Virtual backgrounds: three or four ready-made, such as the stadium, the commentary box and the village ground
-- Custom: your own picture (JPG, PNG or WebP)
-
-How to build it:
-
-- Background segmentation, separating the person from the room, is the base for all of them. Try `outputSegmentationMasks: true` on the pose model in `pose.js` first, so there is no second model to download. If the edges look bad, try MediaPipe's Image Segmenter with the selfie model.
-- New code goes in `background.js`. Draw on a new canvas above `#camera` and below `#pose`.
-- Keep counting from the original camera video, never from the edited picture.
-- Mirror the person as the camera is now, but not the background, or its text reads backwards.
-- Custom pictures stay on the device and are never uploaded.
-- Show a preview in the panel before a set starts.
-- Use only pictures we are allowed to use, and note where each came from.
-- Remember the choice. If it fails or runs slowly, go back to the plain camera.
+Under **Camera background** on the match card: none, light or strong blur, three grounds (stadium, commentary box, village) and your own picture. The pose model marks which pixels are the player, so there is no second model to download. Counting always reads the plain camera, the choice is remembered, and if it fails or runs slowly the plain camera comes back.
 
 Done when 10 real squats still count as 10 with each choice, the whole body stays visible at the bottom of a squat, and it runs smoothly on a phone at 375 pixels wide.
 
-### 2. More exercises (Mon 28)
+### 2. More exercises: done for now
 
-Push-ups first, then jumping jacks, then lunges if there is time. Two that work well beat six that don't. Add a test for each in `tests/reps.test.mjs`. The Movements page already shows push-ups, pull-ups, lunges, jumping jacks, skipping and running, but only as 3D animations: squats are the only exercise really counted. JayDev-27 has draft counting code.
+Done: squats, push-ups, lunges and jumping jacks are counted and called. Pull-ups, skipping and running stay as 3D animations on the Movements page for now.
 
-Each exercise needs its own rep counting, a form check, commentary that names it, and a choice in the arena. Squats must still count correctly. Pull-ups, skipping and running come last, and only if the first three work well.
+To add one: write its frame check and counter in `reps.js`, then add it to `EXERCISES` there, to `COUNTING` in `counting.js`, to the list in `index.html`, and to `EXERCISES` in `app/sarvam.py`. Add a test to `tests/reps.test.mjs`. Squats must still count correctly.
 
 ### 3. Improve the site (any day)
 

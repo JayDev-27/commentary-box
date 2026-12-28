@@ -675,7 +675,7 @@ def test_page_and_scripts_are_served():
     client = TestClient(main.app)
     assert client.get("/").status_code == 200
     assert client.get("/static/app.js").headers["cache-control"] == "no-cache"
-    for name in ("app.js", "ui.js", "reps.js", "report.js", "diary.js", "umpire.js", "call.js", "simulator.js", "body.js", "head.js", "person.js", "moves.js", "ground.js", "home.js", "movements.js", "site.js", "site.css", "people/man-kit.bin", "voices/hi.mp3", "people/man.jpg", "people/woman.json", "style.css"):
+    for name in ("app.js", "ui.js", "reps.js", "counting.js", "background.js", "backdrops/stadium.jpg", "backdrops/box.jpg", "land.webp", "report.js", "diary.js", "umpire.js", "call.js", "simulator.js", "body.js", "head.js", "person.js", "moves.js", "ground.js", "home.js", "movements.js", "site.js", "site.css", "people/man-kit.bin", "voices/hi.mp3", "people/man.jpg", "people/woman.json", "style.css"):
         assert client.get(f"/static/{name}").status_code == 200
 
 

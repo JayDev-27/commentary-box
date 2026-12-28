@@ -246,6 +246,7 @@ check('hands must converge overhead',jackFrame(wideHands).open,false);
 const bentArm = jackPoints(1);
 bentArm[15].y += 1;
 check('bent elbow invalidates jack',jackScore([ready,jackFrame(bentArm),swing,high,swing,ready]),0);
+check('an elbow misread on the way up and again on the way down does not spoil a jack',jackScore([ready,swing,jackFrame(bentArm),high,swing,jackFrame(bentArm),ready],100),1);
 check('one misread elbow does not spoil a jack',jackScore([ready,swing,jackFrame(bentArm),high,swing,ready],100),1);
 const hiddenHand = jackPoints(2);
 hiddenHand[16].visibility = 0;

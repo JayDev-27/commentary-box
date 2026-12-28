@@ -68,6 +68,7 @@ if (document.body.dataset.move || location.hash.length > 1) document.body.classL
         <canvas id="poster" aria-hidden="true" width="1120" height="840"></canvas>
         <p id="headline">The ground is yours.</p>
         <video id="camera" playsinline muted></video>
+        <canvas id="backdrop"></canvas>
         <canvas id="simulator" hidden></canvas>
         <canvas id="pose"></canvas>
         <div id="feed"><span id="phase">Ready</span> <span data-exercise>Squats</span></div>
@@ -126,6 +127,7 @@ if (document.body.dataset.move || location.hash.length > 1) document.body.classL
           <p id="sim-help">During the set, drag the picture to walk round the athlete. The AI watches the picture and counts, just as it does for you.</p>
         </div>
       </details>
+      <details id="backgrounds"></details>
       <details id="tips"><summary>Camera setup</summary><p id="note">Stand side-on, with your whole body in view. Your video stays on this device.</p></details>
       <div id="startRow">
         <button id="go" type="submit" form="controls" disabled>Start set</button>

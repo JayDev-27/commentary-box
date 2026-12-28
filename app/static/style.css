@@ -12,7 +12,7 @@ main{display:flex;flex-wrap:wrap;align-items:stretch;gap:24px;margin:0 auto;padd
 #camera{transform:scaleX(-1)}
 #simulator{touch-action:pan-y;cursor:grab}
 #simulator:active{cursor:grabbing}
-#pose,#countdown,#headline{pointer-events:none}
+#pose,#backdrop,#countdown,#headline{pointer-events:none}
 #stage:not([data-state=idle]) #poster{filter:blur(10px)}
 #headline{position:absolute;inset:7% 7% auto;font:400 min(7.4cqw,76px)/1.04 var(--serif);letter-spacing:-.022em;text-wrap:balance}
 #stage:not([data-state=idle]) #headline,#picture:has(#simulator:not([hidden])) #headline{display:none}
@@ -129,7 +129,7 @@ main{max-width:1780px;padding-top:86px}
 body:has(#stage:is([data-state=loading],[data-state=playing])) :is(#rail,main>section,.foot){display:none}
 body:has(#stage:is([data-state=playing],[data-state=loading])) main{padding-bottom:20px}
 #picture{height:calc(100dvh - 216px);min-height:310px;aspect-ratio:auto;background:linear-gradient(#c7c3ee,#ffdfbf 58%)}
-#picture #camera,#picture #pose,#picture #simulator{object-fit:contain}
+#picture #camera,#picture #backdrop,#picture #pose,#picture #simulator{object-fit:contain}
 /* Use the simulator's native frame, including the empty ground in practice. */
 #stage:is(.practice,:has(#simulator:not([hidden])))[data-state=done]{
   width:min(100%,calc(max(310px,100dvh - 245px) * 4 / 3 + 8px));margin-inline:auto
@@ -415,12 +415,12 @@ body.choosing .nav{right:var(--edge)}
 :is(#repChoices,#countChoices) label:has(:checked){background:var(--ink);color:white}
 :is(#repChoices,#countChoices) label:first-child{border-radius:9px 0 0 9px}
 :is(#repChoices,#countChoices) label:last-child{border-radius:0 9px 9px 0}
-:is(#cameraTips,#simulation,#tips){border-block:1px solid #19172d1c}
-:is(#cameraTips,#simulation,#tips) summary{cursor:pointer;display:flex;align-items:center;padding:11px 6px;gap:10px}
-:is(#cameraTips,#simulation,#tips) summary:before{content:"⚙";font:22px/1 system-ui}
-:is(#cameraTips,#simulation,#tips) summary:after{content:"›";margin-left:auto;font:24px/1 system-ui}
-:is(#cameraTips,#simulation,#tips)[open] summary:after{transform:rotate(90deg)}
-:is(#cameraTips,#simulation,#tips) p{font-weight:400;padding:0 6px 12px}
+:is(#cameraTips,#simulation,#tips,#backgrounds){border-block:1px solid #19172d1c}
+:is(#cameraTips,#simulation,#tips,#backgrounds) summary{cursor:pointer;display:flex;align-items:center;padding:11px 6px;gap:10px}
+:is(#cameraTips,#simulation,#tips,#backgrounds) summary:before{content:"⚙";font:22px/1 system-ui}
+:is(#cameraTips,#simulation,#tips,#backgrounds) summary:after{content:"›";margin-left:auto;font:24px/1 system-ui}
+:is(#cameraTips,#simulation,#tips,#backgrounds)[open] summary:after{transform:rotate(90deg)}
+:is(#cameraTips,#simulation,#tips,#backgrounds) p{font-weight:400;padding:0 6px 12px}
 :is(#openWorkout,#startRow){min-height:50px;font-weight:600;font-size:19px}
 @media(prefers-reduced-motion:no-preference){
  :is(#workoutSetup,#rail):not([hidden]){animation:openSetup .55s .4s both}
@@ -439,7 +439,7 @@ body.choosing .nav{right:var(--edge)}
  :is(#pitchChoices,#arenaChoices) :is(img,svg){height:35px}
  :is(#pickedLanguage,#language),:is(#sampleVoice,#arenaSample),:is(#repChoices,#countChoices) label{height:36px}
  :is(#sampleVoice,#arenaSample){width:36px}
- :is(#cameraTips,#simulation,#tips) summary{padding:5px}
+ :is(#cameraTips,#simulation,#tips,#backgrounds) summary{padding:5px}
  :is(#openWorkout,#startRow){min-height:42px}
 }
 
@@ -529,3 +529,22 @@ body:has(#stage[data-state=idle]):not(.choosing) .foot{display:none}
 @media(min-width:701px) and (max-width:840px){.nav{padding-right:4px}.nav .brand{font-size:18px}.nav li a{padding-inline:7px}}
 /* The last balls roll in from past the edge of a phone. */
 html,body{overflow-x:clip}
+/* What is behind you on camera */
+#backgrounds summary small{margin-left:auto;font-size:14px;color:var(--slate)}
+#backgrounds summary:after{margin-left:0}
+#backgrounds>div{display:grid;gap:10px;padding:0 6px 12px}
+#backgrounds p{padding:0;font-size:14px;color:var(--slate)}
+#backgrounds p:empty,#backgrounds [hidden]{display:none}
+.backdrops{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:10px 8px}
+.backdrops label{position:relative;display:block;text-align:center;font-size:13px;line-height:1.2;cursor:pointer}
+.backdrops input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.backdrops i{display:block;aspect-ratio:4/3;margin-bottom:5px;border-radius:10px;background:#dfe0f8 center/cover;box-shadow:inset 0 0 0 1px #16172b22}
+.backdrops [data-kind=light]{background:linear-gradient(120deg,#c3cbf4,#f6d3b4 60%,#cfd8b0)}
+.backdrops [data-kind=strong]{background:radial-gradient(at 20% 30%,#aab6ef,#0000 60%),radial-gradient(at 80% 70%,#f4b98c,#0000 60%),#d9d3ea}
+.backdrops [data-kind=village]{background-color:#e9e6f8}
+.backdrops [data-kind=none]{background:linear-gradient(to top right,#0000 48.5%,#c4532a 49% 51%,#0000 51.5%),#fff}
+.backdrops [data-kind=own]:not([style]){background:linear-gradient(#5550,#5550),linear-gradient(var(--indigo),var(--indigo)) center/2px 26% no-repeat,linear-gradient(var(--indigo),var(--indigo)) center/20% 2px no-repeat,#e3e2fb}
+.backdrops :checked+i{box-shadow:0 0 0 3px var(--indigo)}
+.backdrops :focus-visible+i{outline:3px solid var(--ember);outline-offset:4px}
+#backgrounds canvas{width:100%;border-radius:12px;background:var(--ink)}
+#backgrounds button{min-height:44px;font-size:16px}

@@ -95,7 +95,7 @@ export const PUSH_DEPTH = 110;
 export const MAX_CHEST_HEIGHT = 0.72;
 const RIG = { up: 155, depth: 100, chest: 0.5 }; // for the athlete's own joints, which are exact
 // Every exercise we count. move is its name in moves.js and in the address of the page.
-// down is the bend that is deep enough.
+// down is the bend that is deep enough. up: the limb goes up, and its angle is measured down from overhead.
 export const EXERCISES = {
   squats: {
     move: 'squat', one: 'squat', many: 'squats', title: 'Squats', works: 'Thighs & glutes',
@@ -114,7 +114,7 @@ export const EXERCISES = {
   },
   jacks: {
     move: 'jack', one: 'jumping jack', many: 'jumping jacks', title: 'Jumping jacks', works: 'Full body & cardio',
-    joint: 'arms, from overhead,', down: 30, missed: 'not wide enough to count',
+    joint: 'arms raised to', down: 30, up: true, enough: 'Full jack', missed: 'not wide enough to count',
     tip: 'Face the camera with hands and feet visible. Jump out, bring both hands together overhead, then jump back with hands by your thighs.',
   },
 };
@@ -330,8 +330,8 @@ export function jackFrame(points, aspect = 1) {
   return {valid:true, angles, width, hip, ankles:[xy(27),xy(28)], feet, extended, sweep, closed, open, closeHands, hint};
 }
 
-// Arms may look bent for this long in a rep. The detector often misreads an elbow for a frame or two
-// as the arm passes the shoulder.
+// Arms may look bent for this long at a stretch. The detector often misreads an elbow for a few frames
+// as the arm passes the shoulder, on the way up and again on the way down.
 const BENT_MS = 150;
 export class JackCounter {
   constructor() {
@@ -342,7 +342,7 @@ export class JackCounter {
   resetMotion() {
     this.base = this.start = this.lastSeen = null;
     this.out = this.air = this.peak = this.back = this.returnAir = false;
-    this.highest = this.bent = 0;
+    this.highest = this.bent = this.bentNow = 0;
   }
   update(f, now) {
     if (this.lastSeen !== null && now-this.lastSeen > 350) this.resetMotion();
@@ -368,16 +368,17 @@ export class JackCounter {
     const airborne = b.hip-f.hip > .035*b.width &&
       f.ankles.every((pt,i) => b.ankles[i].y-pt.y > .05*b.width);
     this.highest = Math.max(this.highest, Math.min(...f.angles));
-    if (!f.extended) this.bent += passed;
+    this.bentNow = f.extended ? 0 : this.bentNow + passed;
+    this.bent = Math.max(this.bent, this.bentNow);
     if (!this.peak) {
       if (f.sweep) this.out = true;
-      if (airborne && f.sweep) this.air = true;
+      if (airborne) this.air = true; // on a slow camera this may not be the frame of the sweep
       const apart = f.ankles.every((pt,i) => (pt.x-b.ankles[i].x) *
         Math.sign(f.ankles[i].x-f.ankles[1-i].x) > .18*b.width);
       if (this.out && this.air && f.open && apart) this.peak = f;
     } else {
       if (f.sweep) this.back = true;
-      if (airborne && f.sweep && f.feet < this.peak.feet) this.returnAir = true;
+      if (airborne && f.feet < this.peak.feet) this.returnAir = true;
     }
     return null;
   }
