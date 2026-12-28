@@ -1,4 +1,4 @@
-import { simulatorCounter, EXERCISES, PushupCounter, pushupFrame, SquatCounter, kneeAngle, kneeAngles } from './reps.js';
+import { LungeCounter, lungeFrame, simulatorCounter, EXERCISES, PushupCounter, pushupFrame, SquatCounter, kneeAngle, kneeAngles } from './reps.js';
 import { loadPose } from './pose.js';
 import * as ui from './ui.js';
 import * as report from './report.js';
@@ -13,11 +13,11 @@ const IDLE_MS = 7000;
 const NUDGE_GAP_MS = 10000; // never nag more often than this
 const SPEECH_MS = 8000; // longest recording
 const VOICE_MS = 20000; // longest recording of the player's voice; it normally stops itself
-const { pushup } = ui;
-const exercise = pushup ? 'pushups' : 'squats';
+const { pushup, lunge } = ui;
+const exercise = lunge ? 'lunges' : pushup ? 'pushups' : 'squats';
 const { many } = EXERCISES[exercise];
-const Counter = pushup ? PushupCounter : SquatCounter;
-const BEST_KEYS = { squats: 'commentary-box-best', pushups: 'commentary-box-pushup-best' };
+const Counter = lunge ? LungeCounter : pushup ? PushupCounter : SquatCounter;
+const BEST_KEYS = { lunges: 'commentary-box-lunge-best', squats: 'commentary-box-best', pushups: 'commentary-box-pushup-best' };
 const BEST_KEY = BEST_KEYS[exercise];
 // ?demo=1 plays a pretend set: no camera, no API key, no sound.
 // The workout picker opens some of our sections inside its card, and no set is played there.
@@ -115,7 +115,14 @@ async function askForSet(set) {
 }
 
 async function loadCues(target) {
-  if (DEMO) return (await import('./demo.js')).demoCues(target, exercise);
+  if (DEMO) {
+    const demo = await import('./demo.js');
+    if (lunge && language.value === 'hi-IN') {
+      const tracks = await hindiLungeDemo;
+      if (tracks) return demo.lungeCues(tracks, target);
+    }
+    return demo.demoCues(target, exercise);
+  }
   const { cues } = await askForSet({ language: language.value, target, best: getBest(), exercise });
   return Promise.all(cues.map(async cue => ({ ...cue, clip: await decode(cue.audio) })));
 }
@@ -160,8 +167,8 @@ async function countdown(session) {
 
 async function openSimulator() {
   const who = player.value;
-  simulator ??= (pushup
-    ? import('./demo.js').then(m => m.createPushupSimulator(ui.simulator))
+  simulator ??= (pushup || lunge
+    ? import('./demo.js').then(m => m.createPushupSimulator(ui.simulator, lunge ? 'lunge' : 'pushup'))
     : import('./simulator.js').then(m => m.createSimulator(ui.simulator)))
     .catch(error => { simulator = undefined; throw error; });
   const sim = await simulator;
@@ -236,7 +243,7 @@ async function start() {
     }
     if (!await countdown(session)) return;
     session.lastMove = performance.now();
-    session.counter = sim && !session.pose ? simulatorCounter(pushup) : new Counter();
+    session.counter = sim && !session.pose && !lunge ? simulatorCounter(pushup) : new Counter();
     session.live = true;
     ui.controls.pause.disabled = false;
     ui.showPause(false);
@@ -257,7 +264,7 @@ function look(session, picture, now) {
   } catch (error) {
     if (!session.sim) throw error;
     session.pose = null;
-    session.counter = simulatorCounter(pushup);
+    if (!lunge) session.counter = simulatorCounter(pushup);
   }
 }
 
@@ -273,10 +280,16 @@ function watch(session) {
       lastFrame = frame;
       const seen = look(session, picture, now);
       const world = seen?.worldLandmarks[0];
-      const reading = pushup ? pushupFrame(world) : { angle: kneeAngle(world), angles: kneeAngles(world) };
+      const reading = lunge ? lungeFrame(world) : pushup ? pushupFrame(world) : { angle: kneeAngle(world), angles: kneeAngles(world) };
       let { angle, clearance } = reading;
       ui.drawPose(seen?.landmarks[0], reading.angles, picture);
-      if (session.sim) {
+      if (lunge) {
+        // A rendered athlete provides exact joint positions even when the
+        // camera detector loses the far knee. Use the image for the overlay.
+        angle = session.sim ? session.sim.lungeFrame : reading;
+        if (session.sim) ui.showReading('Knees: ' + angle.angles.map(a => Math.round(a) + '°').join(' / '));
+        else ui.showHint(reading.hint);
+      } else if (session.sim) {
         const real = Math.round(pushup ? session.sim.elbow : session.sim.knee), joint = pushup ? 'Elbow' : 'Knee';
         if (seen) {
           if (angle !== null) ui.showReading(`${joint}: AI sees ${Math.round(angle)}°, really ${real}°`);
@@ -330,7 +343,7 @@ function onRep(now) {
     coach.finished(target, exercise);
   }
   umpire.offer(spoken, squats, exercise);
-  if (sim) return ui.showReading(pose ? `The AI counted ${target} full ${many}.` : `Simulation complete: ${target} full ${many}.`);
+  if (sim) return ui.showReading(pose && !lunge ? `The AI counted ${target} full ${many}.` : `Simulation complete: ${target} full ${many}.`);
   const question = cues.get('interview');
   const lastLine = playing;
   if (!question || !lastLine) return;
@@ -596,7 +609,7 @@ ui.controls.pause.addEventListener('click', () => {
   if (!game?.live) return;
   game.paused = !game.paused;
   if (game.paused) {
-    if (pushup && !game.sim) game.counter.resetMotion();
+    if ((pushup || lunge) && !game.sim) game.counter.resetMotion();
     silence();
     ui.showCountdown();
   } else {
@@ -619,7 +632,11 @@ talk.addEventListener('click', () => {
 
 const config = await api('/api/config');
 ui.setup(config);
-if (pushup && DEMO && !simulated()) player.value = 'man';
+const hindiLungeDemo = lunge && DEMO
+  ? import('./demo.js').then(m => m.loadLungeClips(speaker)).catch(() => null)
+  : null;
+if (hindiLungeDemo) speed.value = '1.9'; // 3.5 seconds per rep leaves room for the final call
+if ((pushup || lunge) && DEMO && !simulated()) player.value = 'man';
 umpire.setup(fetchReview, speakReview);
 if (config.calls) callIn.setup(aboutPlayer, clearTheLine);
 diary.setup(takeNote);
@@ -639,7 +656,8 @@ ui.showBest(getBest());
 ui.setState('idle');
 if (simulated() && !PICKING) choosePlayer(); // the browser remembered it after a reload
 count.addEventListener('change', () => ui.setReps(0, count.value));
-if (DEMO) ui.showHint(`Demo: pretend ${many} and sample lines.`);
+if (DEMO) ui.showHint(hindiLungeDemo && language.value === 'hi-IN'
+  ? 'Hindi demo: start a set to hear five lunge calls.' : `Demo: pretend ${many} and sample lines.`);
 else if (!config.key_set) ui.showHint('No API key yet. Add SARVAM_API_KEY to .env and restart, or open /?demo=1.');
 
 // Arrived by a link to one of the parts in the card.

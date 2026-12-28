@@ -21,6 +21,7 @@ import re
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import httpx
 from sarvamai import RealtimeAudioInput, RealtimeEnd
@@ -59,11 +60,11 @@ FRIEND_LANGUAGES = {
     "od-IN": "Odia",
 }
 TARGETS = (10, 15, 20)
-EXERCISES = {"squats": ("squat", "squats"), "pushups": ("push-up", "push-ups")}  # one, many
+EXERCISES = {"squats": ("squat", "squats"), "pushups": ("push-up", "push-ups"), "lunges": ("lunge", "lunges")}  # one, many
 TRIES = 3  # how often to ask again for lines we cannot use
 MIN_TARGET, MAX_TARGET = 5, 30  # a workout plan may ask for any number between these
 PLAN_SECONDS = 60  # longest wait for Document AI
-IN_A_PLAN = {"squats": "squats, स्क्वाट, ஸ்குவாட்", "pushups": "push-ups, press-ups, पुश-अप, புஷ்-அப்"}
+IN_A_PLAN = {"lunges": "lunges, लंज, லஞ்ச்", "squats": "squats, स्क्वाट, ஸ்குவாட்", "pushups": "push-ups, press-ups, पुश-अप, புஷ்-அப்"}
 
 
 def plan_fields(exercise):
@@ -142,6 +143,8 @@ def plan_cues(target, best, exercise="squats"):
         None,
         "The set is over. Ask the athlete: so, how did that feel?",
     )
+    if exercise == "lunges":
+        cues["start"] = (None, "Welcome the athlete. Each completed lunge counts once, either leg.")
     return cues
 
 
@@ -338,6 +341,21 @@ async def follow(client, language, sound, show):
             sending.cancel()
 
 
+def recorded_lunges(target):
+    folder = Path(__file__).parent / "static" / "lunges"
+    stages = {"start": "start", "first": "rep_1", "halfway": f"rep_{(target + 1) // 2}",
+              "last": f"rep_{target - 1}", "finish": f"rep_{target}"}
+    try:
+        tracks = json.loads((folder / "hi.json").read_text(encoding="utf-8"))
+        return {
+            stages[t["name"]]: (t["text"], t["by"], base64.b64encode(
+                (folder / (t["name"] + ".mp3")).read_bytes()).decode("ascii"))
+            for t in tracks
+        }
+    except (OSError, ValueError, KeyError):
+        return {}  # Generate the full set as usual if assets are missing.
+
+
 def build_set(client, language, target, best, clip=None, exercise="squats"):
     """Write and voice a whole set up front, so no line is late during it.
 
@@ -345,14 +363,22 @@ def build_set(client, language, target, best, clip=None, exercise="squats"):
     stays with the usual commentator: nobody interviews themselves.
     """
     cues = plan_cues(target, best, exercise)
-    lines = write_script(client, language, cues, exercise)
+    saved = recorded_lunges(target) if exercise == "lunges" and language == "hi-IN" and not clip else {}
+    if saved and target % 2:
+        cues.pop(f"rep_{target // 2}", None)
+        halfway = (target + 1) // 2
+        cues[f"rep_{halfway}"] = (halfway, "Halfway through the lunges.")
+    remaining = {key: cue for key, cue in cues.items() if key not in saved}
+    lines = write_script(client, language, remaining, exercise)
     by = {
         key: "me" if clip and key != "interview" else "woman" if key in hers(cues) else "man"
         for key in cues
     }
+    for key, (text, speaker, _) in saved.items():
+        lines[key], by[key] = text, speaker
     with ThreadPoolExecutor(max_workers=6 if clip else 4) as pool:
         clips = list(pool.map(
-            lambda key: speak_as(client, lines[key], language, clip)
+            lambda key: saved[key][2] if key in saved else speak_as(client, lines[key], language, clip)
             if by[key] == "me" else speak(client, lines[key], language, by[key]),
             cues,
         ))

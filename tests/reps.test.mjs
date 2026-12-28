@@ -1,6 +1,6 @@
 // Run with: node tests/reps.test.mjs
 // On a Mac without Node, see the README.
-import { simulatorCounter, PushupCounter, pushupFrame, SquatCounter, angleAt, kneeAngle } from '../app/static/reps.js';
+import { LungeCounter, lungeFrame, simulatorCounter, PushupCounter, pushupFrame, SquatCounter, angleAt, kneeAngle } from '../app/static/reps.js';
 
 let failed = 0;
 const say = globalThis.console?.log ?? globalThis.print;
@@ -149,6 +149,47 @@ for (const [angle, chest] of [[83, .61], [142, .85], [96, .64], [129, .82]]) {
   }
 }
 check('full push-ups count on camera and half ones do not', [seen.count, calls.filter(c => c === 'rep').length], [2, 2]);
+
+// Side view in metres. Swap the legs to exercise both lead sides.
+function stride(front, bent) {
+  const points = [];
+  const lead = bent ? [p(0,-.52),p(.39,-.42),p(.39,0)] : [p(0,-.84),p(0,-.42),p(0,0)];
+  const back = bent ? [p(0,-.52),p(0,-.12),p(-.4,-.1)] : lead;
+  for (const side of [0,1]) (side === front ? lead : back).forEach((pt,j) => {
+    points[23 + 2*j + side] = pt;
+  });
+  return points;
+}
+const standFrame = lungeFrame(stride(0,false));
+const leftStep = lungeFrame(stride(0,true));
+const rightStep = lungeFrame(stride(1,true));
+const lunges = new LungeCounter();
+let clockMs = 0;
+function feedLunge(sample, frames = 1) {
+  for (let i=0;i<frames;i++) lunges.update(sample, clockMs += 100);
+}
+feedLunge(leftStep,10);
+feedLunge(standFrame);
+check('bottom start is not a lunge',lunges.count,0);
+feedLunge(leftStep,18);
+check('holding low never scores',lunges.count,0);
+feedLunge(standFrame,3);
+feedLunge(rightStep,9);
+feedLunge(standFrame);
+check('each returned leg counts once',lunges.count,2);
+feedLunge({...leftStep,deep:false},8);
+feedLunge(standFrame);
+check('partial lunge is logged as shallow',lunges.squats.at(-1).counted,false);
+feedLunge(leftStep,8);
+feedLunge(lungeFrame(null),5);
+feedLunge(standFrame);
+feedLunge(rightStep,2);
+feedLunge(standFrame);
+const together = stride(0,true);
+together[28] = together[27];
+feedLunge(lungeFrame(together),10);
+feedLunge(standFrame);
+check('lost tracking, fast dips and feet together do not score',lunges.count,2);
 
 if (failed) throw new Error(`${failed} failed`);
 say('all passed');
