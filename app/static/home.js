@@ -25,7 +25,7 @@ const LINEUP = [ // who does what, and what to say about it
   ['run', 'woman', 'Running', 'Legs, lungs, heart', 'Tall through the hips, quick light steps.'],
 ];
 const STACK = [
-  ['Cowork', 'Plans your week', 'Say what you want from the new year. An agent plans seven days of squats, and changes them when you ask.'],
+  ['Cowork', 'Plans your week', 'Say what you want from the new year. An agent plans seven days of squats and push-ups, and changes them when you ask.'],
   ['Document AI', 'Reads your plan', 'Show it a photo of your workout plan and it finds how many squats you owe.'],
   ['Saaras', 'Hears you', 'Say “fifteen squats, let’s go” in your language. No form to fill in.'],
   ['Prism', 'Decides', 'Turns what you said into a target. Afterwards it hears whether you are proud, tired or hurt.'],

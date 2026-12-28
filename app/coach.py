@@ -1,6 +1,7 @@
-"""The team coach: a Cowork agent, run through Sarvam's Managed Agents, that plans a week of squats.
+"""The team coach: a Cowork agent, run through Sarvam's Managed Agents, that plans a week of squats
+and push-ups.
 
-plan_week:   the player's goal, in their words -> 7 days of squats, in their language.
+plan_week:   the player's goal, in their words -> 7 days of sets, in their language.
 change_week: "make Friday a rest day" -> the same conversation, so the coach remembers the plan.
 
 The agent lives in Sarvam's workspace. coach() makes it from the text below the first time, and
@@ -11,12 +12,13 @@ anything wrong goes back to the coach to put right.
 import logging
 import threading
 import uuid
-from typing import List
+from typing import List, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from sarvam_managed_agents import AgentSpec, Limits, ModelSettings, NotFoundError, Reasoning
 
 from app.sarvam import (
+    EXERCISES,
     LANGUAGES,
     MAX_TARGET,
     MIN_TARGET,
@@ -33,7 +35,7 @@ log = logging.getLogger("commentary_box")
 
 FIXES = 2  # how often the coach may correct a plan
 WAIT = 25  # seconds for one answer; it normally takes 3 to 5
-BEGINNER = 10  # squats in a set we take a new player to manage
+BEGINNER = {"squats": 10, "pushups": 5}  # what we take a new player to manage in a set
 STEP = 5  # how far above their best a set may go in one week
 REST_DAYS = 2
 IN_A_ROW = 3  # most training days without a rest
@@ -41,7 +43,8 @@ IN_A_ROW = 3  # most training days without a rest
 
 class Day(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    squats: int = Field(ge=0, le=MAX_TARGET, description=f"Squats in one set: 0 to rest, otherwise {MIN_TARGET} to {MAX_TARGET}")
+    exercise: Literal["squats", "pushups", "rest"] = Field(description="The one exercise of the day, or rest")
+    reps: int = Field(ge=0, le=MAX_TARGET, description=f"Reps in one set: 0 to rest, otherwise {MIN_TARGET} to {MAX_TARGET}")
     sets: int = Field(ge=0, le=3, description="0 to rest, otherwise 1 to 3")
     note: str = Field(max_length=90, description="What the day is for, at most 8 words, without numbers or names of days")
 
@@ -53,16 +56,21 @@ class Week(BaseModel):
 
 
 COACH = AgentSpec(
-    name="commentary-box-coach",
+    name="commentary-box-coach-2",  # a new name when Week changes shape, so a site still running the old one keeps working
     description="Plans a week of squats towards a New Year goal for Commentary Box.",
-    instructions=f"""You are the coach of a one-player cricket team. The only exercise is squats.
+    instructions=f"""You are the coach of a one-player cricket team. There are two exercises: squats and push-ups.
 Plan the player's next 7 days towards their goal. Day 1 is today.
+
+Which exercise:
+- if the goal names one, or asks for only one, plan only that one
+- if the goal is about the legs or knees, plan squats; if it is about the arms, chest or shoulders, plan push-ups
+- otherwise plan both, on different days, one exercise a day
 
 Every plan:
 - has at least {REST_DAYS} rest days, and never more than {IN_A_ROW} training days in a row
-- has {MIN_TARGET} to {MAX_TARGET} squats in a set, and 1 to 3 sets, on each training day
+- has {MIN_TARGET} to {MAX_TARGET} reps in a set, and 1 to 3 sets, on each training day
 - starts easy and builds up gently, staying within the limits you are given
-- gives a rest day 0 squats and 0 sets, and a note that says it is for rest
+- gives a rest day the exercise "rest", 0 reps and 0 sets, and a note that says it is for rest
 
 If you are told how last week went, use it: go easier after missed days, a little further after a full week.
 When asked for a change, change only that. If it breaks a rule above, keep the rule and say so kindly in the message.
@@ -99,23 +107,27 @@ def faults(week, language, most):
     """What is wrong with a plan, in words the coach can act on."""
     found = []
     days = week.days
+    training = [day for day in days if day.exercise != "rest"]
     for n, day in enumerate(days, 1):
-        if bool(day.squats) != bool(day.sets):
-            found.append(f"Day {n} must have both squats and sets, or 0 of both.")
-        elif 0 < day.squats < MIN_TARGET:
-            found.append(f"Day {n} has fewer than {MIN_TARGET} squats in a set.")
-    training = [day.squats for day in days if day.squats]
+        if day.exercise == "rest":
+            if day.reps or day.sets:
+                found.append(f"Day {n} is for rest, so it must have 0 reps and 0 sets.")
+        elif not day.reps or not day.sets:
+            found.append(f"Day {n} must have both reps and sets, or be a rest day.")
+        elif day.reps < MIN_TARGET:
+            found.append(f"Day {n} has fewer than {MIN_TARGET} reps in a set.")
     if training:
-        if next(day.sets for day in days if day.squats) > 2:
-            found.append("The first training day may have at most 2 sets.")
-        easy, limit = most
-        if training[0] > easy:
-            found.append(f"The first training day may have at most {easy} squats in a set.")
-        if max(training) > limit:
-            found.append(f"No set may have more than {limit} squats this week.")
+        for exercise, (easy, limit) in most.items():
+            many, own = EXERCISES[exercise][1], [day for day in training if day.exercise == exercise]
+            if own and own[0].sets > 2:
+                found.append(f"The first day of {many} may have at most 2 sets.")
+            if own and own[0].reps > easy:
+                found.append(f"The first day of {many} may have at most {easy} in a set.")
+            if own and max(day.reps for day in own) > limit:
+                found.append(f"No set may have more than {limit} {many} this week.")
         if 7 - len(training) < REST_DAYS:
             found.append(f"There must be at least {REST_DAYS} rest days.")
-        if "1" * (IN_A_ROW + 1) in "".join("1" if day.squats else "0" for day in days):
+        if "1" * (IN_A_ROW + 1) in "".join("0" if day.exercise == "rest" else "1" for day in days):
             found.append(f"There may be at most {IN_A_ROW} training days in a row.")
     words = [week.message, *(day.note for day in days)]
     if not all(word.strip() for word in words):
@@ -126,9 +138,12 @@ def faults(week, language, most):
 
 
 def limits_for(best):
-    """The most squats in a set on the first day, and in the whole week."""
-    easy = max(MIN_TARGET, min(best or BEGINNER, MAX_TARGET))
-    return easy, min(easy + STEP, MAX_TARGET)
+    """For each exercise: the most in a set on its first day, and in the whole week."""
+    most = {}
+    for exercise, beginner in BEGINNER.items():
+        easy = max(MIN_TARGET, min(best.get(exercise) or beginner, MAX_TARGET))
+        most[exercise] = easy, min(easy + STEP, MAX_TARGET)
+    return most
 
 
 def ask(session, text):
@@ -147,10 +162,10 @@ def ask(session, text):
 def settle(client, session, language, best, request):
     """Ask, check the plan, and have the coach correct it until it is right."""
     most = limits_for(best)
-    request += (
-        f"\nWrite in {written_in(language)}. The first training day may have at most 2 sets of {most[0]} "
-        f"squats, and no set this week more than {most[1]}."
-    )
+    request += f"\nWrite in {written_in(language)}."
+    for exercise, (easy, limit) in most.items():
+        many = EXERCISES[exercise][1]
+        request += f" The first day of {many} may have at most 2 sets of {easy}, and no set of {many} this week more than {limit}."
     for _ in range(FIXES + 1):
         week = ask(session, request)
         if week is None:
@@ -173,10 +188,12 @@ def settle(client, session, language, best, request):
 def plan_week(client, agents, language, goal, best, weekday, last_week):
     # As a stranger: otherwise Cowork tells the coach the name of whoever owns the API key.
     session = agents.agents.sessions.create(agent_id=coach(agents), end_user_id=f"player-{uuid.uuid4()}")
-    request = f"Today, day 1, is {weekday}.\nThe player's goal: {goal}\nTheir best set so far: {best or 'none yet, they are new to this'}"
+    request = f"Today, day 1, is {weekday}.\nThe player's goal: {goal}"
+    for exercise, (_, many) in EXERCISES.items():
+        request += f"\nTheir best set of {many} so far: {best.get(exercise) or 'none yet, they are new to this'}"
     if last_week:
         request += "\nHow last week went:\n" + "\n".join(
-            f"Day {n}: " + (f"{day['done']} of {day['sets']} sets of {day['squats']} squats done" if day["sets"] else "rest")
+            f"Day {n}: " + (f"{day['done']} of {day['sets']} sets of {day['reps']} {EXERCISES[day['exercise']][1]} done" if day["exercise"] != "rest" else "rest")
             for n, day in enumerate(last_week, 1)
         )
     return settle(client, session, language, best, request)

@@ -80,8 +80,16 @@ class ReviewRequest(BaseModel):
     squats: List[Squat] = Field(min_length=1, max_length=60)
 
 
+class Best(BaseModel):
+    """The player's longest set of each exercise, 0 for none yet."""
+
+    squats: int = Field(0, ge=0, le=1000)
+    pushups: int = Field(0, ge=0, le=1000)
+
+
 class DayDone(BaseModel):
-    squats: int = Field(ge=0, le=MAX_TARGET)
+    exercise: Literal[tuple(EXERCISES) + ("rest",)]
+    reps: int = Field(ge=0, le=MAX_TARGET)
     sets: int = Field(ge=0, le=3)
     done: int = Field(ge=0, le=20)
 
@@ -92,7 +100,7 @@ Weekday = Literal["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Satur
 class WeekRequest(BaseModel):
     language: Literal[tuple(LANGUAGES)]
     goal: str = Field(min_length=3, max_length=200)
-    best: int = Field(0, ge=0, le=1000)
+    best: Best = Best()
     weekday: Weekday
     last_week: List[DayDone] = Field([], max_length=7)
 
@@ -103,7 +111,7 @@ class ChangeRequest(BaseModel):
     change: str = Field(min_length=3, max_length=200)
     day: int = Field(1, ge=1, le=7)
     weekday: Weekday
-    best: int = Field(0, ge=0, le=1000)
+    best: Best = Best()
 
 
 def api_key():
@@ -348,12 +356,12 @@ def note(audio: UploadFile = File(...), language: Literal[tuple(LANGUAGES)] = Fo
 @app.post("/api/week")
 def week(request: WeekRequest):
     last_week = [day.model_dump() for day in request.last_week]
-    return call("weeks", plan_week, get_agents(), request.language, request.goal, request.best, request.weekday, last_week)
+    return call("weeks", plan_week, get_agents(), request.language, request.goal, request.best.model_dump(), request.weekday, last_week)
 
 
 @app.post("/api/week/change")
 def week_change(request: ChangeRequest):
-    return call("weeks", change_week, get_agents(), request.language, request.session, request.change, request.best, request.day, request.weekday)
+    return call("weeks", change_week, get_agents(), request.language, request.session, request.change, request.best.model_dump(), request.day, request.weekday)
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

@@ -17,7 +17,8 @@ const { pushup } = ui;
 const exercise = pushup ? 'pushups' : 'squats';
 const { many } = EXERCISES[exercise];
 const Counter = pushup ? PushupCounter : SquatCounter;
-const BEST_KEY = pushup ? 'commentary-box-pushup-best' : 'commentary-box-best';
+const BEST_KEYS = { squats: 'commentary-box-best', pushups: 'commentary-box-pushup-best' };
+const BEST_KEY = BEST_KEYS[exercise];
 // ?demo=1 plays a pretend set: no camera, no API key, no sound.
 const DEMO = new URLSearchParams(location.search).has('demo');
 
@@ -39,8 +40,8 @@ let interview; // the question waiting for an answer, or null
 const { form, language, count, talk, player, plan, planFile, speed, depth } = ui.controls;
 const simulated = () => player.value !== 'me';
 
-function getBest() {
-  try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; }
+function getBest(key = BEST_KEY) {
+  try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; }
 }
 function saveBest(value) {
   try { localStorage.setItem(BEST_KEY, value); } catch { /* private window */ }
@@ -320,7 +321,7 @@ function onRep(now) {
   if (mine) {
     report.offer({ language: spoken, target, best: oldBest, exercise });
     diary.add(target, spoken, exercise);
-    if (!pushup) coach.finished(target); // the coach plans squats
+    coach.finished(target, exercise);
   }
   umpire.offer(spoken, squats, exercise);
   if (sim) return ui.showReading(pose ? `The AI counted ${target} full ${many}.` : `Simulation complete: ${target} full ${many}.`);
@@ -499,19 +500,19 @@ function askCoach(path, body) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       language: language.value,
-      best: getBest(),
+      best: { squats: getBest(BEST_KEYS.squats), pushups: getBest(BEST_KEYS.pushups) },
       weekday: new Date().toLocaleDateString('en-US', { weekday: 'long' }),
       ...body,
     }),
   });
 }
 
-// Set the arena up for today's squats. The player still presses Start, so they can get in place.
-function playToday(squats) {
+// Set the arena up for today's set. The player still presses Start, so they can get in place.
+function playToday(day) {
   if (game) return;
-  if (pushup) return location.assign(`/arena?workout=squat&reps=${squats}`);
-  pickCount(squats);
-  ui.showHint(`Today's set is ${squats} squats. Press Start set when you are in place.`);
+  if (day.exercise !== exercise) return location.assign(`/arena?workout=${day.exercise === 'pushups' ? 'pushup' : 'squat'}&reps=${day.reps}`);
+  pickCount(day.reps);
+  ui.showHint(`Today's set is ${day.reps} ${many}. Press Start set when you are in place.`);
   scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 

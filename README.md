@@ -2,7 +2,7 @@
 
 # Commentary Box
 
-**Keep a New Year fitness resolution: a coach plans your week of squats, your webcam counts them, and a cricket-style commentator calls every one live, in your language.**
+**Keep a New Year fitness resolution: a coach plans your week, your webcam counts your squats and push-ups, and a cricket-style commentator calls every one live, in your language.**
 
 [Try it](https://commentary-box-uvpy.onrender.com) · [Arena](https://commentary-box-uvpy.onrender.com/arena) · [Movements](https://commentary-box-uvpy.onrender.com/movements) · [Report a bug](https://github.com/JayDev-27/commentary-box/issues/new/choose)
 
@@ -24,7 +24,7 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 
 ## What it does
 
-**The team coach.** Say what you want from the new year in your own words. You get seven days of squats that start from your best set, build up gently and include rest days, in your language. Ask for changes ("I can't train on Friday"), and at the end of the week the next plan starts from how this one went. Mention pain, illness or pregnancy and it plans rest and tells you to see a doctor first.
+**The team coach.** Say what you want from the new year in your own words. You get seven days of squats and push-ups that suit your goal, start from your best set of each, build up gently and include rest days, in your language. Ask for changes ("I can't train on Friday"), and at the end of the week the next plan starts from how this one went. Mention pain, illness or pregnancy and it plans rest and tells you to see a doctor first.
 
 **A set.**
 
@@ -41,13 +41,13 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 
 <img src="docs/knee.jpg" width="840" alt="A 3D athlete standing side-on while the site measures the angle of the knee">
 
-The site has three pages. **Home** is a 3D film you scroll through, from the commentary box down to the pitch. **Movements** lets you walk round a man and a woman doing seven exercises. **Arena** is where you do a set: squats, or push-ups, which are counted by your elbows, your body line and how low your chest gets. Both get live commentary, the interview, the match report and the third umpire. The coach plans squats only.
+The site has three pages. **Home** is a 3D film you scroll through, from the commentary box down to the pitch. **Movements** lets you walk round a man and a woman doing seven exercises. **Arena** is where you do a set: squats, or push-ups, which are counted by your elbows, your body line and how low your chest gets. Both get live commentary, the interview, the match report and the third umpire.
 
 ## Built with Sarvam AI
 
 | Step | Sarvam product | Model |
 | -- | -- | -- |
-| Plan your week, and change it when you ask | Cowork agent, run from code with Managed Agents | agent `commentary-box-coach`, on `deepseekv4.1-flash-1017` |
+| Plan your week, and change it when you ask | Cowork agent, run from code with Managed Agents | agent `commentary-box-coach-2`, on `deepseekv4.1-flash-1017` |
 | Hear a spoken command and its language | Saaras | `saaras:v4` |
 | Decide the target and whether to start | Sarvam Prism | `sarvam-prism` |
 | Write the commentary | Sarvam 105B | `sarvam-105b-conversations` |
@@ -135,6 +135,7 @@ GitHub runs both on every push to `main`.
 | [app/sarvam.py](app/sarvam.py) | Every call to Sarvam |
 | [app/coach.py](app/coach.py) | The team coach: its instructions, and the checks on every plan |
 | [app/limits.py](app/limits.py) | The daily limits |
+| [scripts/dub.py](scripts/dub.py) | Dubs a video into another language with Sarvam's Dubbing API |
 | [app/static/](app/static) | The pages, the 3D and the counting, in plain JavaScript with no build step |
 | [tests/](tests) | Tests for the server, the squat counter and following a reading |
 | [DESIGN.md](DESIGN.md) | The look of the site |

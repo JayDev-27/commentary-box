@@ -1,9 +1,11 @@
-// The team coach: say what you want from the new year and get a week of squats towards it.
+// The team coach: say what you want from the new year and get a week of squats and push-ups towards it.
 // A Cowork agent writes the plan. It is kept on this device, and sets done here tick it off.
 
+import { EXERCISES } from './reps.js';
+
 const KEY = 'commentary-box-week';
-const GOALS = ['30 squats a day in the new year', 'Stronger legs, I sit all day', 'Get back into exercise'];
-const CHANGES = ['Make it easier', 'Make it harder', 'Make today a rest day'];
+const GOALS = ['30 squats a day in the new year', 'Stronger legs and arms', 'My first ten push-ups'];
+const CHANGES = ['Make it easier', 'Make it harder', 'Add more push-ups', 'Make today a rest day'];
 
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -38,7 +40,7 @@ const style = el('style', { textContent: `
   #coach ol{grid-template-columns:1fr}
   #coach li{grid-template-columns:4.6em minmax(0,1fr);align-items:baseline;column-gap:12px}
   #coach li strong{font-size:26px}
-  #coach li :is(small,em){grid-column:2}
+  #coach li :is(span,small,em){grid-column:2}
 }` });
 
 const goal = el('input', { type: 'text', id: 'coach-goal', maxLength: 200, minLength: 3, required: true, placeholder: GOALS[0], autocomplete: 'off' });
@@ -61,10 +63,10 @@ plan.style.cssText = 'gap:14px;width:100%;justify-items:start';
 const status = el('p', { role: 'status' });
 const section = el('section', { id: 'coach' }, style,
   el('h2', { textContent: 'Team coach' }),
-  el('p', { textContent: 'Tell the coach what you want from the new year. You get seven days of squats that build up gently, with rest days, in the language of your commentary. Every set you finish on camera ticks itself off.' }),
+  el('p', { textContent: 'Tell the coach what you want from the new year. You get seven days of squats and push-ups that build up gently, with rest days, in the language of your commentary. Every set you finish on camera ticks itself off.' }),
   first, ideas, plan, status);
 
-let week = null; // { start, goal, language, session, message, days: [{ squats, sets, note, done }] }
+let week = null; // { start, goal, language, session, message, days: [{ exercise, reps, sets, note, done }] }
 
 function idea(text, input) {
   const button = el('button', { type: 'button', textContent: text });
@@ -79,7 +81,10 @@ const dayNumber = () => Math.round((midnight(Date.now()) - week.start) / 864e5);
 function read() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    return saved?.days?.length === 7 && saved.start ? saved : null;
+    if (saved?.days?.length !== 7 || !saved.start) return null;
+    // Weeks made when the coach only knew squats
+    saved.days = saved.days.map(({ squats, ...day }) => (squats === undefined ? day : { exercise: day.sets ? 'squats' : 'rest', reps: squats, ...day }));
+    return saved;
   } catch { return null; }
 }
 
@@ -108,7 +113,8 @@ function show() {
     date.setDate(date.getDate() + n);
     const row = el('li', {},
       el('b', { textContent: n === now ? 'Today' : date.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' }) }),
-      el('strong', { textContent: day.sets ? (day.sets > 1 ? `${day.sets} × ${day.squats}` : day.squats) : 'Rest' }),
+      el('strong', { textContent: day.sets ? (day.sets > 1 ? `${day.sets} × ${day.reps}` : day.reps) : 'Rest' }),
+      ...day.sets ? [el('span', { lang: 'en', textContent: EXERCISES[day.exercise].many })] : [],
       el('small', { textContent: day.note }));
     const done = day.sets > 0 && day.done >= day.sets;
     if (done) row.append(el('em', { textContent: 'Done' }));
@@ -120,11 +126,11 @@ function show() {
   }));
   const day = week.days[now];
   today.hidden = !over && !(day?.sets > day?.done);
-  today.textContent = over ? 'Plan my next week' : `Set up today’s ${day?.squats} squats`;
+  today.textContent = over ? 'Plan my next week' : `Set up today’s ${day?.reps} ${EXERCISES[day?.exercise]?.many}`;
   second.hidden = tweaks.hidden = over;
 }
 
-const asHistory = () => week.days.map(({ squats, sets, done }) => ({ squats, sets, done: Math.min(done, 20) }));
+const asHistory = () => week.days.map(({ exercise, reps, sets, done }) => ({ exercise, reps, sets, done: Math.min(done, 20) }));
 
 // One request at a time. ask(path, body) fetches a plan; speak(plan, current) reads the message out.
 async function fetchPlan(ask, speak, waiting, path, body, keep) {
@@ -168,7 +174,7 @@ export function setup(ask, speak, play) {
     if (changed) wish.value = '';
   });
   today.addEventListener('click', () => {
-    if (dayNumber() <= 6) return play(week.days[dayNumber()].squats);
+    if (dayNumber() <= 6) return play(week.days[dayNumber()]);
     fetchPlan(ask, speak, 'The coach is planning your next week…', '/api/week', { goal: week.goal, last_week: asHistory() });
   });
   again.addEventListener('click', () => {
@@ -180,10 +186,10 @@ export function setup(ask, speak, play) {
   });
 }
 
-// The player finished a real set. It counts if it was at least as long as today's.
-export function finished(squats) {
+// The player finished a real set. It counts if it is today's exercise and at least as long.
+export function finished(reps, exercise) {
   const day = week?.days[dayNumber()];
-  if (!day?.sets || squats < day.squats) return;
+  if (!day?.sets || exercise !== day.exercise || reps < day.reps) return;
   day.done += 1;
   save();
 }

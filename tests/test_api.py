@@ -659,9 +659,10 @@ def test_pages():
 # ---------- The team coach ----------
 
 
-REST = {"squats": 0, "sets": 0, "note": "आराम का दिन"}
-DAY = {"squats": 10, "sets": 2, "note": "आसान शुरुआत"}
-GOOD = {"message": "चलो शुरू करें", "days": [DAY, REST, DAY, DAY, REST, DAY, REST]}
+REST = {"exercise": "rest", "reps": 0, "sets": 0, "note": "आराम का दिन"}
+DAY = {"exercise": "squats", "reps": 10, "sets": 2, "note": "आसान शुरुआत"}
+PUSH = {"exercise": "pushups", "reps": 5, "sets": 2, "note": "मज़बूत बाज़ू"}
+GOOD = {"message": "चलो शुरू करें", "days": [DAY, REST, PUSH, DAY, REST, PUSH, REST]}
 
 
 class FakeAgents:
@@ -709,11 +710,11 @@ def team(api, monkeypatch):
 
 
 def plan_a_week(client, **changes):
-    return client.post("/api/week", json={"language": "hi-IN", "goal": "30 a day", "best": 10, "weekday": "Sunday", **changes})
+    return client.post("/api/week", json={"language": "hi-IN", "goal": "30 a day", "best": {"squats": 10}, "weekday": "Sunday", **changes})
 
 
 def change_it(client, **changes):
-    return client.post("/api/week/change", json={"language": "hi-IN", "session": "01SESSIONID0", "change": "rest on Friday", "best": 10, "weekday": "Monday", "day": 2, **changes})
+    return client.post("/api/week/change", json={"language": "hi-IN", "session": "01SESSIONID0", "change": "rest on Friday", "best": {"squats": 10}, "weekday": "Monday", "day": 2, **changes})
 
 
 def test_a_week_is_planned_and_spoken(team):
@@ -745,12 +746,15 @@ def test_the_agent_is_set_up_once(team):
 @pytest.mark.parametrize("days, says", [
     ([DAY] * 7, "rest days"),
     ([DAY, DAY, DAY, DAY, REST, REST, DAY], "in a row"),
-    ([{**DAY, "squats": 12}, REST, DAY, REST, DAY, REST, REST], "first training day"),
+    ([{**DAY, "reps": 12}, REST, DAY, REST, DAY, REST, REST], "first day of squats"),
     ([{**DAY, "sets": 3}, REST, DAY, REST, DAY, REST, REST], "2 sets"),
-    ([DAY, REST, {**DAY, "squats": 16}, REST, DAY, REST, REST], "more than 15"),
-    ([DAY, REST, {**DAY, "squats": 3}, REST, DAY, REST, REST], "fewer than 5"),
-    ([DAY, REST, {**DAY, "sets": 0}, REST, DAY, REST, REST], "both squats and sets"),
+    ([DAY, REST, {**DAY, "reps": 16}, REST, DAY, REST, REST], "more than 15"),
+    ([DAY, REST, {**DAY, "reps": 3}, REST, DAY, REST, REST], "fewer than 5"),
+    ([DAY, REST, {**DAY, "sets": 0}, REST, DAY, REST, REST], "both reps and sets"),
     ([{**DAY, "note": "Easy start"}, REST, DAY, REST, DAY, REST, REST], "Hindi"),
+    ([{**PUSH, "reps": 10}, REST, DAY, REST, DAY, REST, REST], "first day of push-ups"),
+    ([PUSH, REST, {**PUSH, "reps": 11}, REST, DAY, REST, REST], "more than 10 push-ups"),
+    ([DAY, {**REST, "sets": 1}, DAY, REST, DAY, REST, REST], "is for rest"),
 ])
 def test_a_bad_plan_goes_back_to_the_coach(team, days, says):
     agents = FakeAgents({"message": "चलो", "days": days}, GOOD)
@@ -779,8 +783,8 @@ def test_a_week_of_rest_is_allowed(team):
 
 def test_the_next_week_knows_how_this_one_went(team):
     agents = FakeAgents()
-    plan_a_week(team(agents), last_week=[{"squats": 10, "sets": 2, "done": 1}, {"squats": 0, "sets": 0, "done": 0}])
-    assert "Day 1: 1 of 2 sets of 10 squats done" in agents.asked[0]
+    plan_a_week(team(agents), last_week=[{"exercise": "pushups", "reps": 10, "sets": 2, "done": 1}, {"exercise": "rest", "reps": 0, "sets": 0, "done": 0}])
+    assert "Day 1: 1 of 2 sets of 10 push-ups done" in agents.asked[0]
     assert "Day 2: rest" in agents.asked[0]
 
 
