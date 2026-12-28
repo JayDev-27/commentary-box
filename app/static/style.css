@@ -531,3 +531,4 @@ body.lunge #stage:is([data-state=playing],[data-state=loading]) #score:after{con
 @media(min-width:701px) and (max-width:840px){.nav{padding-right:4px}.nav .brand{font-size:18px}.nav li a{padding-inline:7px}}
 /* The last balls roll in from past the edge of a phone. */
 html,body{overflow-x:clip}
+body.jack #stage:is([data-state=playing],[data-state=loading]) #score:after { content: "JACKS"; }

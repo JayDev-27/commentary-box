@@ -1,4 +1,4 @@
-import { rigLungeFrame, rigElbowAngle, rigChestHeight } from './reps.js';
+import { rigJackFrame, rigLungeFrame, rigElbowAngle, rigChestHeight } from './reps.js';
 // Sample lines for /?demo=1, so the page can be designed without a key or a camera.
 export function demoCues(target, exercise) {
   const lines = {
@@ -12,29 +12,52 @@ export function demoCues(target, exercise) {
   return Object.entries(lines).map(([id, text]) => ({ id, text }));
 }
 
-// Measure the rendered elbows, independently of the camera overlay.
+// Bring the hands together during the final part of the overhead reach.
+export function jackPose(who, t, { JOINTS, MOVES, solve }) {
+  const spec = MOVES.jack.pose(JOINTS[who], { t });
+  const blend = Math.max(0, (-.15 - .5*Math.cos(2*Math.PI*t))/.35);
+  for (const {dirs} of spec.hands) {
+    const side = Math.sign(dirs[0].x);
+    dirs[0].x += (-side*.08 - dirs[0].x)*blend;
+    dirs[1].x += (-side*.20 - dirs[1].x)*blend;
+  }
+  return solve(who, spec);
+}
+
 export async function createPushupSimulator(canvas, move = 'pushup') {
+  const jack = move === 'jack';
   const lunge = move === 'lunge';
   let phase = 0, steps = 0;
-  const [T, { makeGround, makeRenderer }, { makeAthlete }, { MOVES }] = await Promise.all([
-    import('three'), import('./ground.js'), import('./person.js'), import('./moves.js'),
+  const [T, { makeGround, makeRenderer }, { makeAthlete, makePerson }, { MOVES, solve }, { JOINTS }] = await Promise.all([
+    import('three'), import('./ground.js'), import('./person.js'), import('./moves.js'), import('./body.js'),
   ]);
+  async function makeJack(who) {
+    const person = await makePerson(who);
+    return {
+      group: person.group,
+      still(_, t, steps, dt) {
+        this.pose = jackPose(who, t, { JOINTS, MOVES, solve });
+        person.set(this.pose, dt);
+      },
+    };
+  }
   const renderer = makeRenderer(canvas, { preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(1120, 840, false);
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 4/3, 0.1, 400);
   const ground = makeGround(renderer, scene, { crowd: 1, blades: 50000 });
-  const [start, radius, height] = MOVES[move].look;
+  const [start, radius, height] = jack ? [0, 5.6, 1.12] : MOVES[move].look;
   const focus = new T.Vector3(5, height, 3);
   const people = new Map();
-  let athlete, frame, last, clock = 0, turn = start + .3, drag;
+  let athlete, frame, last, clock = 0, turn = jack ? 0 : start + .3, drag;
   canvas.onpointerdown = e => {
     canvas.setPointerCapture(e.pointerId);
     drag = [e.clientX, turn];
   };
   // Stay side-on: from further round, the detector loses an arm.
   canvas.onpointermove = e => {
-    if (drag) turn = Math.max(1.27, Math.min(1.6, drag[1] - (e.clientX - drag[0]) * .008));
+    if (drag && jack) turn = Math.max(-.32, Math.min(.32, drag[1] - (e.clientX - drag[0]) * .008));
+    else if (drag) turn = Math.max(1.27, Math.min(1.6, drag[1] - (e.clientX - drag[0]) * .008));
   };
   canvas.onlostpointercapture = () => { drag = null; };
   const options = { seconds: 2.2, depth: 1 };
@@ -42,7 +65,7 @@ export async function createPushupSimulator(canvas, move = 'pushup') {
     const dt = Math.max(0, Math.min(.1, (now - last) / 1000));
     last = now;
     clock += dt;
-    if (lunge) {
+    if (lunge || jack) {
       if (athlete.running) {
         phase += dt / options.seconds;
         if (phase >= 1) { phase -= 1; steps++; }
@@ -69,11 +92,12 @@ export async function createPushupSimulator(canvas, move = 'pushup') {
   }
   return {
     canvas, options,
+    get jackFrame() { return rigJackFrame(athlete.pose); },
     get lungeFrame() { return rigLungeFrame(athlete.pose); },
     get clearance() { return rigChestHeight(athlete.pose); },
     get elbow() { return rigElbowAngle(athlete.pose); },
     async show(who) {
-      if (!people.has(who)) people.set(who, makeAthlete(who).catch(error => { people.delete(who); throw error; }));
+      if (!people.has(who)) people.set(who, (jack ? makeJack : makeAthlete)(who).catch(error => { people.delete(who); throw error; }));
       const next = await people.get(who);
       if (athlete) scene.remove(athlete.group);
       athlete = next;
@@ -93,20 +117,25 @@ export async function createPushupSimulator(canvas, move = 'pushup') {
 
 
 // Use the Hindi recordings made with Bulbul, as the demo has no key to make its own.
-export async function loadLungeClips(context) {
-  const folder = '/static/lunges/';
+export async function loadRecordedClips(context, exercise) {
+  const folder = '/static/' + exercise + '/';
   const response = await fetch(folder + 'hi.json');
-  if (!response.ok) throw new Error('Lunge commentary unavailable');
+  if (!response.ok) throw new Error('Recorded commentary unavailable');
   const tracks = await response.json();
   return Promise.all(tracks.map(async track => {
     const audio = await fetch(folder + track.name + '.mp3');
-    if (!audio.ok) throw new Error('Missing lunge clip');
+    if (!audio.ok) throw new Error('Missing audio clip');
     return { ...track, clip: await context.decodeAudioData(await audio.arrayBuffer()) };
   }));
 }
 
-export function lungeCues(tracks, target) {
+let nextJackVariant = 2;
+export function recordedCues(tracks, target) {
+  if (tracks.some(t => t.variant === 2)) {
+    tracks = tracks.filter(t => (t.variant ?? 1) === nextJackVariant);
+    nextJackVariant = nextJackVariant === 2 ? 1 : 2;
+  }
   const ids = { start: 'start', first: 'rep_1', halfway: 'rep_' + Math.ceil(target / 2),
     last: 'rep_' + (target - 1), finish: 'rep_' + target };
-  return tracks.map(track => ({ ...track, id: ids[track.name] }));
+  return tracks.map(track => ({ ...track, id: ids[track.stage ?? track.name] }));
 }
