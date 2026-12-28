@@ -17,7 +17,6 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;text-wrap:balance;letter-spaci
 p{text-wrap:pretty}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--indigo);outline-offset:3px;border-radius:6px}
-@view-transition{navigation:auto}
 
 .pill{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:4px 26px 0;border:0;border-radius:99px;background:var(--ink);color:#fff;font:500 18px/1 var(--sans);text-decoration:none;cursor:pointer;transition:background .2s,color .2s,transform .2s}
 .pill:hover:enabled,a.pill:hover{background:var(--indigo)}
