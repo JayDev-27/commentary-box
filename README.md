@@ -21,7 +21,16 @@
 
 Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), 25 to 30 December 2026. Track: Hit the Gym. If the server was asleep, the first visit can take a minute.
 
-**Contents:** [What it does](#what-it-does) · [Built with Sarvam AI](#built-with-sarvam-ai) · [Privacy](#privacy) · [Setup](#setup) · [Put it online](#put-it-online) · [Tests](#tests) · [Project layout](#project-layout) · [Contributors](#contributors) · [Licence](#licence)
+**Contents:** [Try it in two minutes](#try-it-in-two-minutes) · [What it does](#what-it-does) · [Built with Sarvam AI](#built-with-sarvam-ai) · [Privacy](#privacy) · [Setup](#setup) · [Put it online](#put-it-online) · [Tests](#tests) · [Project layout](#project-layout) · [Contributors](#contributors) · [Licence](#licence)
+
+## Try it in two minutes
+
+No camera, account or key needed.
+
+1. **[Watch a live set](https://commentary-box-uvpy.onrender.com/arena?workout=squat&player=woman&reps=10&lang=en-IN&go=1)** with the sound on. If the setup card appears, press Start set. The 3D woman does ten squats, the AI counts them from the picture, and two commentators call them with lines Sarvam wrote for this set.
+2. When it ends, press **Answer the commentator** and say how it felt. The commentator replies to what you said.
+3. Change **Commentary language** to Hindi, Tamil or any of the eleven, and press Go again.
+4. Have a camera? Choose **My camera**, stand side-on and do your own ten.
 
 ## Why
 
@@ -59,6 +68,39 @@ The site has three pages. **Home** is a 3D film you scroll through, from the com
 A phone app for Android and iPhone: a morning reminder in the commentator's voice, the coach's week in your pocket, and sets that work without internet. The home page shows the design. It is a plan, not something you can download yet.
 
 ## Built with Sarvam AI
+
+How one set runs:
+
+```mermaid
+flowchart TB
+    subgraph before [Before the set]
+        coach["Cowork agent<br>plans the week"]
+        ears["Saaras<br>hears 'fifteen squats'"]
+        paper["Document AI<br>reads a workout plan"]
+        prism["Prism<br>understands the command"]
+        target(["Exercise and target"])
+        writer["Sarvam 105B<br>writes every line"]
+        voice["Bulbul or your own voice<br>speaks every line"]
+    end
+    subgraph during [During the set, on your device]
+        camera["Camera or 3D athlete"] --> pose["33 body points<br>counts each full rep"]
+        pose --> line["The right line,<br>at the right rep"]
+    end
+    subgraph after [After the set]
+        interview["Interview<br>Saaras, Prism, 105B, Bulbul"]
+        umpire["Third umpire<br>Token Factory"]
+        report["Match report<br>105B, Sarvam Translate"]
+        diary["Diary<br>Dictate"]
+        phone["Live call<br>Voice Agents"]
+    end
+    ears --> prism --> target
+    coach --> target
+    paper --> target
+    target --> writer --> voice --> line
+    target --> camera
+    line --> interview & umpire & report & diary & phone
+```
+
 
 | Step | Sarvam product | Model |
 | -- | -- | -- |
