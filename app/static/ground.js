@@ -627,6 +627,21 @@ export function makeGround(renderer, scene, { crowd = 4, blades = 110000, box = 
   return ground;
 }
 
+// Shape the picture like the frame it sits in. The middle 1120 by 840 never changes, so the athlete
+// keeps their size for the AI: a taller frame gets more sky and grass, a wider one more of the ground.
+export function fitFrame(renderer, camera) {
+  const { clientWidth, clientHeight } = renderer.domElement.parentElement ?? {};
+  const shape = clientWidth && clientHeight ? clientWidth / clientHeight : 4 / 3;
+  const width = Math.round(840 * Math.min(2.2, Math.max(4 / 3, shape)));
+  const height = Math.round(1120 / Math.max(0.7, Math.min(4 / 3, shape)));
+  const canvas = renderer.domElement;
+  if (canvas.width === width && canvas.height === height) return;
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
+  camera.fov = 2 * Math.atan(Math.tan(Math.PI / 12) * height / 840) * 180 / Math.PI; // 30 degrees at 840
+  camera.updateProjectionMatrix();
+}
+
 export function makeRenderer(canvas, options) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', ...options });
   renderer.shadowMap.enabled = true;

@@ -1,7 +1,7 @@
 // A 3D athlete on the ground at first light, for sets without a camera. The AI is given the
 // picture, exactly as it would be given yours.
 import * as T from 'three';
-import { makeGround, makeRenderer } from './ground.js';
+import { fitFrame, makeGround, makeRenderer } from './ground.js';
 import { MOVES } from './moves.js';
 import { makeAthlete } from './person.js';
 
@@ -40,6 +40,7 @@ export async function createSimulator(canvas) {
   };
 
   function draw(dt) {
+    fitFrame(renderer, camera);
     clock += dt;
     if (person) {
       person.speed = USUAL / sim.options.seconds;
@@ -51,7 +52,7 @@ export async function createSimulator(canvas) {
     camera.position.set(HOME.x + Math.sin(turned) * distance, height + 0.36, HOME.z + Math.cos(turned) * distance);
     camera.lookAt(target);
     ground.look(target, camera.position);
-    ground.tick(clock, camera, 840);
+    ground.tick(clock, camera, canvas.height);
     renderer.render(scene, camera);
   }
   function loop(now) {

@@ -21,7 +21,7 @@ const USUAL = 2.2; // the seconds setting that plays a movement at its own pace
 export async function createDrillSimulator(canvas, move) {
   const lunge = move === 'lunge', view = VIEWS[move];
   let phase = 0, steps = 0;
-  const [T, { makeGround, makeRenderer }, { makeAthlete }, { MOVES }] = await Promise.all([
+  const [T, { fitFrame, makeGround, makeRenderer }, { makeAthlete }, { MOVES }] = await Promise.all([
     import('three'), import('./ground.js'), import('./person.js'), import('./moves.js'),
   ]);
   const renderer = makeRenderer(canvas, { preserveDrawingBuffer: true });
@@ -46,6 +46,7 @@ export async function createDrillSimulator(canvas, move) {
     const dt = Math.max(0, Math.min(.1, (now - last) / 1000));
     last = now;
     clock += dt;
+    fitFrame(renderer, camera);
     if (lunge) {
       if (athlete.running) {
         phase += dt / options.seconds;
@@ -67,7 +68,7 @@ export async function createDrillSimulator(canvas, move) {
     camera.position.set(5 + Math.sin(turn)*radius, height + .36, 3 + Math.cos(turn)*radius);
     camera.lookAt(focus);
     ground.look(focus, camera.position);
-    ground.tick(clock, camera, 840);
+    ground.tick(clock, camera, canvas.height);
     renderer.render(scene, camera);
     frame = requestAnimationFrame(draw);
   }
