@@ -28,7 +28,7 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 No camera, account or key needed.
 
 1. **[Watch a live set](https://commentary-box-uvpy.onrender.com/arena?workout=squat&player=woman&reps=10&lang=en-IN&go=1)** with the sound on. If the setup card appears, press Start set. The 3D woman does ten squats, the AI counts them from the picture, and two commentators call them with lines Sarvam wrote for this set.
-2. When it ends, press **Answer the commentator** and say how it felt. The commentator replies to what you said.
+2. When it ends, press **Answer out loud** and say how it felt, or **Type it**. The commentator replies to what you said.
 3. Change **Commentary language** to Hindi, Tamil or any of the eleven, and press Go again.
 4. Have a camera? Choose **My camera**, stand side-on and do your own ten.
 
@@ -45,7 +45,7 @@ No camera, account or key needed.
 1. Pick a language and a target, such as 10, 15 or 20 squats, say it ("fifteen squats, let's go"), or show a photo of your workout plan.
 2. Sarvam writes and voices the whole set's commentary before you start, so no line arrives late.
 3. 3, 2, 1, Go! Your browser follows your joints, shows the angle it measures and counts each full rep. Two commentators call the first one, halfway, the pressure moments, the last one and the finish, and count the reps in between aloud (skipping and running are too quick for that). They tease half reps and coax you back if you stop.
-4. The result and the setup for your next set sit side by side on a laptop, so Go again is one click. Then comes the post-match interview: the commentator asks how it went, you answer out loud, and it replies to what you said.
+4. The result and the setup for your next set sit side by side on a laptop, so Go again is one click. Then comes the post-match interview: the commentator asks how it went, you answer out loud or type, and it replies to what you said.
 5. Get a match report as a picture to share, written in your language and translated for a friend.
 6. Say how it went, and it goes into your training diary as a tidy note. The diary stays on your device.
 7. Ask the third umpire: see how deep and how quick every squat was, and hear a ruling and one tip.
@@ -122,7 +122,7 @@ Languages: Hindi, Indian English, Bengali, Gujarati, Kannada, Malayalam, Marathi
 
 ## Privacy
 
-Your video stays on your device. These are sent to Sarvam: your goal, the changes you ask for, your best set and how your week went if you use the coach (Sarvam keeps that conversation, without your name, so you can change the plan later), what you say after tapping a talk button or during a call, how many squats you did when you call, a workout plan you choose to upload, your reading, live, and a few seconds of it with each set if you choose to be your own commentator, and the depth and time of each squat when you ask the third umpire.
+Your video stays on your device. These are sent to Sarvam: your goal, the changes you ask for, your best set and how your week went if you use the coach (Sarvam keeps that conversation, without your name, so you can change the plan later), what you say after tapping a talk button or during a call, an interview answer you type, how many squats you did when you call, a workout plan you choose to upload, your reading, live, and a few seconds of it with each set if you choose to be your own commentator, and the depth and time of each squat when you ask the third umpire.
 
 Your voice recording stays in your browser tab until you close the tab or remove it. We do not store it, and we do not save it as a voice at Sarvam.
 

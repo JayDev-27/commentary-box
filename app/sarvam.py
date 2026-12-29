@@ -5,7 +5,7 @@ speak_as:     Content Studio's voice cloning calls it in the player's own voice 
 follow:       Saaras Realtime hears the player read aloud, to light up each word.
 makes_sense:  Prism reads whatever was written first, and gibberish is written again.
 read_command: Saaras hears a spoken command, Sarvam Prism decides what it means.
-interview:    all four. Saaras hears the athlete's answer after the set, Prism
+interview:    all four. Saaras hears the athlete's answer after the set, unless they typed it, Prism
               judges the mood, 105B replies in character and Bulbul says it.
 match_report: 105B writes up the set, Sarvam Translate puts it in a friend's language.
 read_plan:    Document AI finds the exercise in a photo of a workout plan.
@@ -486,9 +486,9 @@ def read_command(client, exercise, *recording):
     }
 
 
-def interview(client, language, exercise, reps, question, *recording):
-    """Reply, in character and out loud, to the athlete's answer after a set."""
-    text, _ = hear(client, *recording)
+def interview(client, language, exercise, reps, question, answer):
+    """Reply, in character and out loud, to the athlete's answer after a set: typed words, or a recording."""
+    text = answer if isinstance(answer, str) else hear(client, *answer)[0]
     mood = client.decisions.create(
         model="sarvam-prism",
         state=text,

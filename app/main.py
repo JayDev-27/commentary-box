@@ -371,14 +371,18 @@ def command(audio: UploadFile = File(...), exercise: Exercise = Form("squats")):
 
 @app.post("/api/interview")
 def answer(
-    audio: UploadFile = File(...),
+    audio: Optional[UploadFile] = File(None),
+    typed: str = Form("", max_length=300),
     language: Literal[tuple(LANGUAGES)] = Form(...),
     reps: int = Form(...),
     question: str = Form(..., min_length=1, max_length=300),
     exercise: Exercise = Form("squats"),
 ):
     check_reps(exercise, reps)
-    return call("interviews", interview, language, exercise, reps, question, *recording(audio))
+    words = typed.strip()
+    if not words and not audio:
+        raise HTTPException(400, "Say or type an answer first.")
+    return call("interviews", interview, language, exercise, reps, question, words or recording(audio))
 
 
 @app.post("/api/plan")

@@ -145,6 +145,7 @@ export function setup({ languages, targets }) {
 
 // One thing to do next, right under what the commentators say. Any new state takes it away.
 export function offer(text, action) {
+  endTyping();
   const button = $('next');
   button.textContent = text;
   button.hidden = false;
@@ -152,9 +153,33 @@ export function offer(text, action) {
   button.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
+// A second way to answer, beside the button: a line to type in.
+export function offerTyping(send) {
+  const holder = document.createElement('form');
+  holder.id = 'typing';
+  holder.innerHTML = '<button type="button">Type it</button><input name="words" maxlength="300" autocomplete="off" aria-label="Your answer" placeholder="Your answer, in any language" hidden><button hidden>Send</button>';
+  const [open, words, submit] = holder.children;
+  open.onclick = () => {
+    open.hidden = $('next').hidden = true;
+    words.hidden = submit.hidden = false;
+    $('words').classList.add('typing');
+    words.focus();
+  };
+  holder.onsubmit = event => {
+    event.preventDefault();
+    if (words.value.trim()) send(words.value.trim()); else words.focus();
+  };
+  $('next').after(holder);
+}
+function endTyping() {
+  $('typing')?.remove();
+  $('words').classList.remove('typing');
+}
+
 // state: 'idle' | 'loading' | 'playing' | 'done'
 export function setState(state) {
   $('stage').dataset.state = state;
+  endTyping();
   $('next').hidden = true;
   if (state === 'loading' && demoMode && simulator.hidden) showEmptyPitch();
   const busy = state === 'loading' || state === 'playing';
@@ -170,6 +195,7 @@ export function setState(state) {
 }
 
 export function setTalking(on) {
+  endTyping();
   controls.talk.textContent = on ? 'Done talking' : 'Say it instead';
   if (on) $('next').textContent = 'Done talking'; else $('next').hidden = true;
 }

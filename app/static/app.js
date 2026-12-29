@@ -454,9 +454,10 @@ function onRep(now) {
 }
 
 function inviteAnswer(problem = '') {
-  talk.textContent = 'Answer the commentator';
+  talk.textContent = 'Answer out loud';
   ui.showHint(problem || (interview.watched ? 'Post-match interview! Our athlete is out of breath, so speak for them.' : 'Post-match interview! Tap the button and talk.'));
-  ui.offer('Answer the commentator', () => talk.click());
+  ui.offer('Answer out loud', () => talk.click());
+  ui.offerTyping(words => { speaker.resume(); answer(words); });
 }
 
 function stop(state, quiet = true) {
@@ -500,10 +501,18 @@ async function record(hint, longest = SPEECH_MS, listen = () => {}) {
   return body;
 }
 
-async function answer() {
+// Out loud, or typed by somebody without a microphone.
+async function answer(words) {
   const mine = interview;
   try {
-    const body = await record('Go on, the microphone is yours.');
+    let body;
+    if (words) {
+      silence();
+      ui.setTalking(false);
+      ui.showHint('The commentator is thinking…');
+      body = new FormData();
+      body.append('typed', words);
+    } else body = await record('Go on, the microphone is yours.');
     if (interview !== mine) return; // they started a new set
     talk.disabled = true;
     for (const key of ['question', 'reps', 'language']) body.append(key, mine[key]);

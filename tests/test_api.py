@@ -423,6 +423,20 @@ def test_interview_replies_in_the_language_of_the_set(api):
     assert "Tamil" in system and "How was it?" in user and "थक गया" in user
 
 
+def test_interview_takes_a_typed_answer(api):
+    fake = FakeSarvam(transcript="not this")
+    data = {"language": "en-IN", "reps": "10", "question": "How was it?", "typed": " My legs are jelly. "}
+    body = api(fake).post("/api/interview", data=data).json()
+    assert body["heard"] == "My legs are jelly." and body["text"] == "line reply"
+    assert "My legs are jelly." in fake.chat_call["messages"][1]["content"]
+
+
+@pytest.mark.parametrize("typed,status", [("", 400), ("   ", 400), ("a" * 301, 422)])
+def test_interview_needs_an_answer(api, typed, status):
+    data = {"language": "en-IN", "reps": "10", "question": "How was it?", "typed": typed}
+    assert api(FakeSarvam()).post("/api/interview", data=data).status_code == status
+
+
 def test_interview_takes_pain_seriously(api):
     fake = FakeSarvam(mood="hurt")
     reply_to(api(fake))

@@ -509,10 +509,20 @@ body:not(.choosing) #workoutGround:not(.shown),body:has(#stage:not([data-state=i
 #rail :is(#setupTools button,#closeTool,#arenaSample){min-height:0}
 #rail:not(.filled){visibility:hidden} /* until it knows the exercise and the languages */
 .noCamera{margin-top:8px;font-size:15px;line-height:1.3;color:var(--slate)}
-#board:has(#next:not([hidden])) #balls{display:none}
+#board:has(#next:not([hidden]),#typing) #balls{display:none}
 #next{justify-self:start;white-space:nowrap;scroll-margin-bottom:24px;min-height:46px;margin-top:6px;border-radius:99px;background:#ffa96a;color:var(--ink);font-weight:600}
 #next:hover:enabled{background:#fff}
 @media(max-width:640px){#next{justify-self:center}}
+/* The other way to answer sits beside the button, or takes its place once opened */
+#words:has(#typing){grid-template-columns:auto 1fr;column-gap:10px;align-items:center}
+#words:has(#typing) :is(#line,#hint),.typing #typing{grid-column:1/-1}
+#typing{display:flex;gap:8px;min-width:0;margin-top:6px}
+#typing [hidden]{display:none}
+#typing button{min-height:46px;padding:4px 16px 0;border:0;border-radius:99px;background:#ffffff24;color:#fff;font:600 17px/1 var(--sans);white-space:nowrap;cursor:pointer}
+#typing button:hover{background:#fff;color:var(--ink)}
+#typing input{flex:1;min-width:0;min-height:46px;padding:4px 18px 0;border:0;border-radius:99px;background:#fff;color:var(--ink);font:500 17px/1 var(--sans)}
+#typing input~button{background:#ffa96a;color:var(--ink)}
+@media(max-width:640px){#words:has(#typing){justify-content:center}#words:not(.typing) #next{justify-self:end}}
 #watchInstead{margin:0 14px 14px;min-height:42px;padding:3px 18px 0;border:0;border-radius:99px;background:#ffa96a;color:var(--ink);font:600 16px/1 var(--sans);cursor:pointer}
 #arenaSample{padding:0}
 #simulation>div{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;padding:0 6px 12px}
@@ -536,6 +546,9 @@ body:has(#stage[data-state=idle]):not(.choosing) .foot{display:none}
  #ground:has(#stage[data-state=done]){grid-template-columns:minmax(0,calc(max(310px,100dvh - 275px)*4/3 + 8px)) clamp(360px,34vw,430px);justify-content:center;gap:20px}
  #stage[data-state=done]:has(#next:not([hidden]))~#rail #talk{display:none} /* the result has the same button */
  #stage[data-state=done]~#rail{width:100%;max-height:calc(100dvh - 104px)}
+ #stage[data-state=done] #balls{display:none} /* the score says it, and the reply needs the room */
+ #stage[data-state=done]:has(#next[hidden]) #words:not(.typing) #line{font-size:19px;line-height:1.25}
+ #stage[data-state=done]:has(#next[hidden]) #words:not(.typing) #hint{font-size:16px}
  #stage[data-state=done] #picture{height:calc(100dvh - 280px);min-height:200px}
  [data-state=done] #picture:has(#simulator[hidden])::after{font-size:clamp(40px,5.4vw,96px)}
 }
