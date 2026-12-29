@@ -74,6 +74,66 @@ main{position:relative;z-index:1}
 .last a.pill:hover{background:var(--ember)!important;color:var(--ink)!important}
 .flat .last{color:inherit;background:none}
 .flat .last .pill.light{background:var(--ink)}
+/* The app we want to build next. One em on a phone is a twentieth of its width. */
+#future{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1.35fr);align-items:center;gap:clamp(24px,4vw,72px);min-height:100svh;margin-top:20svh;padding:14svh var(--edge);overflow:clip;background:linear-gradient(#f4f3fe00,#f4f3fe 12svh,#e4e6fb 60%,#f6dcc6 calc(100% - 14svh),#f6cfae00)}
+.plan{display:grid;gap:18px;justify-items:start;max-width:520px;justify-self:end}
+.plan h2{font-size:clamp(36px,4.2vw,66px)}
+.plan .works{color:var(--rust);font-weight:600}
+.plan ul{display:grid;gap:12px}
+.plan li{padding-left:18px;border-left:3px solid var(--ember)}
+.plan li b{display:block;font-weight:600}
+.plan .honest{font-size:16px;color:var(--slate)}
+.phones{display:flex;justify-content:center;align-items:center;font-size:clamp(9.5px,.94vw,15px);perspective:1400px}
+.phone{flex:0 0 20em;height:42em;padding:.6em;border-radius:3.2em;background:var(--ink);box-shadow:0 0 0 1px #ffffff40 inset,0 3em 5em -2em #16172b8c;transition:transform .5s cubic-bezier(.2,1.2,.4,1)}
+.phone>div{position:relative;height:100%;overflow:hidden;border-radius:2.7em;background:var(--paper);display:flex;flex-direction:column}
+.phone>div:before{content:"";position:absolute;z-index:2;top:.8em;left:50%;width:5.6em;height:1.5em;margin-left:-2.8em;border-radius:1em;background:var(--ink)}
+.phone p,.phone li,.phone h3{font-size:1em;max-width:none;line-height:1.3}
+.wake{transform:translateX(1.3em) rotateY(14deg) rotate(-5deg) scale(.88)}
+.live{z-index:1}
+.week{transform:translateX(-1.3em) rotateY(-14deg) rotate(5deg) scale(.88)}
+@media(hover:hover){
+  .phones:hover .wake{transform:translateX(.2em) rotateY(8deg) rotate(-3deg) scale(.92)}
+  .phones:hover .week{transform:translateX(-.2em) rotateY(-8deg) rotate(3deg) scale(.92)}
+  .phones:hover .live{transform:translateY(-.8em)}
+}
+.wake>div{align-items:center;background:linear-gradient(#5b55b466,#5b55b400 50%),url(land.webp) 88%/auto 100%,#b9a3dc;color:#fff;text-align:center;padding-top:5em}
+.wake .clock{font:400 5.6em/1 var(--serif);text-shadow:0 .03em .3em #16172b59}
+.wake .day{font-size:1.2em;font-weight:500;text-shadow:0 0 .6em #16172b99}
+.wake .note{display:flex;align-items:center;gap:.8em;width:calc(100% - 1.8em);margin-top:auto;margin-bottom:3em;padding:.9em 1em;border-radius:1.5em;background:#fffffff0;color:var(--ink);text-align:left}
+.wake .note img{width:2.4em;height:2.4em;flex:none}
+.wake .note b,.wake .note span{display:block}
+.wake .note b{font-size:.9em;color:var(--slate)}
+.live>div{background:url(backdrops/stadium.jpg) 60% 0/auto 74% no-repeat,var(--ink);color:#fff}
+.live .chip{align-self:flex-start;margin:3.4em 0 0 1em;padding:.4em 1em .2em;border-radius:2em;background:#141425cc;font-weight:500}
+.chip i{display:inline-block;width:.7em;height:.7em;margin-right:.5em;border-radius:50%;background:#ff751e}
+.live img{position:absolute;left:50%;top:9.6em;width:18.5em;height:auto;margin-left:-9.4em}
+.live .score{margin-top:auto;padding:1.4em 1.2em 2.2em;background:var(--ink);border-top:2px solid #fff;text-align:center;display:grid;gap:.5em}
+.live .call{font:italic 400 1.35em/1.3 var(--serif)}
+.live .count{font:400 1.7em/1 var(--serif)}
+.live .count b{font-size:1.9em;font-weight:400}
+.dots{display:flex;justify-content:center;gap:.45em}
+.dots i{width:1.1em;height:1.1em;border-radius:50%;border:1px solid #fff9}
+.dots i:nth-child(-n+7){background:#ffa96a;border-color:#ffa96a}
+.week>div{padding:4em 1.2em 1.6em;background:linear-gradient(#fff6e9,#e9e8fb)}
+.week h3{font:400 2.1em/1 var(--serif);margin:0 0 .6em}
+.week ol{display:grid;gap:.55em}
+.week li{display:flex;align-items:center;gap:.8em;padding:.75em .9em .6em;border-radius:1em;background:#fff}
+.week li b{width:2.6em;font-weight:600}
+.week .rest{background:#ffffff80;color:var(--slate)}
+.week .done:after{content:"✓";margin-left:auto;color:var(--indigo);font-weight:700}
+.week .today{box-shadow:0 0 0 2px var(--indigo)}
+.week .begin{margin-top:auto;padding:1em 0 .8em;border-radius:2em;background:var(--ink);color:#fff;text-align:center;font-weight:600}
+@media(max-width:899px),(max-aspect-ratio:1/1){
+  #future{grid-template-columns:minmax(0,1fr);padding-block:16svh 18svh}
+  .plan{justify-self:center;width:100%;max-width:560px;gap:14px}
+  .phones{font-size:clamp(6.4px,1.72vw,13px)}
+}
+@supports(animation-timeline:view()){
+  @media(prefers-reduced-motion:no-preference){
+    .phones{animation:arrive linear both;animation-timeline:view();animation-range:entry 0% cover 38%}
+    @keyframes arrive{from{translate:0 9em;opacity:.2}}
+  }
+}
 /* No 3D: the words on the dawn sky */
 .flat #film{position:absolute;height:100svh;mask:linear-gradient(#000 70%,#0000)}
 .flat #film>:not(picture){display:none}

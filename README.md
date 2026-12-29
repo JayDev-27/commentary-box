@@ -54,6 +54,10 @@ Team Timedivers' entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai
 
 The site has three pages. **Home** is a 3D film you scroll through, from the commentary box down to the pitch. **Movements** lets you walk round a man and a woman doing seven exercises. **Arena** is where you do a set: squats, push-ups, which are counted by your elbows, your body line and how low your chest gets, lunges, which are counted by both knees, how far you step and how low your hips get, jumping jacks, which are counted by your arms, your feet and the jump itself, pull-ups, which are counted when your chin gets over the bar and you hang straight again, skipping, which is counted each time both feet leave the ground, and running on the spot, which is counted by each foot. All seven get live commentary, the interview and the match report, and the first five the third umpire.
 
+## What's next
+
+A phone app for Android and iPhone: a morning reminder in the commentator's voice, the coach's week in your pocket, and sets that work without internet. The home page shows the design. It is a plan, not something you can download yet.
+
 ## Built with Sarvam AI
 
 | Step | Sarvam product | Model |
