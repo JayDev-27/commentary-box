@@ -152,6 +152,9 @@ function chestHeight(shoulder, elbow, wrist, hip, ankle, up) {
   return Number.isFinite(height) && height >= 0 ? height : null;
 }
 
+// A camera that looks down, from a table say, shows the hands lower than the feet: by 0.2 to 0.53 m in
+// videos of real push-ups. Hands above the feet mean a bench or a wall, and those do not count.
+const HANDS_BELOW = 0.6;
 export function pushupFrame(points) {
   const heights = [];
   const angles = [null, null];
@@ -162,7 +165,7 @@ export function pushupFrame(points) {
     const [shoulder, elbow, wrist, hip, knee, ankle] = joints;
     const span = Math.hypot(shoulder.x - ankle.x, shoulder.z - ankle.z);
     if (span < 0.55 || Math.abs(shoulder.y - ankle.y) > span * 0.65 ||
-        wrist.y < shoulder.y + 0.04 || Math.abs(wrist.y - ankle.y) > 0.24) {
+        wrist.y < shoulder.y + 0.04 || wrist.y - ankle.y < -0.24 || wrist.y - ankle.y > HANDS_BELOW) {
       hint = 'Start in a high plank with your hands on the floor.';
       continue;
     }

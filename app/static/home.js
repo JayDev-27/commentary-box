@@ -413,7 +413,7 @@ async function film() {
 
 const demo = $('#demo'), movie = $('#demo video');
 $('#watch').addEventListener('click', () => {
-  movie.src ||= '/static/demo.mp4'; // 9 MB, so only for people who ask for it
+  movie.src ||= '/static/demo.mp4'; // about 10 MB, so only for people who ask for it
   demo.showModal();
   movie.play().catch(() => {}); // the play button is there
 });

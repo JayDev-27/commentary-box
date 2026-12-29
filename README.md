@@ -9,7 +9,7 @@
 
 **Keep a New Year fitness resolution: a coach plans your week, your webcam counts squats, push-ups, lunges, jumping jacks, pull-ups, skipping and running, and a cricket-style commentator calls every one live, in your language.**
 
-[Try it](https://commentary-box-uvpy.onrender.com) · [Watch the demo](https://commentary-box-uvpy.onrender.com/static/demo.mp4) (95 seconds) · [Arena](https://commentary-box-uvpy.onrender.com/arena) · [Movements](https://commentary-box-uvpy.onrender.com/movements) · [Report a bug](https://github.com/JayDev-27/commentary-box/issues/new/choose)
+[Try it](https://commentary-box-uvpy.onrender.com) · [Watch the demo](https://commentary-box-uvpy.onrender.com/static/demo.mp4) (just over 2 minutes) · [Arena](https://commentary-box-uvpy.onrender.com/arena) · [Movements](https://commentary-box-uvpy.onrender.com/movements) · [Report a bug](https://github.com/JayDev-27/commentary-box/issues/new/choose)
 
 [![Tests](https://github.com/JayDev-27/commentary-box/actions/workflows/tests.yml/badge.svg)](https://github.com/JayDev-27/commentary-box/actions/workflows/tests.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-3b35b8)](LICENSE)
@@ -186,6 +186,20 @@ On a Mac without Node:
 
 GitHub runs both on every push to `main`.
 
+We also ran the counters on free stock videos of real people, and compared the count with what we could see:
+
+| Video | Exercise | Done | Counted |
+| -- | -- | -- | -- |
+| [Woman in a gym](https://mixkit.co/free-stock-video/a-young-woman-wearing-a-black-sportswear-outfit-performs-squats-52106/) | Squats | 3 | 3 |
+| [Woman with a ball](https://mixkit.co/free-stock-video/woman-doing-squats-752/) | Squats | 2 | 2 |
+| [Man on a balcony](https://mixkit.co/free-stock-video/a-young-man-doing-a-pushup-routine-on-the-balcony-50762/) | Push-ups | 6 | 6 |
+| [Football player on grass](https://mixkit.co/free-stock-video/football-player-doing-push-ups-2253/) | Push-ups | 6 | 6 |
+| [Man in a gym](https://mixkit.co/free-stock-video/man-doing-pull-ups-735/) | Pull-ups | 1 | 1 |
+| [Man in a gym](https://mixkit.co/free-stock-video/man-jumping-rope-725/) | Skipping | 17 | 17 |
+| [Man at home](https://mixkit.co/free-stock-video/young-sportsman-jumping-rope-at-home-5050/) | Skipping | 10 | 10 |
+
+This found a real bug: push-ups filmed from above were not counted at all. They are now, and a test keeps it so. An [eighth video](https://mixkit.co/free-stock-video/athletic-man-doing-push-ups-on-a-running-track-40784/), a close-up without the feet, was not counted: the counter needs your whole body in view.
+
 ## Project layout
 
 | Where | What |
@@ -204,7 +218,7 @@ GitHub runs both on every push to `main`.
 
 To add an exercise to the 3D athletes, add an entry to `MOVES` in [moves.js](app/static/moves.js). To count one, see "More exercises" in [TEAM.md](TEAM.md).
 
-Reps are counted, and backgrounds cut out, with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser. The pages are set in [Tiro](https://github.com/TiroTypeworks/Indigo) and [Anek](https://github.com/EkType/Anek), two type families drawn for Indian scripts, loaded from Google Fonts. The 3D uses [three.js](https://threejs.org); its two people are invented, and [people/README.md](app/static/people/README.md) says how they were made.
+Reps are counted, and backgrounds cut out, with [MediaPipe Pose Landmarker](https://www.npmjs.com/package/@mediapipe/tasks-vision), which runs in the browser. The pages are set in [Tiro](https://github.com/TiroTypeworks/Indigo) and [Anek](https://github.com/EkType/Anek), two type families drawn for Indian scripts, loaded from Google Fonts. The videos of real people in the demo are from [Mixkit](https://mixkit.co/license/#videoFree), under its free licence. The 3D uses [three.js](https://threejs.org); its two people are invented, and [people/README.md](app/static/people/README.md) says how they were made.
 
 ## Contributors
 

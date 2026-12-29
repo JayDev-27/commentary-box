@@ -58,7 +58,7 @@ Then five people try it. Write down what confused them and send it to JayDev-27.
 
 ### 5. Demo video (Tue 29, by 5 PM)
 
-Done: 95 seconds with the 3D man and woman, counted by the AI and called by Sarvam. It is [app/static/demo.mp4](app/static/demo.mp4), behind "Watch the demo" on the home page. If there is time, film one real person too.
+Done: just over 2 minutes with real people from free stock videos and the 3D man and woman, all counted by the AI and called by Sarvam in all ten Indian languages and English. It is [app/static/demo.mp4](app/static/demo.mp4), behind "Watch the demo" on the home page.
 
 ### After each finished feature
 

@@ -86,6 +86,14 @@ const sag = plank(90);
 sag[23] = p(.55,.25);
 check('bent plank ignored',pushupFrame(sag).angle,null);
 check('no push-up landmarks',pushupFrame().angle,null);
+// Real push-ups filmed from above: the hands look lower than the feet. With the hands on a bench, they look higher.
+const tilted = (points, degrees) => points.map(q => {
+  const t = degrees * Math.PI / 180;
+  return { ...q, x: q.x * Math.cos(t) + q.y * Math.sin(t), y: q.y * Math.cos(t) - q.x * Math.sin(t) };
+});
+check('push-ups count when the camera looks down', perform([175,85,175,90,175]
+  .map(a => pushupFrame(tilted(plank(a), 18)).angle), 700, new PushupCounter()).count, 2);
+check('hands on a bench ignored', pushupFrame(tilted(plank(175), -18)).angle, null);
 const pushLost = new PushupCounter();
 for (let i=0; i<30; i++) pushLost.update(i < 5 ? 175 : 80, i*40, .45);
 pushLost.update(null,1800);
