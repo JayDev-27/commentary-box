@@ -1,6 +1,8 @@
 // A live call with the commentator, run by a Sarvam Voice Agent.
 // Our server asks Sarvam for a link that works once, so the API key never reaches the browser.
 
+import { listening } from './sound.js';
+
 const SDK = 'https://cdn.jsdelivr.net/npm/@sarvam/voice-agents-sdk@0.0.42/dist/browser.js/+esm';
 const LINES = 6; // of the conversation to show
 const LONGEST_MS = 185000; // the agent hangs up after 3 minutes; this is in case it does not
@@ -44,6 +46,7 @@ export async function hangUp(message = '') {
   button.disabled = pick.disabled = false;
   status.textContent = message;
   try { await call.agent?.stop(); } catch { /* it had already ended */ }
+  if (!current) listening(false);
 }
 
 // about() returns { language, last_set } for the agent; before() quietens the rest of the page.
@@ -61,6 +64,7 @@ export function setup(about, before) {
     try {
       const { ConversationAgent, BrowserAudioInterface, InteractionType, AgentState } = await import(SDK)
         .catch(() => { throw new Error('Could not load the call. Check your internet.'); });
+      listening(true);
       const microphone = await navigator.mediaDevices.getUserMedia({ audio: true })
         .catch(() => { throw new Error('Allow the microphone to call the commentator.'); });
       microphone.getTracks().forEach(track => track.stop()); // the SDK opens its own

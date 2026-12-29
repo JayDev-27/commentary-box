@@ -10,6 +10,7 @@ import * as myVoice from './myvoice.js';
 import * as coach from './coach.js';
 import * as background from './background.js';
 import { mouthShapes } from './lips.js';
+import * as sound from './sound.js';
 
 const IDLE_MS = 7000;
 const NUDGE_GAP_MS = 10000; // never nag more often than this
@@ -32,7 +33,13 @@ const NO_3D = "This browser can't show 3D. Use your camera instead.";
 const speaker = new AudioContext();
 const output = speaker.createGain();
 output.connect(speaker.destination);
-ui.controls.mute.addEventListener('click', () => {
+const { mute } = ui.controls;
+const checkSound = sound.keepAwake(speaker, blocked => {
+  if (blocked) mute.dataset.blocked = '';
+  else setTimeout(() => delete mute.dataset.blocked, 300); // the tap that woke it must not mute it too
+});
+mute.addEventListener('click', () => {
+  if ('blocked' in mute.dataset) return;
   const muted = output.gain.value !== 0;
   output.gain.value = muted ? 0 : 1;
   ui.controls.mute.setAttribute('aria-pressed', String(muted));
@@ -302,6 +309,7 @@ async function start() {
     session.numbers = numbers;
     ui.showHint(session.note ?? '');
     ui.setState('playing');
+    checkSound();
     if (sim || !DEMO) {
       session.sim = sim;
       session.pose = pose;
@@ -478,8 +486,9 @@ function stop(state, quiet = true) {
 async function record(hint, longest = SPEECH_MS, listen = () => {}) {
   callIn.hangUp();
   silence(); // so the microphone doesn't hear the commentator
+  sound.listening(true);
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    .catch(() => { throw new Error('Allow the microphone to say it out loud.'); });
+    .catch(() => { sound.listening(false); throw new Error('Allow the microphone to say it out loud.'); });
   const chunks = [];
   recorder = new MediaRecorder(stream);
   recorder.ondataavailable = e => chunks.push(e.data);
@@ -493,6 +502,7 @@ async function record(hint, longest = SPEECH_MS, listen = () => {}) {
   deafen?.();
   clearTimeout(timer);
   stream.getTracks().forEach(t => t.stop());
+  sound.listening(false);
   ui.setTalking(false);
   ui.showHint('Listening back…');
   const blob = new Blob(chunks, { type: recorder.mimeType });

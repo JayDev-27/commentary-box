@@ -198,6 +198,9 @@ body:has(#stage:is([data-state=playing],[data-state=loading])) main{padding-bott
 #stage[data-state=idle] #line{display:none}
 #stage[data-state=idle] #board{min-height:0}
 #best:empty{display:none}
+/* Phones wait for a tap before they play sound */
+#mute[data-blocked]{position:relative;background:#ffa96a}
+#mute[data-blocked]::after{content:"Tap for sound";position:absolute;right:0;top:calc(100% + 8px);z-index:5;padding:9px 14px 6px;border-radius:99px;background:#ffa96a;color:var(--ink);font:600 16px/1 var(--sans);white-space:nowrap}
 #mute[aria-pressed=false] .silent,#mute[aria-pressed=true] .sound,#matchTools #pauseSet:disabled{display:none}
 #matchTools #pauseSet{font:900 21px Arial,sans-serif}
 
