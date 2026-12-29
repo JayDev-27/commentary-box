@@ -3,6 +3,7 @@
 // little, and once it is night, brings the morning back. It carries
 // a lantern, rustles the leaves and sheds petals, or sparks at night. A click throws
 // marigolds by day and fireworks by night, which gather into our logo before they fall.
+// A finger that moves scrolls the page, so on a touch screen each tap also turns the day a quarter.
 import { MARK } from './site.js';
 
 const SQUARE = 2; // CSS pixels
@@ -49,8 +50,10 @@ void main() {
   day = mix(day, vec3(1., .93, .78), smoothstep(.058, .052, d));
   dark = mix(dark, vec3(.95, .93, .86), smoothstep(.047, .043, d)) + vec3(.1, .1, .2) * smoothstep(.4, 0., d);
   vec3 col = mix(day, dark, night);
-  // Our name, fading as it sinks
-  col = mix(col, mix(vec3(1.), vec3(.93, .92, 1.), night), texture2D(name, uv).a * smoothstep(.44, .58, uv.y));
+  // Our name, fading as it sinks, and stepping back while petals hold the logo
+  float held = 0.;
+  for (int b = 0; b < ${BURSTS}; b++) held = max(held, smoothstep(0., .5, bursts[b].z) * smoothstep(3.8, 2.8, bursts[b].z));
+  col = mix(col, mix(vec3(1.), vec3(.93, .92, 1.), night), texture2D(name, uv).a * smoothstep(.44, .58, uv.y) * (1. - .88 * held));
   // The painting covers the width, anchored to the ground
   float la = landSize.x / landSize.y;
   vec2 q = aspect > la ? vec2(uv.x, uv.y * la / aspect + (1. - la / aspect) * .62) : vec2((uv.x - .5) * aspect / la * 1.0 + .5, uv.y);
@@ -175,7 +178,7 @@ export async function paint(foot) {
     size *= w * (lines.length > 1 ? 0.86 : 0.5) / Math.max(...lines.map(l => c.measureText(l).width));
     font();
     c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    lines.forEach((l, i) => c.fillText(l, w * (lines.length > 1 ? 0.5 : 0.47), h * (lines.length > 1 ? 0.27 : 0.38) + i * size * 0.86));
+    lines.forEach((l, i) => c.fillText(l, w * (lines.length > 1 ? 0.5 : 0.47), h * (lines.length > 1 ? 0.2 : 0.38) + i * size * 0.86));
     gl.activeTexture(gl.TEXTURE1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, word);
   }
@@ -204,7 +207,8 @@ export async function paint(foot) {
     button.setAttribute('aria-pressed', String(wanted > 0.5));
     button.textContent = wanted > 0.5 ? 'Day match' : 'Night match';
   }
-  let from = null;
+  let from = null, touch = false;
+  foot.addEventListener('pointerdown', e => { touch = e.pointerType === 'touch'; });
   foot.addEventListener('pointermove', e => {
     if (from && !e.target.closest('.bar')) {
       const distance = Math.min(120, Math.hypot(e.clientX - from[0], e.clientY - from[1]));
@@ -220,6 +224,7 @@ export async function paint(foot) {
     if (e.target.closest('.bar') || still.matches) return;
     const at = place(e);
     follow(at);
+    if (touch) turn(JOURNEY / 4);
     bursts.set([...at, 0], burst * 3); burst = (burst + 1) % BURSTS;
   });
   function draw(now) {
